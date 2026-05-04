@@ -1,37 +1,37 @@
 # AGENTS
 
-本仓库是食友 ShiYou 前台前端工作区，只负责前台 H5/Web 用户界面与前端工程实现。
+This repository is the frontend workspace for ShiYou. It is responsible only for the user-facing H5/Web UI and frontend engineering implementation.
 
-## 先读这些
+## Read These First
 
-- `docs/README.md`：文档目录结构与各类文档的职责。
-- `docs/product/requirements.md`：产品需求与验收边界来源。
-- `docs/product/frontend-scope.md`：本仓库前台前端职责、非职责与接口协作边界。
-- `docs/conventions/`：项目约定、编码规范、测试规范和协作规则；新增或调整约定时优先放在这里。
+- `docs/README.md`: documentation structure and the responsibility of each document category.
+- `docs/product/requirements.md`: source of product requirements and acceptance boundaries.
+- `docs/product/frontend-scope.md`: frontend responsibilities, non-responsibilities, and API collaboration boundaries for this repository.
+- `docs/conventions/`: project conventions, coding standards, testing standards, and collaboration rules. Add or update conventions here first.
 
-## 仓库边界
+## Repository Scope
 
-- 本仓库只实现食友 ShiYou 面向新乡市所有大学周边高校学生的前台 H5/Web 页面、交互、样式、中文文案、前端状态和 API 对接契约或 mock。
-- 本仓库不实现后台管理端、后端服务、数据库、Drizzle/ORM/migrations、RBAC、服务端权限校验、短信/邮箱发送、文件存储、审核任务或榜单计算任务。
-- 本仓库不采用 Clerk、Arcjet、Sentry 或 next-intl 多语言；前台认证只对接自研手机号验证码 / 密码登录接口。
-- 涉及后台、后端、数据库或权限系统的需求，只在前台以页面跳转、接口契约、错误状态、空状态或 mock 数据方式表达。
+- This repository only implements the ShiYou user-facing H5/Web pages, interactions, styles, Chinese copy, frontend state, and API integration contracts or mocks for college students around all universities in Xinxiang.
+- This repository does not implement the admin console, backend services, databases, Drizzle/ORM/migrations, RBAC, server-side authorization checks, SMS/email sending, file storage, review tasks, or ranking calculation tasks.
+- This repository does not use Clerk, Arcjet, Sentry, or next-intl multilingual support. Frontend authentication only integrates with the in-house phone verification code / password login APIs.
+- Requirements involving the admin console, backend, database, or permission system should only be represented on the frontend through page navigation, API contracts, error states, empty states, or mock data.
 
-## 工作规则
+## Working Rules
 
-- 清晰一致优先于炫技；只做与当前任务直接相关的最小改动。
-- 尊重现有项目结构、TypeScript 风格、ESLint 配置、Tailwind v4 工具类和共享组件用法。
-- 不硬编码散落的用户可见文案；中文单语言文案应集中管理，使用具备上下文语义的 key 或常量。
-- 不直接读取 `process.env`；使用现有环境变量校验入口。
-- 需要验证时只使用这些脚本：`pnpm run build-local`、`pnpm run lint`、`pnpm run check:types`、`pnpm run check:deps`、`pnpm run test`、`pnpm run test:e2e`。
-- Git 分支、提交和合并规则见 `docs/conventions/git.md`；需要提交时使用 `<type>(<模块名>): <描述>`。
+- Prefer clarity and consistency over showing off. Make only the smallest change directly relevant to the current task.
+- Respect the existing project structure, TypeScript style, ESLint configuration, Tailwind v4 utilities, and shared component usage.
+- Do not hardcode scattered user-facing copy. Single-language Chinese copy should be centrally managed with context-aware keys or constants.
+- Do not read `process.env` directly. Use the existing environment variable validation entry point.
+- When verification is needed, use only these scripts: `pnpm run build-local`, `pnpm run lint`, `pnpm run check:types`, `pnpm run check:deps`, `pnpm run test`, `pnpm run test:e2e`.
+- Git branch, commit, and merge rules are defined in `docs/conventions/git.md`. When committing, use `<type>(<模块名>): <描述>`.
 
-## Agent 执行纪律
+## Agent Execution Discipline
 
-参考 Karpathy 风格编码准则，修改代码或项目文档时遵守：
+When modifying code or project documentation, follow these Karpathy-style coding principles:
 
-- 行动前先思考：假设会影响结果时先说明；如果请求存在多个合理解释，先澄清或说明取舍，再编辑。
-- 简单优先：用满足请求的最小方案解决问题；不添加推测性功能、未来扩展点或一次性抽象。
-- 外科手术式修改：每一行改动都应能追溯到当前请求；非必要不重构、不重排格式、不改名、不删除相邻代码。
-- 只清理自己造成的问题：删除因本次改动变得无用的 import、变量、文件或文档；无关的既有死代码只说明，不擅自删除。
-- 目标驱动执行：把非简单任务转成可验证目标，选择最低成本检查证明改动有效，并明确说明无法验证的缺口。
-- 简单任务用判断力处理：明显错别字或一行文档修改，不需要套用过度流程。
+- Think before acting: state assumptions first when they may affect the result. If the request has multiple reasonable interpretations, clarify or explain the tradeoff before editing.
+- Simplicity first: solve the task with the smallest sufficient approach. Do not add speculative features, future extension points, or one-off abstractions.
+- Make surgical changes: every changed line should trace back to the current request. Do not refactor, reorder formatting, rename, or delete adjacent code unless necessary.
+- Only clean up issues you caused: remove imports, variables, files, or docs made unnecessary by this change. Mention unrelated existing dead code instead of deleting it without permission.
+- Execute toward verifiable goals: turn non-trivial tasks into verifiable goals, choose the lowest-cost check that proves the change works, and clearly state any verification gap.
+- Use judgment for simple tasks: obvious typo fixes or one-line documentation changes do not need excessive process.
