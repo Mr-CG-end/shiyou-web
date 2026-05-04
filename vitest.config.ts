@@ -38,11 +38,6 @@ export default defineConfig({
         },
       },
     ],
-    reporters: [
-      'default',
-      // conditional reporter
-      process.env.CI ? 'github-actions' : {},
-    ],
     env: loadEnv('', process.cwd(), ''), // Expose .env variables to Node.js
   },
   define: {

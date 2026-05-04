@@ -48,7 +48,6 @@
 
 *   **`lefthook.yml`**：**极速 Git Hooks 管理工具**（类似于传统的 Husky）。它在你执行 `git commit` 时**自动触发拦截**。当前配置中，它会自动调用 `ultracite fix` 进行格式化，并执行 `knip` 检测未使用的代码依赖。
 *   **`commitlint.config.ts`**：**提交信息格式化约定**。强制规定 Git 的 `commit message` 必须符合业界常规格式，比如 `feat: xxx`（新增功能）或 `fix: xxx`（修复 Bug）。
-*   **`.github/`**：**GitHub Actions 流水线配置**。包含 `workflows/`，用于在提交代码或提 PR 时，在云端服务器自动运行 Lint、测试检查等自动化脚本。
 *   **`.gitignore`**：指定 Git 应忽略追踪的本地文件或敏感配置路径。
 *   **`.coderabbit.yaml`**：**AI 代码审查 (CodeRabbit) 配置**。项目接入的 AI Review 机器人的规则配置文件，用于在 PR 阶段给出代码改进建议。
 

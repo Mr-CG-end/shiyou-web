@@ -56,8 +56,7 @@
     "less",
     "scss",
     "pcss",
-    "postcss",
-    "github-actions-workflow"
+    "postcss"
   ],
 
   // JSON Schema
