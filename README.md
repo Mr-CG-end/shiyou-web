@@ -11,14 +11,6 @@
 - 前端样式、响应式适配、加载态、空状态、错误状态和表单反馈。
 - API 请求契约、mock 数据和联调前演示数据。
 
-本仓库不负责：
-
-- 后台管理端。
-- 后端业务服务和接口实现。
-- 数据库、Drizzle/ORM、迁移脚本、migrations 或数据持久化。
-- RBAC、后台权限、服务端鉴权、短信/邮箱发送、文件存储、审核任务或榜单计算。
-- Clerk、Arcjet、Sentry、next-intl 多语言或 Crowdin 翻译流程。
-
 更完整的边界说明见 [docs/product/frontend-scope.md](docs/product/frontend-scope.md)。
 
 ## 技术栈
@@ -28,7 +20,6 @@
 - TypeScript
 - Tailwind CSS 4
 - pnpm
-- 中文单语言文案管理
 - Vitest / Playwright
 - Ultracite / Oxfmt / Oxlint / Knip
 
@@ -38,7 +29,6 @@
 - [docs/product/requirements.md](docs/product/requirements.md)：产品需求和验收边界。
 - [docs/product/frontend-scope.md](docs/product/frontend-scope.md)：本仓库前台职责边界。
 - [docs/conventions/README.md](docs/conventions/README.md)：项目规范入口。
-- [docs/reference/template-architecture.md](docs/reference/template-architecture.md)：上游模板架构参考，不代表当前项目范围。
 
 ## 常用命令
 
@@ -49,10 +39,8 @@ pnpm run check:types
 pnpm run lint
 pnpm run test
 pnpm run build-local
+pnpm run clean
+pnpm run commit
 ```
 
-仅做文档修改时通常不需要完整构建；修改代码时按变更范围选择最低成本验证。
-
-## 当前注意事项
-
-项目已移除主要 Next.js Boilerplate 后端、认证、安全、监控和多语言模板链路。后续页面实现应继续围绕食友前台、自研手机号验证码 / 密码登录接口对接和中文单语言文案推进。
+`clean` 用于清理本地构建产物，`commit` 用于按 Conventional Commits 交互式生成提交信息。仅做文档修改时通常不需要完整构建；修改代码时按变更范围选择最低成本验证。

@@ -58,11 +58,9 @@
 
 *   **Lefthook** - Git Hooks 工具。
     
-*   **commitlint 20.1.x** - 校验 commit message 是否符合规范
+*   **commitlint 20.x** - 校验 commit message 是否符合规范
     
-*   **commitizen 4.3.x** - 提供交互式提交方式，规范提交信息
-    
-*   **cz-git 1.12.x** - commitizen 适配器，简化提交流程
+*   **@commitlint/prompt-cli 20.x** - 提供交互式提交方式，辅助生成符合 Conventional Commits 的提交信息
     
 
 ## 8、开发环境

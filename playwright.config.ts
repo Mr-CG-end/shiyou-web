@@ -8,7 +8,7 @@ export default defineConfig({
   testMatch: '*.@(spec|e2e).?(c|m)[jt]s?(x)',
   timeout: 30 * 1000,
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? 'github' : 'list',
+  reporter: 'list',
   expect: {
     timeout: 15 * 1000,
   },

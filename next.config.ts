@@ -1,7 +1,6 @@
-import withBundleAnalyzer from '@next/bundle-analyzer';
 import type { NextConfig } from 'next';
 
-const baseConfig: NextConfig = {
+const nextConfig: NextConfig = {
   devIndicators: {
     position: 'bottom-right',
   },
@@ -12,7 +11,5 @@ const baseConfig: NextConfig = {
     browserToTerminal: process.env.BROWSER_TO_TERMINAL_DISABLED !== 'true',
   },
 };
-
-const nextConfig = process.env.ANALYZE === 'true' ? withBundleAnalyzer()(baseConfig) : baseConfig;
 
 export default nextConfig;

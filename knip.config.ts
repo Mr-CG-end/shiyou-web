@@ -2,7 +2,7 @@ import type { KnipConfig } from 'knip';
 
 const config: KnipConfig = {
   // Files to exclude from Knip analysis
-  ignore: ['.agents/skills/**', 'tests/**/*.ts'],
+  ignore: ['tests/**/*.ts'],
   // Dependencies to ignore during analysis
   ignoreDependencies: [
     '@commitlint/types',

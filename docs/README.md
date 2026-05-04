@@ -17,7 +17,7 @@ Stable technical structure.
 
 Use this for long-lived frontend system decisions, module boundaries, routing, self-built phone verification/password authentication integration points, API contracts, rendering strategy, and technical architecture records.
 
-Do not put temporary implementation plans, backend/database design, or external template notes here.
+Do not put temporary implementation plans, backend/database design, or external reference notes here.
 
 ### `conventions/`
 
@@ -57,7 +57,7 @@ For this repository, product documents must be read through the frontend scope b
 
 External or inherited reference material.
 
-Use this for template project notes, third-party documentation summaries, competitor research, examples, and imported references.
+Use this for imported references, third-party documentation summaries, competitor research, and examples.
 
 Reference documents are not automatically project decisions. If a reference becomes a project decision, move or summarize it into the appropriate stable layer.
 
@@ -69,4 +69,3 @@ Reference documents are not automatically project decisions. If a reference beco
 - `design/README.md`: Frontend design document index.
 - `design/auth-flow.md`: Frontend login/register user flow based on the uploaded reference image.
 - `conventions/README.md`: Frontend project conventions index.
-- `reference/template-architecture.md`: Architecture notes for the original template project.

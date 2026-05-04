@@ -6,9 +6,9 @@
 - 不使用 npm、yarn 或 bun 安装、运行或修改依赖。
 - 未经明确要求，不修改 `package.json`、lockfile 或依赖配置。
 
-## 允许脚本
+## 验证脚本
 
-本项目只使用以下本地脚本：
+需要验证时只使用以下脚本：
 
 ```bash
 pnpm run build-local
@@ -18,6 +18,20 @@ pnpm run check:deps
 pnpm run test
 pnpm run test:e2e
 ```
+
+## 辅助脚本
+
+以下脚本可用于本地开发辅助，但不作为验证结论依据：
+
+```bash
+pnpm run dev
+pnpm run start
+pnpm run clean
+pnpm run commit
+```
+
+- `clean` 只用于清理本地构建产物。
+- `commit` 只用于交互式生成符合 Conventional Commits 的提交信息；提交校验仍以 `commitlint` 为准。
 
 ## 执行原则
 

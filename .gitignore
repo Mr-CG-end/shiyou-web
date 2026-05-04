@@ -9,7 +9,6 @@
 !.yarn/versions
 
 # testing
-/coverage
 /vitest-test-results
 
 # next.js
@@ -44,11 +43,6 @@ local
 
 # Database
 *.db
-
-# storybook
-storybook-static
-*storybook.log
-build-archive.log
 
 # playwright
 /test-results/
