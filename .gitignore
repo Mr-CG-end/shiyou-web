@@ -48,3 +48,9 @@ local
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# other ai agent configs (auto-created by skills CLI)
+.claude/
+.codebuddy/
+.kiro/
+.trae/
