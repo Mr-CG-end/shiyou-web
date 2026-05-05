@@ -1,3 +1,19 @@
 @layer theme, base, components, utilities;
 
 @import 'tailwindcss';
+
+:root {
+  /* Keep antd-mobile as mobile interaction infrastructure, not the visual system. */
+  --adm-color-primary: #ea580c;
+  --adm-color-success: #16a34a;
+  --adm-color-warning: #f59e0b;
+  --adm-color-danger: #dc2626;
+  --adm-color-text: #09090b;
+  --adm-color-text-secondary: #52525b;
+  --adm-color-background: #ffffff;
+  --adm-font-size-main: 14px;
+  --adm-radius-s: 4px;
+  --adm-radius-m: 8px;
+  --adm-radius-l: 12px;
+  --adm-mask-z-index: 1000;
+}

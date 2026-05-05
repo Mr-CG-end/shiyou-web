@@ -31,7 +31,13 @@
 *   **@tailwindcss/postcss** - Tailwind CSS 4 的 PostCSS 集成
     
 
-*   当前项目未采用 Ant Design、Lucide React、Zustand、Axios、dayjs 或 lodash-es；如需引入，应先形成单独技术决策。
+*   **lucide-react** - 图标库，优先用于按钮、导航、工具入口和状态提示中的轻量图标。
+    
+
+*   **antd-mobile** - 移动端基础交互组件库，仅用于 Toast、Dialog、Popup、Picker、ImageUploader、InfiniteScroll 等复杂移动端交互控件；页面结构、业务卡片和品牌视觉仍以 Tailwind CSS 4 与自定义组件为主。
+    
+
+*   当前项目不采用桌面版 Ant Design、Zustand、Axios、dayjs 或 lodash-es；如需引入，应先形成单独技术决策。
     
 
 ## 3、状态管理
@@ -107,7 +113,7 @@ project-root/
 │   ├── hooks/                     # 自定义 hooks（逻辑复用）
 │   ├── utils/                     # 工具函数（格式化、节流、防抖等）
 │   ├── api/                       # 接口统一封装（请求层）
-│   └── store/                     # 全局状态管理（Zustand）
+│   └── store/                     # 旧参考：全局状态管理（当前不默认采用 Zustand）
 │
 ├── configs/                       # 全局配置
 │   ├── constants/                 # 常量定义（标签、菜品类别、枚举值）
@@ -183,7 +189,7 @@ h5/ 或 pc/
 │   │   ├── CategoryFilter/        # 菜品类别筛选
 │   │   └── LocationBar/           # ⭐ 位置栏（学校+定位）
 │
-├── store/                         # 状态管理（Zustand）
+├── store/                         # 旧参考：状态管理（当前不默认采用 Zustand）
 │   ├── user.ts                    # 用户信息（登录态）
 │   ├── location.ts                # ⭐ 位置信息（经纬度+学校）
 │   ├── search.ts                  # 搜索状态

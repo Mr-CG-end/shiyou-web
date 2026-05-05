@@ -1,3 +1,4 @@
+import { LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
 
@@ -12,9 +13,10 @@ export default function HomePage() {
           </h1>
         </div>
         <Link
-          className="rounded-md bg-zinc-950 px-4 py-2 text-sm font-medium text-white"
+          className="inline-flex items-center gap-1.5 rounded-md bg-zinc-950 px-4 py-2 text-sm font-medium text-white"
           href="/auth"
         >
+          <LogIn aria-hidden="true" className="size-4" strokeWidth={2} />
           {appCopy.homePage.loginLink}
         </Link>
       </header>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import 'antd-mobile/es/global';
 import '@/styles/global.css';
 import { AppConfig } from '@/utils/AppConfig';
 
