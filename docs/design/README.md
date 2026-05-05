@@ -5,7 +5,7 @@
 ## 当前文档
 
 - [auth-flow.md](./auth-flow.md)：前台登录、注册和验证失败处理流程。
-- [assets/登录注册图.png](./assets/登录注册图.png)：登录注册流程参考图。
+- [assets/auth-flow.png](./assets/auth-flow.png)：登录注册流程参考图。
 
 ## 使用规则
 
