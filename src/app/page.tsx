@@ -14,7 +14,7 @@ export default function HomePage() {
         </div>
         <Link
           className="inline-flex items-center gap-1.5 rounded-md bg-zinc-950 px-4 py-2 text-sm font-medium text-white"
-          href="/auth"
+          href="/login"
         >
           <LogIn aria-hidden="true" className="size-4" strokeWidth={2} />
           {appCopy.homePage.loginLink}

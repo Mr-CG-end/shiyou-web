@@ -4,11 +4,16 @@
 
 ## 当前文档
 
+- [../../DESIGN.md](../../DESIGN.md)：全局视觉 token、设计规则、响应式、状态和可访问性规范。
 - [auth-flow.md](./auth-flow.md)：前台登录、注册和验证失败处理流程。
 - [assets/auth-flow.png](./assets/auth-flow.png)：登录注册流程参考图。
+- [auth-login-register/ui-spec.md](./auth-login-register/ui-spec.md)：前台登录 / 注册页面 UI 规格。
+- [auth-login-register/images/mobile-mockup.png](./auth-login-register/images/mobile-mockup.png)：前台登录 / 注册页面视觉参考图。
 
 ## 使用规则
 
-- 设计图、流程图、线框图和截图放在 `assets/`。
+- 全局设计规则以根目录 `DESIGN.md` 为准。
+- 通用设计图、流程图、线框图和截图放在 `assets/`。
+- 模块级视觉参考图放在对应模块目录的 `images/` 中。
 - 流程解释、页面行为、状态规则和验收点写在 Markdown 文档中。
 - 后台、后端、数据库和 RBAC 相关内容只可作为参考背景，不作为本仓库实现范围。
