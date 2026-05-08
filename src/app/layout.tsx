@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import 'antd-mobile/es/global';
 import '@/styles/global.css';
+import { AntdMobileReact19Patch } from '@/components/providers/AntdMobileReact19Patch';
 import { AppConfig } from '@/utils/AppConfig';
 
 export const metadata: Metadata = {
@@ -11,7 +12,10 @@ export const metadata: Metadata = {
 export default function RootLayout(props: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN">
-      <body className="bg-stone-50 text-zinc-950 antialiased">{props.children}</body>
+      <body className="antialiased">
+        <AntdMobileReact19Patch />
+        {props.children}
+      </body>
     </html>
   );
 }
