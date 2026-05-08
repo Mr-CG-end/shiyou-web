@@ -90,3 +90,26 @@
     font-family: var(--sy-font-family-base);
   }
 }
+
+@layer components {
+  /* SyDialog: native <dialog> visual styling + entrance animation. */
+  dialog.sy-dialog {
+    border: none;
+    padding: 24px;
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    transition:
+      opacity 180ms ease,
+      transform 180ms ease;
+  }
+
+  dialog.sy-dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  dialog.sy-dialog::backdrop {
+    background: rgb(28 25 23 / 45%);
+    backdrop-filter: blur(2px);
+  }
+}
