@@ -45,7 +45,9 @@ function TabButton(props: {
 
 export function AuthFormPanel(props: {
   activeTab: AuthTabKey;
+  redirect: string;
   onTabChange: (tab: AuthTabKey) => void;
+  onForgotPassword: () => void;
 }) {
   const [agreed, setAgreed] = useState(false);
 
@@ -54,7 +56,7 @@ export function AuthFormPanel(props: {
   };
 
   return (
-    <section className="relative -mt-12 flex flex-1 flex-col rounded-t-[28px] bg-sy-bg-card px-6 pt-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-sy-md">
+    <section className="relative -mt-12 flex flex-1 flex-col rounded-t-[28px] bg-sy-bg-card px-6 pt-5 pb-[max(env(safe-area-inset-bottom),20px)]">
       <div className="flex items-center justify-around gap-8 px-2" role="tablist">
         <TabButton
           active={props.activeTab === 'phoneCode'}
@@ -81,9 +83,13 @@ export function AuthFormPanel(props: {
         role="tabpanel"
       >
         {props.activeTab === 'phoneCode' ? (
-          <PhoneCodeForm agreed={agreed} />
+          <PhoneCodeForm agreed={agreed} redirect={props.redirect} />
         ) : (
-          <PasswordLoginForm agreed={agreed} onSwitchToPhoneCode={handleSwitchToPhoneCode} />
+          <PasswordLoginForm
+            agreed={agreed}
+            onForgotPassword={props.onForgotPassword}
+            redirect={props.redirect}
+          />
         )}
       </div>
 

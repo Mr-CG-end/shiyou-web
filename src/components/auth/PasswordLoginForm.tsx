@@ -1,103 +1,140 @@
 'use client';
 
-import { Eye, EyeOff, Phone, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { Eye, EyeOff, Loader2, Phone, ShieldCheck } from 'lucide-react';
+import { SyFormError } from '@/components/ui/SyFormError';
 import { appCopy } from '@/content/copy';
+import { AccountBannedDialog } from './AccountBannedDialog';
+import { CaptchaDialog } from './CaptchaDialog';
+import { usePasswordLoginForm } from './usePasswordLoginForm';
 
-export function PasswordLoginForm(props: { agreed: boolean; onSwitchToPhoneCode: () => void }) {
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [passwordVisible, setPasswordVisible] = useState(false);
+const PHONE_ERROR_ID = 'password-form-phone-error';
+const PASSWORD_ERROR_ID = 'password-form-password-error';
+export function PasswordLoginForm(props: {
+  agreed: boolean;
+  redirect: string;
+  onForgotPassword: () => void;
+}) {
+  const form = usePasswordLoginForm({ agreed: props.agreed, redirect: props.redirect });
 
-  const passwordToggleLabel = passwordVisible
+  const passwordToggleLabel = form.passwordVisible
     ? appCopy.authPage.passwordForm.hidePassword
     : appCopy.authPage.passwordForm.showPassword;
-  const submitDisabled = !props.agreed || phone.length === 0 || password.length === 0;
 
   return (
-    <div className="space-y-3">
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.handleSubmit();
+      }}
+    >
       <div className="flex items-center justify-center gap-2 text-sm text-sy-primary/80">
         <span aria-hidden="true">✦</span>
         <span>{appCopy.authPage.passwordForm.sectionTitle}</span>
         <span aria-hidden="true">✦</span>
       </div>
 
-      <label className="block">
-        <span className="sr-only">{appCopy.authPage.passwordForm.phonePlaceholder}</span>
-        <span className="relative flex items-center">
-          <Phone
-            aria-hidden="true"
-            className="absolute left-4 size-5 text-sy-primary"
-            strokeWidth={1.75}
-          />
-          <input
-            autoComplete="tel"
-            className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-4 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
-            inputMode="numeric"
-            onChange={(event) => {
-              setPhone(event.target.value);
-            }}
-            placeholder={appCopy.authPage.passwordForm.phonePlaceholder}
-            type="tel"
-            value={phone}
-          />
-        </span>
-      </label>
+      <div>
+        <label className="block">
+          <span className="sr-only">{appCopy.authPage.passwordForm.phonePlaceholder}</span>
+          <span className="relative flex items-center">
+            <Phone
+              aria-hidden="true"
+              className="absolute left-4 size-5 text-sy-primary"
+              strokeWidth={1.75}
+            />
+            <input
+              aria-describedby={form.phoneError ? PHONE_ERROR_ID : undefined}
+              aria-invalid={form.phoneError !== null}
+              autoComplete="tel"
+              className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-4 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
+              inputMode="numeric"
+              onChange={(event) => {
+                form.setPhone(event.target.value);
+              }}
+              placeholder={appCopy.authPage.passwordForm.phonePlaceholder}
+              type="tel"
+              value={form.phone}
+            />
+          </span>
+        </label>
+        <SyFormError id={PHONE_ERROR_ID} message={form.phoneError} reserveSpace />
+      </div>
 
-      <label className="block">
-        <span className="sr-only">{appCopy.authPage.passwordForm.passwordPlaceholder}</span>
-        <span className="relative flex items-center">
-          <ShieldCheck
-            aria-hidden="true"
-            className="absolute left-4 size-5 text-sy-primary"
-            strokeWidth={1.75}
-          />
-          <input
-            autoComplete="current-password"
-            className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-12 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
-            onChange={(event) => {
-              setPassword(event.target.value);
-            }}
-            placeholder={appCopy.authPage.passwordForm.passwordPlaceholder}
-            type={passwordVisible ? 'text' : 'password'}
-            value={password}
-          />
-          <button
-            aria-label={passwordToggleLabel}
-            aria-pressed={passwordVisible}
-            className="absolute right-3 inline-flex h-8 w-8 items-center justify-center rounded-sy-full text-sy-text-secondary transition-colors hover:bg-sy-primary-light hover:text-sy-primary"
-            onClick={() => {
-              setPasswordVisible((prev) => !prev);
-            }}
-            type="button"
-          >
-            {passwordVisible ? (
-              <EyeOff aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            ) : (
-              <Eye aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            )}
-          </button>
-        </span>
-      </label>
+      <div>
+        <label className="block">
+          <span className="sr-only">{appCopy.authPage.passwordForm.passwordPlaceholder}</span>
+          <span className="relative flex items-center">
+            <ShieldCheck
+              aria-hidden="true"
+              className="absolute left-4 size-5 text-sy-primary"
+              strokeWidth={1.75}
+            />
+            <input
+              aria-describedby={form.passwordError ? PASSWORD_ERROR_ID : undefined}
+              aria-invalid={form.passwordError !== null}
+              autoComplete="current-password"
+              className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-12 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
+              onChange={(event) => {
+                form.setPassword(event.target.value);
+              }}
+              placeholder={appCopy.authPage.passwordForm.passwordPlaceholder}
+              type={form.passwordVisible ? 'text' : 'password'}
+              value={form.password}
+            />
+            <button
+              aria-label={passwordToggleLabel}
+              aria-pressed={form.passwordVisible}
+              className="absolute right-3 inline-flex h-8 w-8 items-center justify-center rounded-sy-full text-sy-text-secondary transition-colors hover:bg-sy-primary-light hover:text-sy-primary"
+              onClick={form.togglePasswordVisible}
+              type="button"
+            >
+              {form.passwordVisible ? (
+                <EyeOff aria-hidden="true" className="size-4" strokeWidth={1.75} />
+              ) : (
+                <Eye aria-hidden="true" className="size-4" strokeWidth={1.75} />
+              )}
+            </button>
+          </span>
+        </label>
+        <SyFormError id={PASSWORD_ERROR_ID} message={form.passwordError} reserveSpace />
+      </div>
 
       <button
-        className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-sy-full bg-sy-primary text-base font-medium text-sy-primary-foreground shadow-sy-sm transition-colors hover:bg-sy-primary-hover disabled:cursor-not-allowed disabled:bg-sy-primary/40 disabled:hover:bg-sy-primary/40"
-        disabled={submitDisabled}
-        type="button"
+        className="mt-2 inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-sy-full bg-sy-primary text-base font-medium text-sy-primary-foreground shadow-sy-sm transition-colors hover:bg-sy-primary-hover disabled:cursor-not-allowed disabled:bg-sy-primary/40 disabled:hover:bg-sy-primary/40"
+        disabled={!form.canSubmit}
+        type="submit"
       >
-        {appCopy.authPage.passwordForm.submit}
+        {form.isSubmitting ? (
+          <Loader2 aria-hidden="true" className="size-4 animate-spin" strokeWidth={2} />
+        ) : null}
+        {form.isSubmitting
+          ? appCopy.authPage.passwordForm.submitting
+          : appCopy.authPage.passwordForm.submit}
       </button>
 
       <p className="text-center text-xs text-sy-text-secondary">
         <span>{appCopy.authPage.passwordForm.forgotPassword}</span>
         <button
           className="ml-1 font-medium text-sy-primary transition-colors hover:text-sy-primary-hover"
-          onClick={props.onSwitchToPhoneCode}
+          onClick={props.onForgotPassword}
           type="button"
         >
           {appCopy.authPage.passwordForm.forgotPasswordLink}
         </button>
       </p>
-    </div>
+
+      <CaptchaDialog
+        onCancel={form.handleCaptchaCancel}
+        onResolve={form.handleCaptchaResolve}
+        open={form.captchaOpen}
+      />
+      <AccountBannedDialog
+        onClose={form.closeBannedDialog}
+        open={form.bannedInfo !== null}
+        reason={form.bannedInfo?.reason}
+        until={form.bannedInfo?.until}
+      />
+    </form>
   );
 }
