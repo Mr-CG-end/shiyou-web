@@ -172,7 +172,6 @@ export function usePasswordLoginForm(props: {
   const canSubmit = canSubmitPasswordLogin({
     phone,
     password,
-    agreed: props.agreed,
     isSubmitting,
   });
 

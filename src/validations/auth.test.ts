@@ -146,7 +146,6 @@ describe('auth form availability rules', () => {
       canSubmitPhoneCodeLogin({
         phone: '13800000000',
         code: '123456',
-        agreed: true,
         isSubmitting: false,
       }),
     ).toBe(true);
@@ -154,7 +153,6 @@ describe('auth form availability rules', () => {
       canSubmitPhoneCodeLogin({
         phone: '13800000000',
         code: '12345',
-        agreed: true,
         isSubmitting: false,
       }),
     ).toBe(true);
@@ -162,7 +160,6 @@ describe('auth form availability rules', () => {
       canSubmitPhoneCodeLogin({
         phone: '1380000000',
         code: '123456',
-        agreed: true,
         isSubmitting: false,
       }),
     ).toBe(true);
@@ -170,7 +167,6 @@ describe('auth form availability rules', () => {
       canSubmitPhoneCodeLogin({
         phone: '13800000000',
         code: '123456',
-        agreed: false,
         isSubmitting: false,
       }),
     ).toBe(true);
@@ -178,7 +174,6 @@ describe('auth form availability rules', () => {
       canSubmitPhoneCodeLogin({
         phone: '13800000000',
         code: '123456',
-        agreed: true,
         isSubmitting: true,
       }),
     ).toBe(false);
@@ -189,7 +184,6 @@ describe('auth form availability rules', () => {
       canSubmitPasswordLogin({
         phone: '13800000000',
         password: 'x',
-        agreed: true,
         isSubmitting: false,
       }),
     ).toBe(true);
@@ -197,7 +191,6 @@ describe('auth form availability rules', () => {
       canSubmitPasswordLogin({
         phone: '13800000000',
         password: '',
-        agreed: true,
         isSubmitting: false,
       }),
     ).toBe(false);
@@ -205,7 +198,6 @@ describe('auth form availability rules', () => {
       canSubmitPasswordLogin({
         phone: '13800000000',
         password: 'x',
-        agreed: false,
         isSubmitting: false,
       }),
     ).toBe(true);
@@ -213,7 +205,6 @@ describe('auth form availability rules', () => {
       canSubmitPasswordLogin({
         phone: '1380000000',
         password: 'x',
-        agreed: true,
         isSubmitting: false,
       }),
     ).toBe(true);

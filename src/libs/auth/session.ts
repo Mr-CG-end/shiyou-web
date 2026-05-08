@@ -1,5 +1,15 @@
 import type { AuthSession } from '@/types/auth';
 
+/**
+ * Mock-only client-side session storage.
+ *
+ * 当前后端契约尚未确定，token 暂存在 localStorage 仅用于联调与登录态保持。
+ * 任何 XSS 都能读取此处 token——**不要在生产环境沿用此实现**。
+ *
+ * TODO: 后端契约确定后调整：
+ *   - 若采用 httpOnly cookie：移除 AuthSession.token，仅在前端保存用户信息
+ *   - 若采用 Authorization: Bearer：评估改用 sessionStorage 或内存 + 定期刷新
+ */
 const STORAGE_KEY = 'shiyou.auth.session';
 
 /**

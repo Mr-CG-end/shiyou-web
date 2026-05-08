@@ -220,7 +220,6 @@ export function usePhoneCodeForm(props: {
   const canSubmit = canSubmitPhoneCodeLogin({
     phone,
     code,
-    agreed: props.agreed,
     isSubmitting,
   });
 

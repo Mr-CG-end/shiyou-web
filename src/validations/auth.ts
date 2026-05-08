@@ -59,7 +59,6 @@ export function canSendVerificationCode(input: {
 export function canSubmitPhoneCodeLogin(input: {
   phone: string;
   code: string;
-  agreed: boolean;
   isSubmitting: boolean;
 }): boolean {
   return input.phone.length > 0 && input.code.length > 0 && !input.isSubmitting;
@@ -68,7 +67,6 @@ export function canSubmitPhoneCodeLogin(input: {
 export function canSubmitPasswordLogin(input: {
   phone: string;
   password: string;
-  agreed: boolean;
   isSubmitting: boolean;
 }): boolean {
   return input.phone.length > 0 && input.password.length > 0 && !input.isSubmitting;
