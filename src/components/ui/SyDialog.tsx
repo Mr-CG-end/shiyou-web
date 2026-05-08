@@ -26,6 +26,7 @@ export function SyDialog(props: {
   secondaryAction?: Action;
   dismissible?: boolean;
 }) {
+  const { open, onClose } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -36,21 +37,21 @@ export function SyDialog(props: {
     if (!dialog) {
       return noopCleanup;
     }
-    if (props.open && !dialog.open) {
+    if (open && !dialog.open) {
       dialog.showModal();
-    } else if (!props.open && dialog.open) {
+    } else if (!open && dialog.open) {
       dialog.close();
     }
     const handleClose = () => {
-      if (props.open) {
-        props.onClose();
+      if (open) {
+        onClose();
       }
     };
     dialog.addEventListener('close', handleClose);
     return () => {
       dialog.removeEventListener('close', handleClose);
     };
-  }, [props]);
+  }, [open, onClose]);
 
   const handleBackdropClick = (event: React.MouseEvent<HTMLDialogElement>) => {
     if (!dismissible) {
