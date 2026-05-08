@@ -17,6 +17,9 @@
   // Vitest
   "testing.automaticallyOpenTestResults": "neverOpen", // Don't open the test results automatically
 
+  // CSS — suppress warnings for Tailwind v4 at-rules (@theme, @layer, etc.)
+  "css.lint.unknownAtRules": "ignore",
+
   // Oxc
   "editor.defaultFormatter": "oxc.oxc-vscode",
   "editor.formatOnSave": true,
