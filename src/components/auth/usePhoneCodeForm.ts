@@ -15,11 +15,8 @@ import {
   sanitizeCode,
   sanitizePhone,
 } from '@/validations/auth';
-
-type BannedInfo = {
-  reason?: string;
-  until?: string;
-};
+import { useBannedDialog } from './useBannedDialog';
+import type { BannedInfo } from './useBannedDialog';
 
 const errorCopy = appCopy.authPage.errors;
 
@@ -63,7 +60,7 @@ export function usePhoneCodeForm(props: {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [captchaOpen, setCaptchaOpen] = useState(false);
-  const [bannedInfo, setBannedInfo] = useState<BannedInfo | null>(null);
+  const { bannedInfo, showBannedFromError, closeBannedDialog } = useBannedDialog();
 
   useEffect(() => {
     if (countdown <= 0) {
@@ -105,7 +102,7 @@ export function usePhoneCodeForm(props: {
       return;
     }
     if (error.code === 'account_banned') {
-      setBannedInfo({ reason: error.bannedReason, until: error.bannedUntil });
+      showBannedFromError(error);
       return;
     }
     if (error.code === 'network_error') {
@@ -164,7 +161,7 @@ export function usePhoneCodeForm(props: {
       return;
     }
     if (error.code === 'account_banned') {
-      setBannedInfo({ reason: error.bannedReason, until: error.bannedUntil });
+      showBannedFromError(error);
       return;
     }
     if (error.code === 'network_error') {
@@ -210,10 +207,6 @@ export function usePhoneCodeForm(props: {
       return;
     }
     void submitLogin();
-  };
-
-  const closeBannedDialog = () => {
-    setBannedInfo(null);
   };
 
   const canSendCode = canSendVerificationCode({ phone, countdown, isSendingCode });

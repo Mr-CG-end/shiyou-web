@@ -13,13 +13,10 @@ import {
   passwordSchema,
   sanitizePhone,
 } from '@/validations/auth';
+import { useBannedDialog } from './useBannedDialog';
+import type { BannedInfo } from './useBannedDialog';
 
 const MULTI_FAILURE_THRESHOLD = 2;
-
-type BannedInfo = {
-  reason?: string;
-  until?: string;
-};
 
 const errorCopy = appCopy.authPage.errors;
 
@@ -56,7 +53,7 @@ export function usePasswordLoginForm(props: {
   const [captchaOpen, setCaptchaOpen] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [bannedInfo, setBannedInfo] = useState<BannedInfo | null>(null);
+  const { bannedInfo, showBannedFromError, closeBannedDialog } = useBannedDialog();
 
   const setPhone = (value: string) => {
     setPhoneState(sanitizePhone(value));
@@ -99,7 +96,7 @@ export function usePasswordLoginForm(props: {
       return;
     }
     if (error.code === 'account_banned') {
-      setBannedInfo({ reason: error.bannedReason, until: error.bannedUntil });
+      showBannedFromError(error);
       setCaptchaToken(null);
       return;
     }
@@ -163,10 +160,6 @@ export function usePasswordLoginForm(props: {
 
   const handleCaptchaCancel = () => {
     setCaptchaOpen(false);
-  };
-
-  const closeBannedDialog = () => {
-    setBannedInfo(null);
   };
 
   const canSubmit = canSubmitPasswordLogin({
