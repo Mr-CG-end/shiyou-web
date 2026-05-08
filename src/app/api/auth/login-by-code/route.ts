@@ -1,3 +1,7 @@
+/**
+ * Mock-only API route for `POST /api/auth/login-by-code`.
+ * 仅用于前端联调；上线前需替换为真实后端实现，**不要在生产环境直接保留此路由**。
+ */
 import * as z from 'zod';
 import type { LoginByCodeResponse } from '@/types/auth';
 import { isValidCode, isValidPhone } from '@/validations/auth';

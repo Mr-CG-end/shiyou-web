@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SyBanner } from '@/components/ui/SyBanner';
 import { appCopy } from '@/content/copy';
 
@@ -17,6 +17,7 @@ function isAuthReason(value: string | null): value is AuthReason {
 
 export function AuthReasonBanner() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const reasonParam = searchParams.get('reason');
 
@@ -28,7 +29,7 @@ export function AuthReasonBanner() {
     const next = new URLSearchParams(searchParams.toString());
     next.delete('reason');
     const query = next.toString();
-    router.replace(query.length > 0 ? `/login?${query}` : '/login');
+    router.replace(query.length > 0 ? `${pathname}?${query}` : pathname);
   };
 
   return (
