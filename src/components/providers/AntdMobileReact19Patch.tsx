@@ -37,6 +37,17 @@ setRender((node, container) => {
   };
 });
 
+/**
+ * Empty marker component used to pull this `'use client'` module into the
+ * client bundle. The patch itself is applied as a module-level side effect
+ * (see `setRender` call above); rendering this component once at the root
+ * layout guarantees the module is evaluated on the client before any
+ * antd-mobile imperative API (Toast / Dialog) is invoked.
+ *
+ * Do not move the side effect into a `useEffect`: the patch must be in place
+ * before the first render that triggers an antd-mobile imperative call.
+ * @returns Always renders nothing.
+ */
 export function AntdMobileReact19Patch(): null {
   return null;
 }
