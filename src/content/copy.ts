@@ -158,6 +158,34 @@ export const appCopy = {
       codeSent: '验证码已发送，请查收',
     },
   },
+  profilePage: {
+    header: {
+      brandLogoAlt: '食友 ShiYou',
+      brandSubtitle: '真实评价 · 校园美食社区',
+      headerImageAlt: '校园美食生活插画',
+    },
+    entries: {
+      myReviews: {
+        title: '我的评价',
+        description: '查看我发布的所有评价',
+      },
+      myLikes: {
+        title: '我的点赞',
+        description: '回看点赞过的评价',
+      },
+    },
+    functions: {
+      likesReceived: '获赞情况',
+      editProfile: '编辑资料',
+      settings: '个人设置',
+      about: '关于食友',
+    },
+    states: {
+      empty: '还没有发布评价，去分享第一条真实体验吧',
+      error: '个人资料加载失败，点一下重试',
+      loading: '加载中...',
+    },
+  },
   globalError: {
     title: '页面出现异常',
     description: '当前页面暂时无法正常显示。你可以刷新页面，或返回首页后重新进入。',
