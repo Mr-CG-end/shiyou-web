@@ -4,7 +4,7 @@ import { getBaseUrl } from '@/utils/Helpers';
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = getBaseUrl();
 
-  return ['', '/auth'].map((route) => ({
+  return ['', '/login', '/rankings', '/publish', '/notifications', '/profile'].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),
   }));

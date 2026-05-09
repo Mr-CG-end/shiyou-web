@@ -16,7 +16,6 @@ pnpm run lint
 pnpm run check:types
 pnpm run check:deps
 pnpm run test
-pnpm run test:e2e
 ```
 
 ## 辅助脚本

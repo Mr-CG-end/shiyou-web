@@ -1,231 +1,326 @@
 ---
-title: ShiYou Design System
-status: active
-owner: design
-scope: design
-updated: 2026-05-07
+version: 0.1.0
+name: ShiYou Design System
+description: Campus food review H5/Web design system for ShiYou.
+colors:
+  primary: "#FF5F7E"
+  primary-hover: "#F43F6E"
+  primary-strong: "#BE185D"
+  primary-light: "#FFF1F3"
+  primary-foreground: "#FFFFFF"
+  bg: "#FFFBF7"
+  bg-card: "#FFFFFF"
+  success: "#15803D"
+  warning: "#B45309"
+  error: "#B91C1C"
+  text: "#1C1917"
+  text-secondary: "#78716C"
+  text-placeholder: "#A8A29E"
+  border: "#E7E5E4"
+typography:
+  display:
+    fontFamily: system-ui, -apple-system, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif
+    fontSize: 24px
+    fontWeight: 700
+    lineHeight: "1.3"
+  heading-1:
+    fontFamily: system-ui, -apple-system, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: "1.4"
+  heading-2:
+    fontFamily: system-ui, -apple-system, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif
+    fontSize: 17px
+    fontWeight: 600
+    lineHeight: "1.4"
+  body:
+    fontFamily: system-ui, -apple-system, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif
+    fontSize: 15px
+    fontWeight: 400
+    lineHeight: "1.6"
+  body-small:
+    fontFamily: system-ui, -apple-system, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: "1.5"
+  caption:
+    fontFamily: system-ui, -apple-system, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: "1.4"
+rounded:
+  sm: 4px
+  md: 8px
+  lg: 12px
+  xl: 16px
+  full: 9999px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 16px
+  lg: 24px
+  xl: 32px
+shadows:
+  sm: "0 1px 2px rgba(0,0,0,0.05)"
+  md: "0 2px 8px rgba(0,0,0,0.08)"
+  lg: "0 4px 16px rgba(0,0,0,0.10)"
+motion:
+  button-feedback:
+    duration: 150ms
+    easing: ease-in-out
+  modal-enter:
+    duration: 250ms
+    easing: "cubic-bezier(0.16, 1, 0.3, 1)"
+  modal-exit:
+    duration: 200ms
+    easing: ease-in
+  page-transition:
+    duration: 300ms
+    easing: ease-in-out
+  toast-appear:
+    duration: 200ms
+    easing: ease-out
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 16px
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.primary-foreground}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 16px
+  button-secondary:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.primary}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 16px
+  button-danger:
+    backgroundColor: "{colors.error}"
+    textColor: "{colors.primary-foreground}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 16px
+  button-ghost:
+    backgroundColor: transparent
+    textColor: "{colors.primary}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 16px
+  card:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.lg}"
+    padding: 16px
+  input:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 12px
+  status-success:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.success}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: 8px
+  status-warning:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.warning}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: 8px
+  status-error:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.error}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: 8px
+  status-draft:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.text-secondary}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: 8px
+  status-published:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.primary}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: 8px
+  status-unpublished:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.text-placeholder}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: 8px
 ---
 
 # ShiYou Design System
 
-This file is the single source of truth for global visual tokens, design rules, and implementation constraints in `shiyou-web`. When implementing a specific page, always follow the module `ui-spec.md` and reference images first; this file fills in global defaults for states, responsiveness, and accessibility — it does not override reference images into a uniform template.
+This file is the single source of truth for global visual tokens, design rules, and implementation constraints in `shiyou-web`. It follows the DESIGN.md convention: YAML front matter provides machine-readable tokens, and the Markdown body explains how those tokens should be applied.
 
-## 1. Document Hierarchy
+When implementing a specific page, always follow the module `ui-spec.md` and reference images first. This file fills in global defaults for states, responsiveness, and accessibility; it must not override a module reference image into a uniform template.
+
+## Overview
+
+ShiYou is a campus food review community for college students in Xinxiang.
+
+Design keywords: warm, lightweight, trustworthy, campus-life feel, food-content-first.
+
+Avoid: admin-dashboard aesthetics, cold tech style, excessive decoration, large complex gradients, meaningless marketing landing pages, and fake data without real business structure.
+
+### Document Hierarchy
 
 | Priority | Source | Responsibility |
-|----------|--------|----------------|
+| --- | --- | --- |
 | 1 | `docs/design/<module>/ui-spec.md` | Module-level page structure, interactions, states |
 | 2 | `docs/design/<module>/images/*.png` | Module visual direction reference |
-| 3 | **This file `DESIGN.md`** | Global visual tokens and design rules |
+| 3 | `DESIGN.md` | Global visual tokens and design rules |
 | 4 | `docs/conventions/frontend.md` | Engineering conventions |
 
 This file does not duplicate coding standards, component responsibility rules, or environment variable conventions already defined in `docs/conventions/`.
 
----
+## Colors
 
-## 2. Brand & Tone
+Tokens declared in YAML front matter and registered to Tailwind v4 via the `@theme` block in `src/styles/global.css`. Use them as utilities: `bg-sy-primary`, `text-sy-text`, `rounded-sy-lg`, `shadow-sy-md`.
 
-ShiYou is a campus food review community for college students in Xinxiang.
+`--adm-*` variables only override antd-mobile defaults and must not be used as business tokens.
 
-**Design keywords**: warm, lightweight, trustworthy, campus-life feel, food-content-first.
+Color must not be the only information carrier. Status states always need text labels in addition to color.
 
-**Avoid**: admin-dashboard aesthetics, cold tech style, excessive decoration, large complex gradients, meaningless marketing landing pages, fake data without real business structure.
+## Typography
 
----
+Tokens declared in YAML front matter (`display`, `heading-1`, `heading-2`, `body`, `body-small`, `caption`). Base font family is `system-ui` with Chinese fallbacks (`PingFang SC`, `Hiragino Sans GB`, `Microsoft YaHei`).
 
-## 3. Design Tokens
+Use smaller, tighter headings inside compact panels, cards, sidebars, and tool surfaces. Reserve display-scale text for true page or brand moments.
 
-Tokens use the `--sy-` prefix (ShiYou) and are declared in `src/styles/global.css`. An `@theme` block registers them into Tailwind v4 so utilities like `bg-sy-primary`, `text-sy-text`, `rounded-sy-lg`, `shadow-sy-md` work natively. `--adm-*` variables only override antd-mobile defaults and must not be used as business tokens.
+## Layout & Spacing
 
-### 3.1 Color
+Mobile is the primary scenario.
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `--sy-color-primary` | `#FF5F7E` | Primary buttons, selected state, brand accent |
-| `--sy-color-primary-hover` | `#F43F6E` | Primary button hover / pressed |
-| `--sy-color-primary-strong` | `#BE185D` | High-contrast text accent, dark emphasis state |
-| `--sy-color-primary-light` | `#FFF1F3` | Light primary background, selected background |
-| `--sy-color-primary-foreground` | `#FFFFFF` | Primary button text |
-| `--sy-color-bg` | `#FFFBF7` | Page background (warm white) |
-| `--sy-color-bg-card` | `#FFFFFF` | Card / panel background |
-| `--sy-color-success` | `#15803D` | Verified, review approved |
-| `--sy-color-warning` | `#B45309` | Pending confirmation, pending review |
-| `--sy-color-error` | `#B91C1C` | Failure, rejection, destructive action |
-| `--sy-color-text` | `#1C1917` | Body text |
-| `--sy-color-text-secondary` | `#78716C` | Secondary text, descriptions |
-| `--sy-color-text-placeholder` | `#A8A29E` | Placeholder text |
-| `--sy-color-border` | `#E7E5E4` | Input borders, dividers |
+- Single-column layout, 100% content width.
+- Figma design baseline: 375px / 390px (artboard).
+- Runtime container: `max-w-md` (448px), letterboxed on tablets and desktop.
+- Form input height must be at least 44px.
+- Primary action buttons should stay in the thumb zone: bottom of viewport or end of form.
+- Long content must be scrollable; bottom action bars must not obscure content.
+- Safe areas use `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)`.
 
-### 3.2 Typography
+Spacing tokens (`xs` / `sm` / `md` / `lg` / `xl`) are declared in YAML front matter. Default content padding is `md`; section vertical rhythm uses `lg`.
 
-| Token | Value |
-|-------|-------|
-| `--sy-font-family-base` | `system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif` |
+Desktop scenario:
 
-| Level | Size | Weight | Line-height | Usage |
-|-------|------|--------|-------------|-------|
-| Display | 24px | 700 | 1.3 | Brand title |
-| Heading 1 | 20px | 600 | 1.4 | Page title |
-| Heading 2 | 17px | 600 | 1.4 | Section title |
-| Body | 15px | 400 | 1.6 | Body content |
-| Body Small | 13px | 400 | 1.5 | Supplementary text, labels |
-| Caption | 12px | 400 | 1.4 | Timestamps, footnotes |
+The app is mobile-first and currently letterboxed at `max-w-md` (448px) on larger viewports. Module-specific desktop layouts (multi-column, density-first tables, side drawers) are out of scope until a module `ui-spec.md` explicitly requires them. Do not preemptively port mobile bottom tab bars to desktop.
 
-### 3.3 Border Radius
+## Elevation & Motion
 
-| Token | Value | Tailwind | Usage |
-|-------|-------|----------|-------|
-| `--sy-radius-sm` | 4px | `rounded-sy-sm` | Tags, badges |
-| `--sy-radius-md` | 8px | `rounded-sy-md` | Buttons, inputs |
-| `--sy-radius-lg` | 12px | `rounded-sy-lg` | Cards, panels |
-| `--sy-radius-xl` | 16px | `rounded-sy-xl` | Modals, popovers |
-| `--sy-radius-full` | 9999px | `rounded-sy-full` | Avatars, pill tags |
-
-### 3.4 Shadows
-
-| Token | Value | Tailwind | Usage |
-|-------|-------|----------|-------|
-| `--sy-shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | `shadow-sy-sm` | Subtle elevation |
-| `--sy-shadow-md` | `0 2px 8px rgba(0,0,0,0.08)` | `shadow-sy-md` | Default card shadow |
-| `--sy-shadow-lg` | `0 4px 16px rgba(0,0,0,0.10)` | `shadow-sy-lg` | Modals, floating layers |
+Shadow tokens (`shadow-sm` / `shadow-md` / `shadow-lg`) and motion tokens (`button-feedback` / `modal-enter` / `modal-exit` / `page-transition` / `toast-appear`) are declared in YAML front matter.
 
 No heavy drop shadows, strong glows, or glassmorphism.
 
-### 3.5 Breakpoints
+Motion should communicate feedback and spatial relationships, not decoration. When `prefers-reduced-motion` is enabled, all non-essential animations must be removed or reduced to 0.
 
-| Name | Width | Tailwind | Scenario |
-|------|-------|----------|----------|
-| Mobile | < 640px | default | H5 primary scenario |
-| Tablet | >= 640px | `sm:` | Landscape / small tablet |
-| Desktop | >= 1024px | `lg:` | Desktop browsing |
+## Shapes
 
-Mobile design baseline: 375px / 390px.
+Radius tokens (`sm` / `md` / `lg` / `xl` / `full`) are declared in YAML front matter. Default component radius is `md`. Auth, publish, and other high-guidance pages may use `full` pill buttons when required by reference images.
 
----
+## Components
 
-## 4. Layout
-
-### Mobile (primary scenario)
-
-- Single-column layout, 100% content width.
-- Primary action buttons in the thumb zone (bottom of viewport or end of form).
-- Form input height >= 44px.
-- Long content must be scrollable; bottom action bars must not obscure content.
-- Safe areas: top `env(safe-area-inset-top)`, bottom `env(safe-area-inset-bottom)`.
-
-### Desktop
-
-- Main content area max-width `1200px`, centered.
-- Prioritize information density: tables, filter bars, detail drawers are encouraged.
-- Do not port mobile bottom tab bars to desktop.
-
-### Responsive Rules
-
-- Mobile card lists may switch to grid or table on desktop.
-- Filter sections collapse to drawers / popovers on mobile.
-- Module `ui-spec.md` must specify key breakpoint behaviors.
-
----
-
-## 5. Components
-
-### 5.1 Buttons
+### Buttons
 
 | Type | Style | Usage |
-|------|-------|-------|
-| Primary | `--sy-color-primary` solid background + `--sy-color-primary-foreground` text | Most important action on current page |
-| Secondary | Transparent background + `--sy-color-primary` border/text | Back, cancel, auxiliary |
-| Danger | `--sy-color-error` background or border | Delete, deactivate, irreversible actions |
+| --- | --- | --- |
+| Primary | `primary` solid background + `primary-foreground` text | Most important action on current page |
+| Secondary | Transparent or card background + `primary` border/text | Back, cancel, auxiliary |
+| Danger | `error` background or border | Delete, deactivate, irreversible actions |
 | Ghost | No background, no border + text color | Inline link-style actions |
 
-- Default border radius: `--sy-radius-md` (8px).
+- Default border radius: `md` (8px).
 - Minimum height on mobile: 44px.
 - Use clear action verbs in button labels.
 - Destructive actions require a confirmation step.
-- Auth, publish, and other high-guidance pages may use `--sy-radius-full` pill buttons per reference images; visual fidelity takes priority over the default 8px radius.
 
-### 5.2 Cards
+### Cards
 
-- Background: `--sy-color-bg-card`.
-- Border radius: `--sy-radius-lg` (12px).
-- Shadow: `--sy-shadow-md`.
+- Background: `bg-card`.
+- Border radius: `lg` (12px).
+- Shadow: `shadow-md`.
 - No nested cards.
 - Card content must have a clear visual hierarchy.
 
-### 5.3 Forms
+### Forms
 
-- Input height >= 44px, border radius `--sy-radius-md`.
-- Border uses `--sy-color-border`; focus state uses `--sy-color-primary`.
+- Input height is at least 44px, border radius `md`.
+- Border uses `border`; focus state uses `primary`.
 - Required fields must be clearly marked.
-- Error messages appear below the input using `--sy-color-error`.
+- Error messages appear below the input using `error`.
 - Upload controls must show format and quantity limits.
 
-### 5.4 Status Labels
+### Status Labels
 
 | Status | Color | Scenario |
-|--------|-------|----------|
-| Pending review | `--sy-color-warning` | After content submission |
-| Approved / Verified | `--sy-color-success` | Review completed |
-| Rejected | `--sy-color-error` | Review failed |
-| Draft | `--sy-color-text-secondary` | Not yet submitted |
-| Published | `--sy-color-primary` | Currently visible |
-| Unpublished | `--sy-color-text-placeholder` | No longer visible |
+| --- | --- | --- |
+| Pending review | `warning` | After content submission |
+| Approved / Verified | `success` | Review completed |
+| Rejected | `error` | Review failed |
+| Draft | `text-secondary` | Not yet submitted |
+| Published | `primary` | Currently visible |
+| Unpublished | `text-placeholder` | No longer visible |
 
-Status must be conveyed through **both color and text** — never rely on color alone.
+Status must be conveyed through both color and text.
 
----
-
-## 6. Motion & Transitions
-
-| Scenario | Duration | Easing |
-|----------|----------|--------|
-| Button hover / active | 150ms | `ease-in-out` |
-| Modal enter | 250ms | `cubic-bezier(0.16, 1, 0.3, 1)` |
-| Modal exit | 200ms | `ease-in` |
-| Page transition | 300ms | `ease-in-out` |
-| Toast appear | 200ms | `ease-out` |
-
-Principles:
-
-- Motion serves feedback and spatial relationships, not decoration.
-- No bounce, prolonged spinners, or complex keyframe sequences.
-- When `prefers-reduced-motion` is enabled, all non-essential animations must be removed or reduced to 0.
-
----
-
-## 7. Accessibility
-
-- Text-to-background contrast ratio >= 4.5:1 (body text), >= 3:1 (large text / UI controls).
-- Interactive elements must have a visible focus state (`outline` or `ring`); do not use `outline: none` without a replacement.
-- Icon buttons must have `aria-label` or an accessible name.
-- Decorative icons use `aria-hidden="true"`.
-- Form controls must be associated with `<label>` or `aria-labelledby`.
-- Color must not be the sole information carrier (states need text labels).
-
----
-
-## 8. Required States
-
-### General Pages
+### Required States
 
 Every new page must cover at minimum:
 
-- **Loading** — skeleton screen or loading indicator
-- **Empty** — no-data guidance (icon + message + suggested action)
-- **Error** — request failure (error message + retry entry)
-- **Success** — action completion feedback
-- **Disabled** — non-interactive state
-- **Network retry** — offline or timeout recovery
+- Loading: skeleton screen or loading indicator.
+- Empty: no-data guidance with message and suggested action.
+- Error: request failure with retry entry.
+- Success: action completion feedback.
+- Disabled: non-interactive state.
+- Network retry: offline or timeout recovery.
 
-### Business Flow Pages
+Review, publish, upload, and credential flows must also cover pending submission, pending confirmation, under review, approved, rejected, and resubmission states.
 
-Review, publish, upload, and credential flows must also cover:
+### Accessibility
 
-- Pending submission / Pending confirmation / Under review / Approved / Rejected / Resubmission
+- Text-to-background contrast ratio must be at least 4.5:1 for body text and 3:1 for large text / UI controls.
+- Interactive elements must have a visible focus state; do not use `outline: none` without a replacement.
+- Icon buttons must have `aria-label` or an accessible name.
+- Decorative icons use `aria-hidden="true"`.
+- Form controls must be associated with `<label>` or `aria-labelledby`.
+- Color must not be the sole information carrier.
 
----
+## Do's and Don'ts
 
-## 9. Design Assets
+Do:
+
+- Check the corresponding module directory before implementation.
+- Use real components and maintainable CSS.
+- Prioritize layout proportions, visual hierarchy, key spacing, primary action placement, content density, color tendencies, and key visual features shown in module images.
+- Follow module `ui-spec.md` for interactions, states, business rules, and breakpoint behaviors.
+- Use the closest `--sy-*` token when a reference image needs a nearby visual value.
+
+Don't:
+
+- Do not sacrifice responsiveness or accessibility for pixel-perfect reproduction.
+- Do not break the core look-and-feel of reference images to apply global tokens mechanically.
+- Do not port mobile reference image patterns to desktop unless the module `ui-spec.md` explicitly requires it.
+- Do not sacrifice touch targets, responsive stability, or content readability for 1:1 reproduction.
+- Do not use `--adm-*` variables as business tokens.
+
+### Design Assets
 
 Module design asset directory:
 
@@ -235,24 +330,4 @@ docs/design/<module-name>/
 └── images/         <- Reference images
 ```
 
-**Implementation rules**:
-
-- Check the corresponding module directory before implementation.
-- Reference images provide visual direction; implement with real components and maintainable CSS.
-- Do not sacrifice responsiveness or accessibility for pixel-perfect reproduction.
-- When reference images conflict with `ui-spec.md`, follow `ui-spec.md` and document the discrepancy in the PR.
-- When reference images lack certain states, fill in from this file (section 8) and existing project patterns.
-
-### Reference Image Fidelity
-
-Reference images are the primary basis for visual reproduction; `ui-spec.md` is the primary basis for interactions, states, and business rules. When implementing a specific page:
-
-- Visual reproduction should prioritize the layout proportions, visual hierarchy, key spacing, primary action placement, content density, color tendencies, and key visual features shown in module images.
-- Interactions, states, business rules, and breakpoint behaviors follow the module `ui-spec.md`.
-- This file provides global tokens, component defaults, responsive baselines, and accessibility requirements.
-- This file must not override page structure and visual hierarchy clearly expressed in reference images.
-- When reference images and this file have detail-level differences, reproduce the reference image; this file fills in tokens, states, responsive, and accessibility rules not defined by the reference image.
-- Do not break the core look-and-feel of reference images to apply global tokens; use the closest `--sy-*` token or document the difference in the module `ui-spec.md`.
-- Do not port mobile reference image patterns to desktop unless the module `ui-spec.md` explicitly requires it.
-- Do not sacrifice accessibility, touch targets, responsive stability, or content readability for 1:1 reproduction; these baselines take precedence over visual details.
-
+Reference images are the primary basis for visual reproduction; `ui-spec.md` is the primary basis for interactions, states, and business rules.

@@ -2,12 +2,87 @@ export const appCopy = {
   appName: '食友 ShiYou',
   appDescription: '新乡市高校周边真实美食评价与发现社区',
   homePage: {
-    eyebrow: '食友 ShiYou',
-    title: '新乡高校周边今天吃什么',
-    loginLink: '登录',
-    featureItems: ['新乡高校周边店铺发现', '真实评价与消费体验沉淀', '按位置、热度和类别快速筛选'],
-    scopeNote:
-      '前台当前只保留中文单语言页面。登录注册将对接自研手机号验证码、手机号密码和人机验证接口。',
+    brandLogoAlt: '食友 ShiYou',
+    brandHeaderImageAlt: '校园美食生活插画',
+    locationLabel: '当前定位',
+    defaultLocation: '大学城',
+    universityPicker: {
+      title: '选择所在学校',
+      confirmText: '确定',
+      cancelText: '取消',
+    },
+    currentUniversityAriaLabel: (name: string) => `当前定位 ${name}，点击切换学校`,
+    searchPlaceholder: '搜索店铺 / 评价',
+    searchAriaLabel: '搜索店铺或评价',
+    rankings: {
+      moreLink: '更多',
+      stores: {
+        title: '热门店铺榜',
+        rankAriaLabel: (rank: number) => `第 ${rank} 名`,
+        priceTemplate: (yuan: string) => `¥${yuan}/人`,
+      },
+      reviews: {
+        title: '热门评价榜',
+        rankAriaLabel: (rank: number) => `第 ${rank} 名`,
+        likesTemplate: (count: number) => `${count} 次点赞`,
+      },
+    },
+    guides: {
+      feast: {
+        imageAlt: '食友指南：解锁大学城美食地图，新生必看',
+      },
+      share: {
+        imageAlt: '分享真实评价：帮助更多同学找到好吃的',
+      },
+    },
+    categories: {
+      heading: '帖子分类',
+    },
+    feed: {
+      emptyState: '还没有新的食友评价，去发布第一条吧',
+      publishFirstReview: '发布评价',
+      verifiedLabel: '已验证',
+      distanceTemplate: (meters: number) => `距离我${meters}m`,
+      pricePerPersonTemplate: (yuan: string) => `¥${yuan}/人`,
+      ratingAriaLabel: (rating: number) => `评分 ${rating.toFixed(1)}`,
+      authorTagSeparator: '·',
+      interactions: {
+        like: '点赞',
+        comment: '评论',
+        save: '收藏',
+        likeAriaLabel: (count: number) => `${count} 次点赞`,
+        commentAriaLabel: (count: number) => `${count} 条评论`,
+      },
+      imageAltTemplate: (storeName: string, index: number) => `${storeName} 评价配图 ${index}`,
+    },
+  },
+  mainNav: {
+    home: '首页',
+    rankings: '榜单',
+    publish: '发布',
+    notifications: '通知',
+    profile: '我的',
+    publishAriaLabel: '发布评价',
+    notificationsBadgeAriaLabel: (count: number) => `${count} 条未读通知`,
+  },
+  comingSoon: {
+    rankings: {
+      title: '榜单敬请期待',
+      description: '我们正在整理大学城最值得吃的店铺与评价',
+    },
+    publish: {
+      title: '发布评价敬请期待',
+      description: '发布流程正在打磨中，先去首页发现更多评价吧',
+    },
+    notifications: {
+      title: '通知敬请期待',
+      description: '消息通知正在路上，有新动态时会第一时间提醒你',
+    },
+    profile: {
+      title: '我的敬请期待',
+      description: '个人主页与设置正在搭建中',
+    },
+    backHome: '返回首页',
   },
   authPage: {
     brandLogoAlt: '食友 ShiYou',
@@ -76,10 +151,6 @@ export const appCopy = {
       reasonLabel: '封禁原因',
       untilLabel: '封禁至',
       confirm: '我知道了',
-    },
-    banner: {
-      expired: '登录已过期，请重新登录',
-      resetPassword: '请使用验证码登录 / 注册，登录后可在个人设置中重设密码',
     },
     toast: {
       loginSuccess: '登录成功',

@@ -50,8 +50,6 @@ updated: 2026-05-06
 - `/login?tab=code`：验证码登录 / 注册。
 - `/login?tab=password`：密码登录。
 - `/login?tab=code&redirect=/post/publish`：登录成功后回跳。
-- `/login?tab=code&reason=expired`：登录过期提示。
-- `/login?tab=code&reason=reset-password`：忘记密码时切到验证码登录，登录后去个人设置重设密码。
 
 `redirect` 只能接受站内路径，不能接受外链或 `//` 开头的路径。
 
@@ -72,7 +70,7 @@ updated: 2026-05-06
 
 ## 状态与渲染
 
-- URL query 用于可分享、可回退的页面状态，例如登录 tab、redirect、reason。
+- URL query 用于可分享、可回退的页面状态，例如登录 tab、redirect。
 - 组件内部状态用于输入框、弹窗、倒计时和提交中状态。
 - 不默认引入全局状态管理库；只有跨页面共享且 URL 或服务端数据不能自然表达时，再评估是否新增。
 
@@ -82,4 +80,4 @@ updated: 2026-05-06
 
 - `pnpm run check:types`
 - `pnpm run lint`
-- 关键页面可访问和主要状态可切换时，补充本地浏览器检查或 e2e 验证。
+- 关键页面可访问和主要状态可切换时，补充本地浏览器检查。

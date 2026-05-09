@@ -2,12 +2,11 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect } from 'react';
-import { AuthBackground } from '@/components/auth/AuthBackground';
-import type { AuthTabKey } from '@/components/auth/AuthFormPanel';
-import { AuthFormPanel } from '@/components/auth/AuthFormPanel';
-import { AuthReasonBanner } from '@/components/auth/AuthReasonBanner';
 import { safeRedirect } from '@/libs/auth/redirect';
 import { getSession } from '@/libs/auth/session';
+import { AuthBackground } from './_components/AuthBackground';
+import type { AuthTabKey } from './_components/AuthFormPanel';
+import { AuthFormPanel } from './_components/AuthFormPanel';
 
 function tabKeyFromQuery(value: string | null): AuthTabKey {
   if (value === 'password') {
@@ -44,12 +43,9 @@ function LoginPageInner() {
     }
   }, [router, redirect, tabParam, searchParams]);
 
-  const navigateToTab = (next: AuthTabKey, extra?: { reason?: string }) => {
+  const navigateToTab = (next: AuthTabKey) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', tabKeyToQuery(next));
-    if (extra?.reason !== undefined) {
-      params.set('reason', extra.reason);
-    }
     router.replace(`/login?${params.toString()}`);
   };
 
@@ -58,14 +54,13 @@ function LoginPageInner() {
   };
 
   const handleForgotPassword = () => {
-    navigateToTab('phoneCode', { reason: 'reset-password' });
+    navigateToTab('phoneCode');
   };
 
   return (
     <main className="relative min-h-dvh bg-sy-bg-card">
       <div className="relative mx-auto flex min-h-dvh max-w-md flex-col">
         <AuthBackground />
-        <AuthReasonBanner />
         <AuthFormPanel
           activeTab={activeTab}
           onForgotPassword={handleForgotPassword}

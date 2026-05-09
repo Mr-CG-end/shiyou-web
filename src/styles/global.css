@@ -91,6 +91,27 @@
   }
 }
 
+/*
+ * Override antd-mobile's unlayered `a { color: var(--adm-color-primary); }`.
+ * Declared outside @layer so it cannot lose to antd-mobile's unlayered rule.
+ */
+a {
+  color: inherit;
+}
+
+/*
+ * Project-wide scrollbar hiding — mobile-first app, scrollbars are never part of the UI.
+ * Declared outside @layer so it cannot lose to layered rules.
+ */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
 @layer components {
   /* SyDialog: native <dialog> visual styling + entrance animation. */
   dialog.sy-dialog {
