@@ -1,3 +1,11 @@
+---
+title: Docs structure
+status: active
+owner: engineering
+scope: conventions
+updated: 2026-05-06
+---
+
 # Docs structure
 
 This directory separates project knowledge by stability and purpose, so humans and AI agents can find the right source of truth quickly.
@@ -8,6 +16,23 @@ This directory separates project knowledge by stability and purpose, so humans a
 - If a document grows too large or mixes multiple topics, split it by domain, flow, page, or decision.
 - Prefer indexes that link to smaller files over one large catch-all document.
 - Long imported references may stay in `reference/`, but stable project rules should be summarized into shorter documents.
+- Key documents should start with YAML front matter containing `title`, `status`, `owner`, `scope`, and `updated`.
+
+## Metadata
+
+Use this lightweight front matter for stable project documents:
+
+```yaml
+---
+title: Document title
+status: active | draft | legacy
+owner: frontend | product | design | engineering
+scope: architecture | product | design | conventions | reference
+updated: YYYY-MM-DD
+---
+```
+
+`active` means the document is current guidance, `draft` means it is not final, and `legacy` means historical reference only.
 
 ## Layers
 
@@ -63,9 +88,13 @@ Reference documents are not automatically project decisions. If a reference beco
 
 ## Current files
 
+- `architecture/frontend-architecture.md`: Current frontend architecture, route conventions, module boundaries, and authentication strategy.
 - `product/requirements.md`: ShiYou product requirements and acceptance boundaries.
 - `product/frontend-scope.md`: Current frontend repository scope, non-scope, and API contract boundary.
 - `product/technical-design.md`: Older full-stack/front-end design reference; backend, admin, database, and RBAC sections are not current implementation scope.
 - `design/README.md`: Frontend design document index.
 - `design/auth-flow.md`: Frontend login/register user flow based on the uploaded reference image.
 - `conventions/README.md`: Frontend project conventions index.
+- `project-structure.md`: Root project structure and configuration file reference.
+
+`plans/` and `reference/` are reserved layers. They may be empty when there is no active plan or imported reference to keep.

@@ -32,12 +32,9 @@
 
 ## 3. 测试与保障体系 (Testing)
 
-本项目采用了 **Vitest (单元测试) + Playwright (端到端测试)** 的双轨护航体系。
+本项目采用 **Vitest** 作为单元测试框架。
 
-*   **`tests/`**：**E2E (端到端) 测试脚本目录**。这里存放通过 Playwright 编写的模拟用户真实浏览器交互行为的测试代码。
-*   **`playwright.config.ts`**：**Playwright 测试框架配置**。指定需要在哪些浏览器环境 (如 Chrome/Firefox/Safari) 执行测试、重试策略以及基础路径。
 *   **`vitest.config.ts`**：**Vitest 单元测试配置**。Vitest 是一个基于 Vite 的极速测试框架，这里主要用于业务逻辑纯函数或 React 独立组件的单元测试配置。
-*   **`test-results/`**：Playwright 在本地或 CI 运行测试后，生成的错误截图、报错追踪 (traces) 或 HTML 报告存放目录。自动忽略，不需要提交到 Git。
 
 ---
 

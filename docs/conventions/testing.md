@@ -11,7 +11,6 @@
 
 - 单元测试使用 `*.test.ts`，与实现文件同目录。
 - 集成测试使用 `*.spec.ts`，放在 `tests/` 目录。
-- Playwright 端到端测试使用 `*.e2e.ts`，放在 `tests/` 目录。
 
 ## 测试描述
 
@@ -33,4 +32,4 @@
 - lint 和代码风格问题运行 `pnpm lint`。
 - 依赖边界问题运行 `pnpm check:deps`。
 - 中文文案完整性问题检查文案入口、页面展示和相关测试。
-- 行为变更运行 `pnpm test` 或 `pnpm test:e2e`。
+- 行为变更运行 `pnpm test`，必要时补充本地浏览器检查。
