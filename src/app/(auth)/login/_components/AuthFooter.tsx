@@ -23,10 +23,16 @@ export function AuthFooter(props: { agreed: boolean; onAgreedChange: (agreed: bo
         </span>
         <span className="flex-1">
           <span>{appCopy.authPage.agreementPrefix}</span>
-          <Link className="text-sy-primary transition-colors hover:text-sy-primary-hover" href="#">
+          <Link
+            className="text-sy-primary transition-colors hover:text-sy-primary-hover"
+            href="/legal/user-agreement"
+          >
             {appCopy.authPage.agreementUserAgreement}
           </Link>
-          <Link className="text-sy-primary transition-colors hover:text-sy-primary-hover" href="#">
+          <Link
+            className="text-sy-primary transition-colors hover:text-sy-primary-hover"
+            href="/legal/privacy-policy"
+          >
             {appCopy.authPage.agreementPrivacyPolicy}
           </Link>
         </span>

@@ -93,6 +93,32 @@ export const appCopy = {
       title: '我的敬请期待',
       description: '个人主页与设置正在搭建中',
     },
+    search: {
+      title: '搜索敬请期待',
+      description: '搜索店铺与评价的能力正在搭建中',
+    },
+    storeDetail: {
+      title: '店铺详情敬请期待',
+      description: '店铺详情页与导航能力正在搭建中',
+      descriptionTemplate: (id: string) => `店铺 ${id} 详情页正在搭建中`,
+    },
+    reviewDetail: {
+      title: '评价详情敬请期待',
+      description: '评价详情、评论与互动能力正在搭建中',
+      descriptionTemplate: (id: string) => `评价 ${id} 详情页正在搭建中`,
+    },
+    guideFeast: {
+      title: '食友指南敬请期待',
+      description: '大学城美食地图与新生指南正在整理中',
+    },
+    userAgreement: {
+      title: '用户协议',
+      description: '协议正文整理中，正式上线前会同步公布',
+    },
+    privacyPolicy: {
+      title: '隐私政策',
+      description: '隐私政策正文整理中，正式上线前会同步公布',
+    },
     backHome: '返回首页',
   },
   reviewInteraction: {
