@@ -37,15 +37,20 @@ export const appCopy = {
     },
     categories: {
       heading: '帖子分类',
+      ariaLabel: '帖子分类筛选',
+      filterAriaLabel: (label: string) => `按${label}筛选评价`,
     },
     feed: {
+      ariaLabel: '推荐评价',
       emptyState: '还没有新的食友评价，去发布第一条吧',
+      emptyFilteredState: '该分类下还没有评价，先看看别的分类吧',
       publishFirstReview: '发布评价',
       verifiedLabel: '已验证',
       distanceTemplate: (meters: number) => `距离我${meters}m`,
       pricePerPersonTemplate: (yuan: string) => `¥${yuan}/人`,
       ratingAriaLabel: (rating: number) => `评分 ${rating.toFixed(1)}`,
       authorTagSeparator: '·',
+      keyTagAriaLabel: (tag: string) => `关键标签 ${tag}`,
       interactions: {
         like: '点赞',
         comment: '评论',
@@ -54,6 +59,12 @@ export const appCopy = {
         commentAriaLabel: (count: number) => `${count} 条评论`,
       },
       imageAltTemplate: (storeName: string, index: number) => `${storeName} 评价配图 ${index}`,
+      pagination: {
+        loadingMore: '正在加载更多评价',
+        endOfList: '已经到底了',
+        loadMoreAriaLabel: '加载更多评价',
+      },
+      skeletonAriaLabel: '评价加载中',
     },
   },
   mainNav: {
@@ -83,6 +94,10 @@ export const appCopy = {
       description: '个人主页与设置正在搭建中',
     },
     backHome: '返回首页',
+  },
+  reviewInteraction: {
+    saveAction: '收藏',
+    loginRequiredToast: '请先登录后再互动',
   },
   authPage: {
     brandLogoAlt: '食友 ShiYou',

@@ -6,16 +6,14 @@ import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import {
-  defaultXinxiangUniversityId,
   findXinxiangUniversityNameById,
   xinxiangUniversities,
 } from '@/content/mock/xinxiang-universities';
+import { useHomeLocation } from './HomeLocationContext';
 
 export function HomeBrandHeader() {
   const [pickerVisible, setPickerVisible] = useState(false);
-  const [selectedUniversityId, setSelectedUniversityId] = useState<string>(
-    defaultXinxiangUniversityId,
-  );
+  const { selectedUniversityId, setSelectedUniversityId } = useHomeLocation();
 
   const pickerColumns = useMemo(
     () => [
