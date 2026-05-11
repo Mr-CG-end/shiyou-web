@@ -1,18 +1,16 @@
-import { Heart, User, Settings, Info, ChevronRight } from 'lucide-react';
+import { User, Settings, Info, ChevronRight } from 'lucide-react';
 import { appCopy } from '@/content/copy';
 
 export function ProfileFunctionsList() {
   const { functions } = appCopy.profilePage;
-
   const items = [
-    { id: 'likes', icon: Heart, label: functions.likesReceived, color: 'text-rose-400' },
     { id: 'edit', icon: User, label: functions.editProfile, color: 'text-orange-400' },
     { id: 'settings', icon: Settings, label: functions.settings, color: 'text-blue-400' },
     { id: 'about', icon: Info, label: functions.about, color: 'text-indigo-400' },
   ];
 
   return (
-    <div className="mx-4 mt-8 mb-8">
+    <div className="mx-4 mt-8">
       <h3 className="text-sy-title mb-3 flex items-center gap-1.5 text-base font-bold before:block before:h-4 before:w-1.5 before:rounded-full before:bg-sy-primary">
         常用功能
       </h3>

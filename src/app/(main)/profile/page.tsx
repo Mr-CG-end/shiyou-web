@@ -5,7 +5,7 @@ import { ProfileUserCard } from '../_components/profile/ProfileUserCard';
 
 export default function ProfilePage() {
   return (
-    <div className="flex flex-col pb-6">
+    <div className="flex flex-col">
       <ProfileBrandHeader />
       <ProfileUserCard />
       <ProfileContentEntries />

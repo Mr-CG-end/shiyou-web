@@ -202,7 +202,6 @@ export const appCopy = {
   profilePage: {
     header: {
       brandLogoAlt: '食友 ShiYou',
-      brandSubtitle: '真实评价 · 校园美食社区',
       headerImageAlt: '校园美食生活插画',
     },
     entries: {
@@ -216,7 +215,6 @@ export const appCopy = {
       },
     },
     functions: {
-      likesReceived: '获赞情况',
       editProfile: '编辑资料',
       settings: '个人设置',
       about: '关于食友',

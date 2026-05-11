@@ -31,7 +31,6 @@ export function ProfileBrandHeader() {
             width={360}
           />
         </h1>
-        <p className="mt-1 text-xs font-medium text-sy-text/70">{header.brandSubtitle}</p>
       </div>
     </header>
   );
