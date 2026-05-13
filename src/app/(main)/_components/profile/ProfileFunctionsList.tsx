@@ -1,12 +1,31 @@
 import { User, Settings, Info, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { appCopy } from '@/content/copy';
 
 export function ProfileFunctionsList() {
   const { functions } = appCopy.profilePage;
   const items = [
-    { id: 'edit', icon: User, label: functions.editProfile, color: 'text-orange-400' },
-    { id: 'settings', icon: Settings, label: functions.settings, color: 'text-blue-400' },
-    { id: 'about', icon: Info, label: functions.about, color: 'text-indigo-400' },
+    {
+      id: 'edit',
+      icon: User,
+      label: functions.editProfile,
+      color: 'text-orange-400',
+      href: '/profile/edit',
+    },
+    {
+      id: 'settings',
+      icon: Settings,
+      label: functions.settings,
+      color: 'text-blue-400',
+      href: '/profile/settings',
+    },
+    {
+      id: 'about',
+      icon: Info,
+      label: functions.about,
+      color: 'text-indigo-400',
+      href: '/profile/about',
+    },
   ];
 
   return (
@@ -18,11 +37,12 @@ export function ProfileFunctionsList() {
         {items.map((item, index) => {
           const Icon = item.icon;
           return (
-            <button
-              key={item.id}
+            <Link
               className={`flex items-center gap-4 py-4 transition-colors active:opacity-70 ${
                 index === items.length - 1 ? '' : 'border-b border-sy-bg/80'
               }`}
+              href={item.href}
+              key={item.id}
             >
               <div
                 className={`flex size-8 shrink-0 items-center justify-center rounded-full bg-sy-bg ${item.color}`}
@@ -33,7 +53,7 @@ export function ProfileFunctionsList() {
                 {item.label}
               </span>
               <ChevronRight className="size-4 shrink-0 text-sy-text/30" />
-            </button>
+            </Link>
           );
         })}
       </div>
