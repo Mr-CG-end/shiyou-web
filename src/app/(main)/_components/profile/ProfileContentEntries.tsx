@@ -1,4 +1,5 @@
 import { PenLine, ThumbsUp, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { appCopy } from '@/content/copy';
 
 export function ProfileContentEntries() {
@@ -10,7 +11,10 @@ export function ProfileContentEntries() {
         我的内容
       </h3>
       <div className="grid grid-cols-2 gap-3">
-        <button className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-3 text-left shadow-sy-sm transition-colors active:bg-rose-100">
+        <Link
+          className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-3 text-left shadow-sy-sm transition-colors active:bg-rose-100"
+          href="/profile/reviews"
+        >
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
             <PenLine className="size-5 text-rose-500" />
           </div>
@@ -21,8 +25,11 @@ export function ProfileContentEntries() {
             </div>
           </div>
           <ChevronRight className="size-4 shrink-0 text-sy-text/40" />
-        </button>
-        <button className="flex items-center gap-2 rounded-2xl border border-orange-100 bg-orange-50 p-3 text-left shadow-sy-sm transition-colors active:bg-orange-100">
+        </Link>
+        <Link
+          className="flex items-center gap-2 rounded-2xl border border-orange-100 bg-orange-50 p-3 text-left shadow-sy-sm transition-colors active:bg-orange-100"
+          href="/profile/likes"
+        >
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
             <ThumbsUp className="size-5 text-orange-500" />
           </div>
@@ -33,7 +40,7 @@ export function ProfileContentEntries() {
             </div>
           </div>
           <ChevronRight className="size-4 shrink-0 text-sy-text/40" />
-        </button>
+        </Link>
       </div>
     </div>
   );

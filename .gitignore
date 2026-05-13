@@ -17,6 +17,8 @@
 
 # production
 /build
+/dist/
+/web.tar.gz
 
 # misc
 .DS_Store

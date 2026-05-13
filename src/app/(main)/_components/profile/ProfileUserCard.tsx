@@ -1,11 +1,12 @@
 import { MapPin, Calendar, ChevronRight, PenLine, Heart, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { profileMockUser } from '@/content/mock/profile';
 
 export function ProfileUserCard() {
   return (
     <div className="relative z-30 mx-4 -mt-16 rounded-3xl bg-white p-5 shadow-sy-sm">
-      <div className="flex items-center gap-4">
+      <Link aria-label="编辑资料" className="flex items-center gap-4" href="/profile/edit">
         <div className="relative size-20 shrink-0 overflow-hidden rounded-full border-4 border-white bg-sy-bg shadow-sy-sm">
           <Image
             alt={profileMockUser.nickname}
@@ -31,7 +32,7 @@ export function ProfileUserCard() {
           </div>
           <p className="mt-2 line-clamp-1 text-xs text-sy-text/80">{profileMockUser.bio}</p>
         </div>
-      </div>
+      </Link>
 
       <div className="mt-6 flex items-center justify-around rounded-2xl bg-sy-primary/5 py-4">
         <div className="flex flex-col items-center gap-1">
