@@ -3,11 +3,9 @@ import type { KnipConfig } from 'knip';
 const config: KnipConfig = {
   // Dependencies to ignore during analysis
   ignoreDependencies: [
-    '@commitlint/types',
     'lefthook',
     '@swc/helpers', // Avoid error in CI: "`npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync."
     'postcss',
-    'vite',
     'go-captcha-react', // Reserved for the upcoming captcha integration; placeholder dialog is in use.
   ],
   compilers: {

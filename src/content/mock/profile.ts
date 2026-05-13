@@ -1,4 +1,4 @@
-export type ProfileMockUser = {
+type ProfileMockUser = {
   nickname: string;
   bio: string;
   city: string;

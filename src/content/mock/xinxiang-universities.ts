@@ -1,4 +1,4 @@
-export type XinxiangUniversity = {
+type XinxiangUniversity = {
   id: string;
   name: string;
 };
