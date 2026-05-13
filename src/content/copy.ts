@@ -37,15 +37,20 @@ export const appCopy = {
     },
     categories: {
       heading: '帖子分类',
+      ariaLabel: '帖子分类筛选',
+      filterAriaLabel: (label: string) => `按${label}筛选评价`,
     },
     feed: {
+      ariaLabel: '推荐评价',
       emptyState: '还没有新的食友评价，去发布第一条吧',
+      emptyFilteredState: '该分类下还没有评价，先看看别的分类吧',
       publishFirstReview: '发布评价',
       verifiedLabel: '已验证',
       distanceTemplate: (meters: number) => `距离我${meters}m`,
       pricePerPersonTemplate: (yuan: string) => `¥${yuan}/人`,
       ratingAriaLabel: (rating: number) => `评分 ${rating.toFixed(1)}`,
       authorTagSeparator: '·',
+      keyTagAriaLabel: (tag: string) => `关键标签 ${tag}`,
       interactions: {
         like: '点赞',
         comment: '评论',
@@ -54,6 +59,12 @@ export const appCopy = {
         commentAriaLabel: (count: number) => `${count} 条评论`,
       },
       imageAltTemplate: (storeName: string, index: number) => `${storeName} 评价配图 ${index}`,
+      pagination: {
+        loadingMore: '正在加载更多评价',
+        endOfList: '已经到底了',
+        loadMoreAriaLabel: '加载更多评价',
+      },
+      skeletonAriaLabel: '评价加载中',
     },
   },
   mainNav: {
@@ -82,7 +93,37 @@ export const appCopy = {
       title: '我的敬请期待',
       description: '个人主页与设置正在搭建中',
     },
+    search: {
+      title: '搜索敬请期待',
+      description: '搜索店铺与评价的能力正在搭建中',
+    },
+    storeDetail: {
+      title: '店铺详情敬请期待',
+      description: '店铺详情页与导航能力正在搭建中',
+      descriptionTemplate: (id: string) => `店铺 ${id} 详情页正在搭建中`,
+    },
+    reviewDetail: {
+      title: '评价详情敬请期待',
+      description: '评价详情、评论与互动能力正在搭建中',
+      descriptionTemplate: (id: string) => `评价 ${id} 详情页正在搭建中`,
+    },
+    guideFeast: {
+      title: '食友指南敬请期待',
+      description: '大学城美食地图与新生指南正在整理中',
+    },
+    userAgreement: {
+      title: '用户协议',
+      description: '协议正文整理中，正式上线前会同步公布',
+    },
+    privacyPolicy: {
+      title: '隐私政策',
+      description: '隐私政策正文整理中，正式上线前会同步公布',
+    },
     backHome: '返回首页',
+  },
+  reviewInteraction: {
+    saveAction: '收藏',
+    loginRequiredToast: '请先登录后再互动',
   },
   authPage: {
     brandLogoAlt: '食友 ShiYou',
@@ -156,6 +197,32 @@ export const appCopy = {
       loginSuccess: '登录成功',
       registerSuccess: '账号创建成功，欢迎加入食友',
       codeSent: '验证码已发送，请查收',
+    },
+  },
+  profilePage: {
+    header: {
+      brandLogoAlt: '食友 ShiYou',
+      headerImageAlt: '校园美食生活插画',
+    },
+    entries: {
+      myReviews: {
+        title: '我的评价',
+        description: '查看我发布的所有评价',
+      },
+      myLikes: {
+        title: '我的点赞',
+        description: '回看点赞过的评价',
+      },
+    },
+    functions: {
+      editProfile: '编辑资料',
+      settings: '个人设置',
+      about: '关于食友',
+    },
+    states: {
+      empty: '还没有发布评价，去分享第一条真实体验吧',
+      error: '个人资料加载失败，点一下重试',
+      loading: '加载中...',
     },
   },
   globalError: {
