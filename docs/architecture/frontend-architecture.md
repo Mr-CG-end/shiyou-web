@@ -3,7 +3,7 @@ title: 前台前端架构
 status: active
 owner: frontend
 scope: architecture
-updated: 2026-05-06
+updated: 2026-05-14
 ---
 
 # 前台前端架构
@@ -38,6 +38,13 @@ updated: 2026-05-06
 - `src/validations`：Zod schema 和表单校验规则。
 
 页面级业务逻辑优先靠近对应路由或组件放置；只有确实被多个页面复用时，再提升到共享目录。
+
+### App Router 组件放置
+
+- 路由组级共享组件放在对应路由组的 `_components` 目录中，例如 `src/app/(main)/_components` 只放前台主框架内跨页面复用的组件。
+- 页面或模块私有组件优先放在对应路由段下的 `_components` 目录中，例如 `src/app/(main)/profile/_components`。
+- 首页没有独立 `home` 路由段，首页私有组件放在 `src/app/(main)/_home`，由 `src/app/(main)/page.tsx` 就近引用。
+- 搜索、通知、发布、榜单等后续模块新增组件时，默认放在各自路由段的 `_components` 下；只有被多个模块复用后，才提升到 `src/app/(main)/_components` 或 `src/components`。
 
 ## 路由约定
 

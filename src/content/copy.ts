@@ -215,7 +215,6 @@ export const appCopy = {
       },
     },
     functions: {
-      editProfile: '编辑资料',
       settings: '个人设置',
       about: '关于食友',
     },

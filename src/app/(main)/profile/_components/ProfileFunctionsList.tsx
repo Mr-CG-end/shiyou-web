@@ -1,17 +1,10 @@
-import { User, Settings, Info, ChevronRight } from 'lucide-react';
+import { Settings, Info, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
 
 export function ProfileFunctionsList() {
   const { functions } = appCopy.profilePage;
   const items = [
-    {
-      id: 'edit',
-      icon: User,
-      label: functions.editProfile,
-      color: 'text-orange-400',
-      href: '/profile/edit',
-    },
     {
       id: 'settings',
       icon: Settings,

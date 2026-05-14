@@ -1,7 +1,7 @@
-import { ProfileBrandHeader } from '../_components/profile/ProfileBrandHeader';
-import { ProfileContentEntries } from '../_components/profile/ProfileContentEntries';
-import { ProfileFunctionsList } from '../_components/profile/ProfileFunctionsList';
-import { ProfileUserCard } from '../_components/profile/ProfileUserCard';
+import { ProfileBrandHeader } from './_components/ProfileBrandHeader';
+import { ProfileContentEntries } from './_components/ProfileContentEntries';
+import { ProfileFunctionsList } from './_components/ProfileFunctionsList';
+import { ProfileUserCard } from './_components/ProfileUserCard';
 
 export default function ProfilePage() {
   return (
