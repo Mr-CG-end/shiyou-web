@@ -17,6 +17,14 @@ colors:
   text-secondary: "#78716C"
   text-placeholder: "#A8A29E"
   border: "#E7E5E4"
+  brand-bg: "#FFF1E5"
+  rank-gold: "#FFB547"
+  rank-silver: "#C0C5CC"
+  rank-bronze: "#D88753"
+  tag-bg-junior: "#FFE7AC"
+  tag-text-junior: "#7A4F0A"
+  tag-bg-senior: "#D8E8FF"
+  tag-text-senior: "#1E4FAA"
 typography:
   display:
     fontFamily: system-ui, -apple-system, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif
@@ -194,6 +202,8 @@ This file does not duplicate coding standards, component responsibility rules, o
 ## Colors
 
 Tokens declared in YAML front matter and registered to Tailwind v4 via the `@theme` block in `src/styles/global.css`. Use them as utilities: `bg-sy-primary`, `text-sy-text`, `rounded-sy-lg`, `shadow-sy-md`.
+
+Content-specific global tokens such as `bg-sy-brand-bg`, `bg-sy-rank-gold`, and `bg-sy-tag-bg-junior` support recurring ShiYou surfaces, rankings, and campus year tags.
 
 `--adm-*` variables only override antd-mobile defaults and must not be used as business tokens.
 

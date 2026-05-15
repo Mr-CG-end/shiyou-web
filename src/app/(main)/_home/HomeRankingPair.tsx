@@ -5,7 +5,7 @@ import { appCopy } from '@/content/copy';
 import { homeRankedReviews, homeRankedStores } from '@/content/mock/mobile-home';
 import type { RankedReview, RankedStore } from '@/content/mock/mobile-home';
 
-const RANK_BG_CLASSES = ['bg-[#FFB547]', 'bg-[#C0C5CC]', 'bg-[#D88753]'];
+const RANK_BG_CLASSES = ['bg-sy-rank-gold', 'bg-sy-rank-silver', 'bg-sy-rank-bronze'];
 
 function RankBadge(props: { rank: number }) {
   return (

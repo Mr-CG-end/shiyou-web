@@ -30,6 +30,20 @@
   --shadow-sy-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-sy-md: 0 2px 8px rgba(0, 0, 0, 0.08);
   --shadow-sy-lg: 0 4px 16px rgba(0, 0, 0, 0.1);
+
+  /* Brand Specific Backgrounds */
+  --color-sy-brand-bg: #fff1e5;
+
+  /* Ranking Colors */
+  --color-sy-rank-gold: #ffb547;
+  --color-sy-rank-silver: #c0c5cc;
+  --color-sy-rank-bronze: #d88753;
+
+  /* Tag Colors */
+  --color-sy-tag-bg-junior: #ffe7ac;
+  --color-sy-tag-text-junior: #7a4f0a;
+  --color-sy-tag-bg-senior: #d8e8ff;
+  --color-sy-tag-text-senior: #1e4faa;
 }
 
 :root {
@@ -60,6 +74,15 @@
   --sy-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --sy-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
   --sy-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.1);
+
+  --sy-color-brand-bg: #fff1e5;
+  --sy-color-rank-gold: #ffb547;
+  --sy-color-rank-silver: #c0c5cc;
+  --sy-color-rank-bronze: #d88753;
+  --sy-color-tag-bg-junior: #ffe7ac;
+  --sy-color-tag-text-junior: #7a4f0a;
+  --sy-color-tag-bg-senior: #d8e8ff;
+  --sy-color-tag-text-senior: #1e4faa;
 
   /* Keep antd-mobile as mobile interaction infrastructure, not the visual system. */
   --adm-color-primary: var(--sy-color-primary);

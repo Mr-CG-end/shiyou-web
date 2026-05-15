@@ -9,6 +9,8 @@
 - [assets/auth-flow.png](./assets/auth-flow.png)：登录注册流程参考图。
 - [auth-login-register/ui-spec.md](./auth-login-register/ui-spec.md)：前台登录 / 注册页面 UI 规格。
 - [auth-login-register/images/mobile-mockup.png](./auth-login-register/images/mobile-mockup.png)：前台登录 / 注册页面视觉参考图。
+- [search/ui-spec.md](./search/ui-spec.md)：搜索模块移动 H5 UI 规格，覆盖输入建议、帖子 / 店铺结果切换、筛选排序、加载、空状态和错误状态。
+- [search/images/](./search/images/)：搜索模块移动 H5 视觉参考图。
 
 ## 使用规则
 

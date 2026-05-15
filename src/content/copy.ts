@@ -312,6 +312,34 @@ export const appCopy = {
       copyright: '© 2026 食友团队',
     },
   },
+  searchPage: {
+    inputPlaceholder: '番茄肥牛饭',
+    inputClearAriaLabel: '清空输入',
+    cancel: '取消',
+    history: {
+      title: '最近搜索',
+      clearAriaLabel: '清空最近搜索',
+      emptyAlt: '暂无搜索历史',
+      emptyMessage: '暂无搜索历史',
+      suggestionsAlt: '搜索',
+    },
+    tabs: {
+      posts: '帖子',
+      shops: '店铺',
+    },
+    filters: {
+      defaultValue: '综合',
+      posts: ['综合', '最新', '热度', '已验证'],
+      shops: ['综合', '评分高', '离我近', '食堂档口'],
+    },
+    empty: {
+      message: '暂未找到相关内容，换个关键词试试',
+    },
+    error: {
+      message: '搜索服务暂时不可用，请稍后再试',
+      retry: '重新搜索',
+    },
+  },
   globalError: {
     title: '页面出现异常',
     description: '当前页面暂时无法正常显示。你可以刷新页面，或返回首页后重新进入。',

@@ -8,10 +8,10 @@ import type { ReviewFeedItem } from '@/content/mock/mobile-home';
 import { useReviewInteractionGuard } from './useReviewInteractionGuard';
 
 const TAG_BG_CLASSES: Record<string, string> = {
-  大一: 'bg-[#FFE7AC] text-[#7A4F0A]',
-  大二: 'bg-[#FFE7AC] text-[#7A4F0A]',
-  大三: 'bg-[#D8E8FF] text-[#1E4FAA]',
-  大四: 'bg-[#D8E8FF] text-[#1E4FAA]',
+  大一: 'bg-sy-tag-bg-junior text-sy-tag-text-junior',
+  大二: 'bg-sy-tag-bg-junior text-sy-tag-text-junior',
+  大三: 'bg-sy-tag-bg-senior text-sy-tag-text-senior',
+  大四: 'bg-sy-tag-bg-senior text-sy-tag-text-senior',
 };
 
 export function HomeReviewCard(props: { item: ReviewFeedItem }) {

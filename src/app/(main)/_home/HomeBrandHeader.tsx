@@ -29,7 +29,7 @@ export function HomeBrandHeader() {
   const pickerCopy = appCopy.homePage.universityPicker;
 
   return (
-    <header className="relative overflow-hidden bg-[#FFF1E5] pt-[env(safe-area-inset-top)]">
+    <header className="relative overflow-hidden bg-sy-brand-bg pt-[env(safe-area-inset-top)]">
       <div
         aria-hidden="true"
         className="absolute inset-x-0 bottom-0 z-10 h-16 bg-linear-to-t from-sy-bg to-transparent"
