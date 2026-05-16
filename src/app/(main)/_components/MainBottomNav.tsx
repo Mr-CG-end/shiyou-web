@@ -41,7 +41,7 @@ export function MainBottomNav() {
 
   return (
     <nav
-      aria-label={appCopy.mainNav.home}
+      aria-label={appCopy.mainNav.ariaLabel}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md"
     >
       <div className="pointer-events-auto border-t border-sy-border bg-sy-bg-card pb-[env(safe-area-inset-bottom)]">

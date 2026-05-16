@@ -89,12 +89,16 @@ Reference documents are not automatically project decisions. If a reference beco
 ## Current files
 
 - `architecture/frontend-architecture.md`: Current frontend architecture, route conventions, module boundaries, and authentication strategy.
+- `architecture/auth-login-register-code-guide.md`: Login/register module code guide, covering route entry, component tree, form state, mock APIs, session storage, and redirect flow.
 - `product/requirements.md`: ShiYou product requirements and acceptance boundaries.
 - `product/frontend-scope.md`: Current frontend repository scope, non-scope, and API contract boundary.
 - `product/technical-design.md`: Older full-stack/front-end design reference; backend, admin, database, and RBAC sections are not current implementation scope.
 - `design/README.md`: Frontend design document index.
 - `design/auth-flow.md`: Frontend login/register user flow based on the uploaded reference image.
 - `conventions/README.md`: Frontend project conventions index.
+- `plans/auth-login-register-phase-plan.md`: Login/register module phase plan, current completion status, gaps, implementation phases, and acceptance checks.
+- `plans/rankings-review-2026-05-16.md`: Ranking module static page review (2026-05-16), with gap list, risks, and prioritized fix queue (P0/P1/P2). Mark as `legacy` once the queue is cleared.
+- `plans/review-detail-phase-plan.md`: Review detail module phase plan, covering current placeholder status, UI spec work, detail page, interactions, comments/replies, API integration, and H5 validation.
 - `project-structure.md`: Root project structure and configuration file reference.
 
 `plans/` and `reference/` are reserved layers. They may be empty when there is no active plan or imported reference to keep.

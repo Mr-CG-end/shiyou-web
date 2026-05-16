@@ -3,7 +3,7 @@
 import { Picker } from 'antd-mobile';
 import { MapPin } from 'lucide-react';
 import Image from 'next/image';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { appCopy } from '@/content/copy';
 import {
   findXinxiangUniversityNameById,
@@ -11,19 +11,16 @@ import {
 } from '@/content/mock/xinxiang-universities';
 import { useHomeLocation } from './HomeLocationContext';
 
+const PICKER_COLUMNS = [
+  xinxiangUniversities.map((item) => ({
+    label: item.name,
+    value: item.id,
+  })),
+];
+
 export function HomeBrandHeader() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const { selectedUniversityId, setSelectedUniversityId } = useHomeLocation();
-
-  const pickerColumns = useMemo(
-    () => [
-      xinxiangUniversities.map((item) => ({
-        label: item.name,
-        value: item.id,
-      })),
-    ],
-    [],
-  );
 
   const selectedUniversityName = findXinxiangUniversityNameById(selectedUniversityId);
   const pickerCopy = appCopy.homePage.universityPicker;
@@ -71,7 +68,7 @@ export function HomeBrandHeader() {
       </div>
       <Picker
         cancelText={pickerCopy.cancelText}
-        columns={pickerColumns}
+        columns={PICKER_COLUMNS}
         confirmText={pickerCopy.confirmText}
         onClose={() => {
           setPickerVisible(false);

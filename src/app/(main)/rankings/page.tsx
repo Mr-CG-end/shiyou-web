@@ -1,5 +1,5 @@
-import { ComingSoonScreen } from '../_components/ComingSoonScreen';
+import { RankingsClient } from './RankingsClient';
 
 export default function RankingsPage() {
-  return <ComingSoonScreen tabKey="rankings" />;
+  return <RankingsClient />;
 }
