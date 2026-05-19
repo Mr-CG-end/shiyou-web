@@ -4,6 +4,7 @@ import { Bell, Home, Plus, Trophy, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { appCopy } from '@/content/copy';
+import { formatBadgeDisplay } from '@/content/mock/notifications';
 
 type TabKey = 'home' | 'rankings' | 'publish' | 'notifications' | 'profile';
 
@@ -27,8 +28,6 @@ const TAB_ITEMS: TabItem[] = [
   { key: 'profile', href: '/profile', label: appCopy.mainNav.profile, icon: User },
 ];
 
-const NOTIFICATION_BADGE_COUNT = 2;
-
 function isTabActive(currentPath: string, item: TabItem): boolean {
   if (item.key === 'home') {
     return currentPath === '/';
@@ -36,8 +35,13 @@ function isTabActive(currentPath: string, item: TabItem): boolean {
   return currentPath === item.href || currentPath.startsWith(`${item.href}/`);
 }
 
-export function MainBottomNav() {
+type MainBottomNavProps = {
+  unreadCount: number;
+};
+
+export function MainBottomNav({ unreadCount }: MainBottomNavProps) {
   const pathname = usePathname() ?? '/';
+  const badgeDisplay = formatBadgeDisplay(unreadCount);
 
   return (
     <nav
@@ -63,7 +67,7 @@ export function MainBottomNav() {
             }
 
             const Icon = item.icon;
-            const showBadge = item.key === 'notifications' && NOTIFICATION_BADGE_COUNT > 0;
+            const showBadge = item.key === 'notifications' && badgeDisplay !== null;
             const tabColorClass = active
               ? 'text-sy-primary'
               : 'text-sy-text-placeholder group-hover:text-sy-text-secondary';
@@ -86,12 +90,10 @@ export function MainBottomNav() {
                       />
                       {showBadge ? (
                         <span
-                          aria-label={appCopy.mainNav.notificationsBadgeAriaLabel(
-                            NOTIFICATION_BADGE_COUNT,
-                          )}
+                          aria-label={appCopy.mainNav.notificationsBadgeAriaLabel(unreadCount)}
                           className="absolute -top-1 -right-2 inline-flex h-4 min-w-4 items-center justify-center rounded-sy-full bg-sy-primary px-1 text-[10px] font-medium text-sy-primary-foreground"
                         >
-                          {NOTIFICATION_BADGE_COUNT}
+                          <span aria-hidden="true">{badgeDisplay}</span>
                         </span>
                       ) : null}
                     </span>

@@ -3,10 +3,12 @@
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { MainBottomNav } from './_components/MainBottomNav';
+import { NotificationsProvider, useNotifications } from './_notifications/NotificationsContext';
 
-export function MainLayoutShell(props: { children: ReactNode }) {
+function ShellInner(props: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const isReviewRoute = pathname.startsWith('/review/');
+  const { unreadCount } = useNotifications();
 
   return (
     <div className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-sy-bg">
@@ -17,7 +19,15 @@ export function MainLayoutShell(props: { children: ReactNode }) {
       >
         {props.children}
       </main>
-      {isReviewRoute ? null : <MainBottomNav />}
+      {isReviewRoute ? null : <MainBottomNav unreadCount={unreadCount} />}
     </div>
+  );
+}
+
+export function MainLayoutShell(props: { children: ReactNode }) {
+  return (
+    <NotificationsProvider>
+      <ShellInner>{props.children}</ShellInner>
+    </NotificationsProvider>
   );
 }

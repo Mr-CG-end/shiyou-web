@@ -75,7 +75,8 @@ export const appCopy = {
     notifications: '通知',
     profile: '我的',
     publishAriaLabel: '发布评价',
-    notificationsBadgeAriaLabel: (count: number) => `${count} 条未读通知`,
+    notificationsBadgeAriaLabel: (count: number) =>
+      count > 99 ? '99+ 条未读通知' : `${count} 条未读通知`,
   },
   rankingPage: {
     title: '榜单',
@@ -408,6 +409,35 @@ export const appCopy = {
     error: {
       message: '搜索服务暂时不可用，请稍后再试',
       retry: '重新搜索',
+    },
+  },
+  notificationsPage: {
+    headerTitle: '通知',
+    headerSubtitle: '系统消息与互动提醒',
+    tabs: {
+      all: '全部',
+      system: '系统',
+      audit: '审核',
+      interaction: '互动',
+    },
+    cardEnterAriaLabel: (title: string) => `进入「${title}」详情`,
+    states: {
+      loadingAriaLabel: '通知加载中',
+      empty: {
+        title: '还没有新的通知',
+        description: '审核结果、账号状态和互动提醒会出现在这里',
+        illustrationAlt: '空通知插画',
+      },
+      tabEmpty: {
+        title: '当前分类暂无通知',
+        description: '切换其他分类看看吧',
+      },
+      error: {
+        title: '通知加载失败',
+        description: '网络请求超时，请检查网络后重试',
+        action: '重试',
+        illustrationAlt: '通知加载失败插画',
+      },
     },
   },
   reviewDetailPage: {
