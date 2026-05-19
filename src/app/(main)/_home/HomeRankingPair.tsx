@@ -109,7 +109,7 @@ export function HomeRankingPair() {
             <h2 className="text-sm font-semibold text-sy-text">{copy.stores.title}</h2>
             <Link
               className="flex items-center text-[11px] text-sy-text-secondary transition-colors hover:text-sy-primary"
-              href="/rankings"
+              href="/rankings?type=shop_score"
             >
               {copy.moreLink}
               <ChevronRight aria-hidden="true" className="size-3" strokeWidth={2} />
@@ -126,7 +126,7 @@ export function HomeRankingPair() {
             <h2 className="text-sm font-semibold text-sy-text">{copy.reviews.title}</h2>
             <Link
               className="flex items-center text-[11px] text-sy-text-secondary transition-colors hover:text-sy-primary"
-              href="/rankings"
+              href="/rankings?type=review_hot"
             >
               {copy.moreLink}
               <ChevronRight aria-hidden="true" className="size-3" strokeWidth={2} />

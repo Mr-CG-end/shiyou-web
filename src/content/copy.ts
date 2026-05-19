@@ -22,7 +22,7 @@ export const appCopy = {
         priceTemplate: (yuan: string) => `¥${yuan}/人`,
       },
       reviews: {
-        title: '热门评价榜',
+        title: '评价热度榜',
         rankAriaLabel: (rank: number) => `第 ${rank} 名`,
         likesTemplate: (count: number) => `${count} 次点赞`,
       },
@@ -82,7 +82,7 @@ export const appCopy = {
     brandHeaderImageAlt: '校园与美食插画头图',
     tabs: {
       shopScore: '店铺评分榜',
-      reviewHot: '帖子热度榜',
+      reviewHot: '评价热度榜',
     },
     subTabs: {
       hotAll: '全站热门评价',

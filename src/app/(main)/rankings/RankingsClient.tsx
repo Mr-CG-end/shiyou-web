@@ -16,7 +16,7 @@ import {
 import { ReviewRankingCard } from './_components/ReviewRankingCard';
 import { ShopRankingCard } from './_components/ShopRankingCard';
 
-type RankingType = 'shop_score' | 'review_hot';
+export type RankingType = 'shop_score' | 'review_hot';
 type ReviewSubType = 'hot_all' | 'weekly_selected';
 type Status = 'normal' | 'loading' | 'empty' | 'error' | 'stale_refreshing';
 
@@ -77,8 +77,12 @@ function RankingsList({ rankingType }: { rankingType: RankingType }) {
   );
 }
 
-export function RankingsClient() {
-  const [rankingType, setRankingType] = useState<RankingType>('shop_score');
+export function RankingsClient({
+  initialRankingType = 'shop_score',
+}: {
+  initialRankingType?: RankingType;
+}) {
+  const [rankingType, setRankingType] = useState<RankingType>(initialRankingType);
   const [reviewSubType, setReviewSubType] = useState<ReviewSubType>('hot_all');
   const [filters, setFilters] = useState<RankingFilterState>(DEFAULT_RANKING_FILTERS);
   const [filterVisible, setFilterVisible] = useState(false);
