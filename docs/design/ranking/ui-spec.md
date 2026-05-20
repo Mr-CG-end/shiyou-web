@@ -48,7 +48,7 @@ states:
   empty:
     description: 当前榜单和筛选条件下暂无符合条件的数据时，展示“榜单正在积累中，快去发布第一批真实评价吧”，保留筛选入口和主榜切换。
   error:
-    description: 榜单加载失败、请求超时或缓存不可用时展示错误提示和“重新加载”按钮，不把服务错误表现为空榜单；榜单刷新任务失败时前台继续展示上一版可用榜单。
+    description: 榜单加载失败、请求超时或缓存不可用时展示错误提示和“重新加载”按钮，不把服务错误表现为空榜单；如果已有可用榜单，前台继续按正常榜单展示，不额外暴露刷新任务状态。
 ```
 
 ## Screens
@@ -61,7 +61,6 @@ states:
 | mobile-ranking-loading | 展示榜单骨架屏加载态 | `docs/design/ranking/images/mobile-ranking-loading.png` | loading |
 | mobile-ranking-empty | 展示当前筛选无榜单数据的空态 | `docs/design/ranking/images/mobile-ranking-empty.png` | empty |
 | mobile-ranking-error | 展示榜单加载失败态 | `docs/design/ranking/images/mobile-ranking-error.png` | error |
-| mobile-ranking-stale-refreshing | 榜单刷新中，继续展示上一版可用榜单 | `docs/design/ranking/images/mobile-ranking-stale-refreshing.png` | stale_refreshing |
 
 ## Visual Reference
 
@@ -93,7 +92,6 @@ states:
   - Error title: 榜单加载失败
   - Error body: 网络有点慢，点击刷新再试一次
   - Retry action: 重新加载
-  - Stale refreshing: 榜单刷新中，已为你展示上一版结果
 
 ## Interactions
 
@@ -119,13 +117,12 @@ states:
   - Loading：列表区域展示 3-4 张骨架卡，保留头部、主榜和筛选区域可见。
   - Empty：主体居中偏上，使用浅粉奖杯/榜单插画，展示空态文案和“去发布评价”弱入口；该入口需要登录态时由发布页处理。
   - Error：主体居中偏上，展示错误文案和粉色“重新加载”按钮；不展示错误榜单或空白页。
-  - Stale refreshing：列表顶部展示浅粉提示条“榜单刷新中，已为你展示上一版结果”，原榜单卡片保持可浏览。
   - Bottom navigation：保留首页、榜单、发布、通知、我的；“榜单”高亮，发布按钮居中悬浮；底部安全区不遮挡内容。
 
 ## Implementation Notes
 
 - 本规格只约束前台 UI，不新增 API、后端任务、真实算法或后台能力。
-- 前端状态建议维护：`rankingType: "shop_score" | "review_hot"`、`reviewSubType: "hot_all" | "weekly_selected"`、`filters`、`status: "normal" | "loading" | "empty" | "error" | "stale_refreshing"`。
+- 前端状态建议维护：`rankingType: "shop_score" | "review_hot"`、`reviewSubType: "hot_all" | "weekly_selected"`、`filters`、`status: "normal" | "loading" | "empty" | "error"`。
 - URL 参数建议保留：`type=shop_score|review_hot`、`subType=hot_all|weekly_selected` 和常用筛选参数；缺省 `type` 时按 `review_hot` 处理。
 - 排行榜页面优先消费服务端快照或缓存数据；前端不实时扫描全部评价，也不展示后台刷新任务状态。
 - 已下线店铺、待确认店铺、待审核/隐藏/删除/举报成立评价不应通过前台榜单数据出现；前端只负责展示服务端返回的公开聚合结果。
@@ -141,7 +138,6 @@ states:
 - [x] Covers 全站热门评价 and 本周精选评价 for 帖子热度榜.
 - [x] Covers category, tag, price, school, shop scope and campus type filters.
 - [x] Distinguishes empty result from loading failure.
-- [x] Covers stale-refreshing behavior where previous results remain visible.
 - [x] Keeps榜单 available to游客 and普通用户.
 - [x] Does not add backend/admin/system setting pages.
 - [x] Does not add cross-school, real-time, personalized or merchant features outside v1.0.

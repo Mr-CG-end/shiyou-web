@@ -19,7 +19,7 @@ import { ShopRankingCard } from './_components/ShopRankingCard';
 
 export type RankingType = 'shop_score' | 'review_hot';
 export type ReviewSubType = 'hot_all' | 'weekly_selected';
-type Status = 'normal' | 'loading' | 'empty' | 'error' | 'stale_refreshing';
+type Status = 'normal' | 'loading' | 'empty' | 'error';
 
 const copy = appCopy.rankingPage;
 const filterCopy = copy.filter;
@@ -33,20 +33,14 @@ const FILTER_QUERY_PARAMS: Record<RankingFilterKey, string> = {
   type: 'campusType',
 };
 
-// 开发态状态覆盖：URL 上加 ?_state=empty|error|stale_refreshing|loading|normal 可手动
+// 开发态状态覆盖：URL 上加 ?_state=empty|error|loading|normal 可手动
 // 触发各类状态以便评审。仅在 Env.NODE_ENV === 'development' 下生效，生产路由行为不受影响。
 function readDevStatusOverride(): Status | null {
   if (Env.NODE_ENV !== 'development' || typeof window === 'undefined') {
     return null;
   }
   const param = new URLSearchParams(window.location.search).get('_state');
-  if (
-    param === 'normal' ||
-    param === 'loading' ||
-    param === 'empty' ||
-    param === 'error' ||
-    param === 'stale_refreshing'
-  ) {
+  if (param === 'normal' || param === 'loading' || param === 'empty' || param === 'error') {
     return param;
   }
   return null;
@@ -203,7 +197,7 @@ export function RankingsClient({
     router.replace(`${pathname}?${nextQueryString}`, { scroll: false });
   }, [filters, pathname, rankingType, reviewSubType, router]);
 
-  const showList = status === 'normal' || status === 'stale_refreshing';
+  const showList = status === 'normal';
   const quickChips = getQuickChips(rankingType);
 
   return (
@@ -336,12 +330,6 @@ export function RankingsClient({
               setStatus('loading');
             }}
           />
-        ) : null}
-
-        {status === 'stale_refreshing' ? (
-          <div className="mb-4 rounded-sy-lg bg-sy-primary-light py-2 text-center text-xs text-sy-primary">
-            {copy.staleRefreshing}
-          </div>
         ) : null}
 
         {status === 'empty' ? <RankingsEmptyState /> : null}

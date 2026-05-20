@@ -148,7 +148,6 @@ export const appCopy = {
       illustrationAlt: '榜单加载失败插画',
     },
     loadingAriaLabel: '榜单加载中',
-    staleRefreshing: '榜单刷新中，已为你展示上一版结果',
     priceTemplate: (yuan: string | number) => `¥${yuan}/人`,
     verifiedLabel: '已验证',
     verifiedPercentTemplate: (percent: string | number) => `已验证 ${percent}%`,

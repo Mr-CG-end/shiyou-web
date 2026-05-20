@@ -158,7 +158,7 @@ updated: 2026-05-19
 - 店铺/评价卡片已可点击，并包含 chevron。
 - 图片路径已指向 `public/assets/mock/mobile-home` 下真实资源。
 - 筛选面板已补齐 6 个分组，文案集中在 `appCopy.rankingPage.filter`。
-- 空、错、加载、stale refreshing 状态均有可视化入口，且空/错插画已迁入 `public/assets/illustrations/ranking/`。
+- 空、错、加载状态均有可视化入口，且空/错插画已迁入 `public/assets/illustrations/ranking/`。
 - 当前实现已大量使用 `sy-*` token，旧评审里的 raw Tailwind 色值问题基本关闭。
 
 ## 建议修改顺序
