@@ -83,7 +83,7 @@ export const appCopy = {
     brandHeaderImageAlt: '校园与美食插画头图',
     tabs: {
       shopScore: '店铺评分榜',
-      reviewHot: '评价热度榜',
+      reviewHot: '帖子热度榜',
     },
     subTabs: {
       hotAll: '全站热门评价',
@@ -99,6 +99,16 @@ export const appCopy = {
       done: '完成',
       modalTitle: '筛选榜单',
       allOption: '全部',
+      quickChips: {
+        all: '全部',
+        riceSet: '米饭套餐',
+        canteenStall: '食堂档口',
+        gateShop: '校门口小店',
+        milkTeaCoffee: '奶茶咖啡',
+        lateNightSnack: '夜宵小吃',
+        verified: '已验证',
+        verifiedTagValue: '已验证多',
+      },
       groups: {
         category: '菜品类别',
         tags: '标签',

@@ -8,6 +8,7 @@ import { NotificationsProvider, useNotifications } from './_notifications/Notifi
 function ShellInner(props: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const isReviewRoute = pathname.startsWith('/review/');
+  const isRankingsRoute = pathname.startsWith('/rankings');
   const { unreadCount } = useNotifications();
 
   return (
@@ -15,7 +16,7 @@ function ShellInner(props: { children: ReactNode }) {
       <main
         className={`flex flex-1 flex-col ${
           isReviewRoute ? '' : 'pb-[calc(96px+env(safe-area-inset-bottom))]'
-        }`}
+        } ${isRankingsRoute ? 'bg-sy-bg-card' : ''}`}
       >
         {props.children}
       </main>

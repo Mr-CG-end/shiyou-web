@@ -1,6 +1,7 @@
 'use client';
 
 import { Popup } from 'antd-mobile';
+import { useEffect, useState } from 'react';
 import { appCopy } from '@/content/copy';
 
 export type RankingFilterKey = 'category' | 'tags' | 'price' | 'school' | 'scope' | 'type';
@@ -58,18 +59,24 @@ function FilterGroup({ label, options, selected, onSelect }: FilterGroupProps) {
 type RankingFilterSheetProps = {
   visible: boolean;
   filters: RankingFilterState;
-  onChange: (key: RankingFilterKey, value: string) => void;
-  onReset: () => void;
+  onApply: (filters: RankingFilterState) => void;
   onClose: () => void;
 };
 
 export function RankingFilterSheet({
   visible,
   filters,
-  onChange,
-  onReset,
+  onApply,
   onClose,
 }: RankingFilterSheetProps) {
+  const [draftFilters, setDraftFilters] = useState<RankingFilterState>(filters);
+
+  useEffect(() => {
+    if (visible) {
+      setDraftFilters(filters);
+    }
+  }, [filters, visible]);
+
   return (
     <Popup
       bodyStyle={{
@@ -92,24 +99,29 @@ export function RankingFilterSheet({
               key={key}
               label={filterCopy.groups[key]}
               onSelect={(value) => {
-                onChange(key, value);
+                setDraftFilters((prev) => ({ ...prev, [key]: value }));
               }}
               options={filterCopy.options[key]}
-              selected={filters[key]}
+              selected={draftFilters[key]}
             />
           ))}
         </div>
         <div className="absolute bottom-0 left-0 flex w-full gap-3 border-t border-sy-border bg-sy-bg-card p-4">
           <button
             className="flex-1 rounded-sy-full border border-sy-border py-2.5 text-sm font-medium text-sy-text-secondary"
-            onClick={onReset}
+            onClick={() => {
+              setDraftFilters(DEFAULT_RANKING_FILTERS);
+            }}
             type="button"
           >
             {filterCopy.reset}
           </button>
           <button
             className="flex-1 rounded-sy-full bg-sy-primary py-2.5 text-sm font-medium text-sy-primary-foreground"
-            onClick={onClose}
+            onClick={() => {
+              onApply(draftFilters);
+              onClose();
+            }}
             type="button"
           >
             {filterCopy.done}

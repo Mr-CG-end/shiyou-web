@@ -57,7 +57,7 @@ export function RankingsLoadingSkeleton() {
     <output aria-label={copy.loadingAriaLabel} className="flex flex-col gap-3">
       {[0, 1, 2, 3].map((index) => (
         <div
-          className="flex gap-3 rounded-sy-xl bg-sy-bg-card p-3 shadow-sy-sm ring-1 ring-sy-border"
+          className="flex items-start gap-2.5 rounded-sy-xl bg-sy-bg-card p-2.5 pr-6 shadow-sy-sm ring-1 ring-sy-border"
           key={index}
         >
           <div className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-sy-border" />

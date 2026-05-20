@@ -163,12 +163,3 @@ export const MOCK_REVIEW_RANKING_DATA = [
     finalScore: 83.5,
   },
 ];
-
-export const MOCK_FILTER_CHIPS = [
-  '全部',
-  '米饭套餐',
-  '食堂档口',
-  '校门口小店',
-  '奶茶咖啡',
-  '夜宵小吃',
-];

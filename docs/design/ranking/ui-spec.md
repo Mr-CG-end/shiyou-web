@@ -42,7 +42,7 @@ sections:
 
 states:
   normal:
-    description: 页面展示榜单头图、店铺评分榜/帖子热度榜切换、筛选 chips、更新时间和榜单列表；默认进入店铺评分榜。
+    description: 页面展示榜单头图、帖子热度榜/店铺评分榜切换、筛选 chips、更新时间和榜单列表；默认进入帖子热度榜（评价榜）。
   loading:
     description: 首次进入、切换主榜或提交筛选时保留头部、主榜切换和筛选区，列表区域使用贴近真实卡片尺寸的圆角骨架屏，避免布局跳动。
   empty:
@@ -97,7 +97,7 @@ states:
 
 ## Interactions
 
-- Primary flow: 用户从底部“榜单”进入排行榜，默认查看“店铺评分榜”；可切换至“帖子热度榜”，帖子榜内可在“全站热门评价”和“本周精选评价”之间切换；用户可打开筛选面板调整条件并应用。
+- Primary flow: 用户从底部“榜单”进入排行榜，默认查看“帖子热度榜（评价榜）”，并可在“全站热门评价”和“本周精选评价”之间切换；可切换至“店铺评分榜”查看综合评分；用户可打开筛选面板调整条件并应用。
 - Secondary actions: 点击店铺评分榜卡片进入店铺详情；点击帖子热度榜卡片进入评价详情；点击“重置”清空筛选；点击“完成”应用筛选。
 - Navigation persistence: 从店铺详情或评价详情返回排行榜时，应保留当前主榜、帖子子榜、筛选条件和滚动位置。
 - Validation: 筛选条件为空时使用默认全部；切换主榜时保留可共用筛选，不适用的条件置灰或隐藏；请求失败时进入错误态，不清空用户筛选。
@@ -126,7 +126,7 @@ states:
 
 - 本规格只约束前台 UI，不新增 API、后端任务、真实算法或后台能力。
 - 前端状态建议维护：`rankingType: "shop_score" | "review_hot"`、`reviewSubType: "hot_all" | "weekly_selected"`、`filters`、`status: "normal" | "loading" | "empty" | "error" | "stale_refreshing"`。
-- URL 参数建议保留：`type=shop_score|review_hot`、`subType=hot_all|weekly_selected` 和常用筛选参数；缺省 `type` 时按 `shop_score` 处理。
+- URL 参数建议保留：`type=shop_score|review_hot`、`subType=hot_all|weekly_selected` 和常用筛选参数；缺省 `type` 时按 `review_hot` 处理。
 - 排行榜页面优先消费服务端快照或缓存数据；前端不实时扫描全部评价，也不展示后台刷新任务状态。
 - 已下线店铺、待确认店铺、待审核/隐藏/删除/举报成立评价不应通过前台榜单数据出现；前端只负责展示服务端返回的公开聚合结果。
 
