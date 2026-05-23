@@ -37,9 +37,7 @@ export function GuestLoginSheet({
   return (
     <Popup
       bodyStyle={{
-        borderTopLeftRadius: 'var(--sy-radius-xl)',
-        borderTopRightRadius: 'var(--sy-radius-xl)',
-        overflow: 'hidden',
+        background: 'transparent',
       }}
       closeOnMaskClick
       onMaskClick={onClose}
@@ -49,7 +47,7 @@ export function GuestLoginSheet({
       <section
         aria-describedby={descriptionId}
         aria-labelledby={titleId}
-        className="relative bg-sy-bg-card px-5 pt-6 pb-[calc(20px+env(safe-area-inset-bottom))]"
+        className="relative mx-auto w-full max-w-md overflow-hidden rounded-t-sy-xl bg-sy-bg-card px-5 pt-6 pb-[calc(20px+env(safe-area-inset-bottom))]"
         data-return-to={returnTo}
         data-trigger-source={triggerSource}
       >
