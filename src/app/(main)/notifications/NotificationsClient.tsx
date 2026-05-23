@@ -35,26 +35,29 @@ export function NotificationsClient({ initialTab }: Props) {
 
   // Simulate initial load after auth check
   useEffect(() => {
-    if (!isAuthChecked) {
-      return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    if (isAuthChecked) {
+      timer = setTimeout(() => {
+        setStatus(items.length > 0 ? 'normal' : 'empty');
+      }, 600);
     }
 
-    const timer = setTimeout(() => {
-      setStatus(items.length > 0 ? 'normal' : 'empty');
-    }, 600);
-
     return () => {
-      clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+      }
     };
   }, [isAuthChecked, items.length]);
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (retryTimerRef.current !== null) {
         clearTimeout(retryTimerRef.current);
       }
-    };
-  }, []);
+    },
+    [],
+  );
 
   function handleTabChange(next: NotificationTab) {
     setActiveTab(next);

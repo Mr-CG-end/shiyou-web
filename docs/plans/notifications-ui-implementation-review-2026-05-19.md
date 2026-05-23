@@ -1,12 +1,25 @@
 ---
 title: 通知模块实现审查 (2026-05-19)
-status: draft
+status: resolved
 owner: frontend
 scope: plans
 updated: 2026-05-19
 ---
 
 # 通知模块实现审查 (2026-05-19)
+
+> **状态更新（2026-05-19，回写后）**：除 P0-1 外，本审查的 P1 / P2 / Nit 项已全部落地修复，并补充修复了一处视觉问题（标题居中压在插画上 + tabs 卡片与背景图无视觉分隔）。
+>
+> - P0-1 auth gate：按用户要求**暂留**，等真实登录态接入后再启用，代码注释已标记 TODO。
+> - P1-1 badge 实时同步：新增 [_notifications/NotificationsContext.tsx](../../src/app/(main)/_notifications/NotificationsContext.tsx)，items 状态共享给 MainLayoutShell（badge）和 NotificationsClient（列表）。已用 chrome-devtools 验证：点击未读卡片后 badge 从 7→6。
+> - P1-2 tab 空态文案：[NotificationsEmpty.tsx](../../src/app/(main)/notifications/_components/NotificationsEmpty.tsx) 新增 `variant="tab"`，文案走 [copy.ts](../../src/content/copy.ts) `notificationsPage.states.tabEmpty`。
+> - P1-3 noti-013 `related_id`：改为 `review-malatang-013`。
+> - P2-1 retry timer cleanup：用 `useRef` 存储 timer，unmount 时 `clearTimeout`。
+> - P2-6 骨架阴影：补 `shadow-sy-sm`。
+> - **额外修复**：[NotificationsHeader.tsx](../../src/app/(main)/notifications/_components/NotificationsHeader.tsx) 标题从居中改为左上角 `items-start px-5 pt-6`；[NotificationsTabs.tsx](../../src/app/(main)/notifications/_components/NotificationsTabs.tsx) `-mt-4`→`-mt-6` + `shadow-sy-sm`→`shadow-sy-md` + `relative z-10`，白卡明确浮在 header 边缘。
+> - Nit：孤立导出 `NOTIFICATIONS_BADGE_FALLBACK` 移除、`TYPE_TAB` 转为模块私有；冗余 `'use client'` 从 `NotificationsHeader / NotificationsEmpty / NotificationsSkeleton / NotificationTypeIcon` 清除。
+>
+> Q1-Q5 决策中 Q3（unreadCount 派生于 read 状态）由原"部分落地"升级为完全落地；Q1 仍处暂留状态。本文保留为审查快照供历史回溯，落地实现以代码与 commit `088ad94 feat(通知): 实现通知模块` 为准。
 
 ## 审查背景
 

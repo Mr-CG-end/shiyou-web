@@ -6,7 +6,7 @@ type Props = {
 };
 
 export function NotificationsEmpty({ variant = 'global' }: Props) {
-  const states = appCopy.notificationsPage.states;
+  const { states } = appCopy.notificationsPage;
   const copy = variant === 'tab' ? states.tabEmpty : states.empty;
 
   return (
