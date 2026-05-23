@@ -1,3 +1,4 @@
+import { Env } from '@/libs/Env';
 import type { AuthApiResult, AuthError } from '@/types/auth';
 
 function makeNetworkError(message: string): { ok: false; error: AuthError } {
@@ -24,11 +25,19 @@ function isValidEnvelope<TData>(value: unknown): value is AuthApiResult<TData> {
   );
 }
 
+function resolveApiUrl(url: string): string {
+  if (/^[a-z][a-z\d+\-.]*:\/\//i.test(url) || !Env.NEXT_PUBLIC_API_BASE_URL) {
+    return url;
+  }
+
+  return new URL(url, Env.NEXT_PUBLIC_API_BASE_URL).toString();
+}
+
 /**
- * POST a JSON body to a same-origin endpoint and parse a unified
+ * POST a JSON body to an API endpoint and parse a unified
  * `AuthApiResult` envelope from the response.
  * Network or parse failures collapse to an `AuthError` with code `network_error`.
- * @param url Absolute path or full URL to call.
+ * @param url Same-origin path or full URL to call.
  * @param body Plain object that will be serialized to JSON.
  * @returns A promise that resolves to the parsed result envelope.
  */
@@ -38,7 +47,7 @@ export async function postJson<TData>(
 ): Promise<AuthApiResult<TData>> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(resolveApiUrl(url), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

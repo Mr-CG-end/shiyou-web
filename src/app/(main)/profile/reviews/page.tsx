@@ -1,6 +1,6 @@
 import { appCopy } from '@/content/copy';
-import { MyReviewsList } from '../../_components/profile/MyReviewsList';
-import { ProfileSubpageHeader } from '../../_components/profile/ProfileSubpageHeader';
+import { MyReviewsList } from '../_components/MyReviewsList';
+import { ProfileSubpageHeader } from '../_components/ProfileSubpageHeader';
 
 export default function MyReviewsPage() {
   return (

@@ -1,9 +1,9 @@
-import { HomeBrandHeader } from './_components/home/HomeBrandHeader';
-import { HomeFeedSection } from './_components/home/HomeFeedSection';
-import { HomeGuideBanners } from './_components/home/HomeGuideBanners';
-import { HomeLocationProvider } from './_components/home/HomeLocationContext';
-import { HomeRankingPair } from './_components/home/HomeRankingPair';
-import { HomeSearchBar } from './_components/home/HomeSearchBar';
+import { HomeBrandHeader } from './_home/HomeBrandHeader';
+import { HomeFeedSection } from './_home/HomeFeedSection';
+import { HomeGuideBanners } from './_home/HomeGuideBanners';
+import { HomeLocationProvider } from './_home/HomeLocationContext';
+import { HomeRankingPair } from './_home/HomeRankingPair';
+import { HomeSearchBar } from './_home/HomeSearchBar';
 
 export default function HomePage() {
   return (

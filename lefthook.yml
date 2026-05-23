@@ -21,3 +21,11 @@ pre-commit:
     - name: knip
       glob: '*'
       run: pnpm run check:deps
+
+# Validate before pushing to remote
+pre-push:
+  jobs:
+    - name: type-check
+      run: pnpm run check:types
+    - name: run-tests
+      run: pnpm run test

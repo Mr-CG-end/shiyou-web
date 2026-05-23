@@ -1,0 +1,28 @@
+<svg width="180" height="140" viewBox="0 0 180 140" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="publish success check">
+  <defs>
+    <radialGradient id="successBg" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(77 39) rotate(54) scale(72)">
+      <stop stop-color="#D7F6E0"/>
+      <stop offset="1" stop-color="#F1FBF4"/>
+    </radialGradient>
+    <linearGradient id="successFill" x1="91" y1="28" x2="91" y2="94" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#72D889"/>
+      <stop offset="1" stop-color="#36B866"/>
+    </linearGradient>
+    <filter id="successShadow" x="47" y="13" width="88" height="92" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#2E9E58" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  <circle cx="91" cy="62" r="48" fill="url(#successBg)"/>
+  <g opacity="0.95">
+    <path d="M39.6 36.2L42.1 39.7L38.6 42.1L36.1 38.7L39.6 36.2Z" fill="#FFB79B"/>
+    <path d="M144.1 34.6C147.1 31.8 150.5 31.5 153.3 33.3C153.5 36.6 151.7 39.5 148.1 41.2C145.7 42.4 143.5 42.3 142.3 41.1C141.1 39.8 141.9 36.7 144.1 34.6Z" fill="#FDBA65"/>
+    <path d="M151.5 55.8L154.4 59.9L150.3 62.7L147.5 58.7L151.5 55.8Z" fill="#FFB79B"/>
+    <path d="M26.3 55.1C30 54.3 32.8 55.7 34.3 58.2C32.7 60.7 29.9 61.7 26.5 60.5C24 59.6 22.5 58 22.7 56.6C22.9 55.8 24.2 55.5 26.3 55.1Z" fill="#A7D67E"/>
+  </g>
+  <g filter="url(#successShadow)">
+    <circle cx="91" cy="62" r="36" fill="url(#successFill)"/>
+  </g>
+  <path d="M76.2 62.9L86 72.7L106.8 50.8" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M76.2 62.9L86 72.7L106.8 50.8" stroke="#EEFFF3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M68.5 38.4C74.8 31.4 82.8 27.9 91 27.9C105 27.9 117.1 36.2 122.4 48.2C117.1 42.1 109.3 38.2 100.6 38.2C84.7 38.2 71.8 51.3 71.8 67.6C71.8 74.8 74.3 81.4 78.4 86.5C64.7 81.5 55 68.4 55 53C55 47.9 60.4 42.9 68.5 38.4Z" fill="#FFFFFF" opacity="0.12"/>
+</svg>

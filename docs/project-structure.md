@@ -7,6 +7,9 @@
 这是你平时主要编写业务代码和存放静态资源的地方。
 
 *   **`src/`**：**核心源码目录**。Next.js 的路由 (`app/`)、通用页面组件 (`components/`)、业务逻辑、接口调用和样式层均在此实现。
+    *   **`src/app/(main)/_components/`**：前台主路由组内跨页面复用组件，例如底部导航和通用占位页。不要把单一页面私有组件继续堆到这里。
+    *   **`src/app/(main)/_home/`**：首页私有组件目录。由于首页对应 `(main)/page.tsx`，没有独立 `home/` 路由段，首页组件统一放在该私有目录。
+    *   **`src/app/(main)/profile/_components/`**：个人中心模块私有组件目录。后续搜索、通知、发布、榜单等模块的私有组件也应优先放在各自路由段下的 `_components/` 中。
 *   **`public/`**：**静态资源目录**。存放图片 (如 `logo.png`)、字体文件、`favicon.ico` 或 `robots.txt` 等。此处的资源可以直接通过根路径 `/` 在浏览器中公开访问。
 *   **`.env` / `.env.production`**：**环境变量文件**。存放本地开发或生产环境需要的配置参数。**注意：** 根据 `AGENTS.md` 规范，不允许在业务代码中直接读取 `process.env.XXX`，必须通过封装好的环境校验入口（如基于 `zod` 的 `@t3-oss/env-nextjs`）获取。
 
@@ -25,7 +28,8 @@
 *   **`knip.config.ts`**：**死代码与依赖检测配置**。`knip` 工具会全局扫描你的代码，帮你找出“写了但从来没调用过的函数”、“定义了没被引用的文件”或“安装了但没使用的 npm 依赖”。
 *   **`next-env.d.ts`**：Next.js 自动维护的 TS 全局声明文件，使 TS 能够识别 Next.js 的特有类型。**切勿手动修改**。
 *   **`tsconfig.tsbuildinfo`**：TS 编译生成的缓存文件，用于加速后续的增量类型检查。
-*   **`.next/`**：本地运行 `dev` 或 `build` 后 Next.js 生成的系统缓存和打包产物。自动忽略，不需要提交到 Git。
+*   **`.next/`**：本地运行 `dev`、`build-local` 或 `build` 后 Next.js 生成的系统缓存和中间打包产物。自动忽略，不需要提交到 Git，也不应作为 Jenkins 最终归档目录。
+*   **`dist/`**：运行 `pnpm run build` 后由脚本整理出的 standalone 部署产物目录，供 Jenkins 或部署流水线归档使用。自动忽略，不需要提交到 Git。
 *   **`node_modules/`**：本地下载的所有依赖包存放点。自动忽略，不需要提交到 Git。
 
 ---

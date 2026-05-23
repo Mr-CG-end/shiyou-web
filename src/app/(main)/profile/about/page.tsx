@@ -1,6 +1,6 @@
 import { appCopy } from '@/content/copy';
-import { ProfileAboutContent } from '../../_components/profile/ProfileAboutContent';
-import { ProfileSubpageHeader } from '../../_components/profile/ProfileSubpageHeader';
+import { ProfileAboutContent } from '../_components/ProfileAboutContent';
+import { ProfileSubpageHeader } from '../_components/ProfileSubpageHeader';
 
 export default function ProfileAboutPage() {
   return (
