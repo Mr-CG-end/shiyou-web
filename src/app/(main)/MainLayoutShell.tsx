@@ -2,26 +2,56 @@
 
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { createContext, use, useEffect, useState } from 'react';
 import { MainBottomNav } from './_components/MainBottomNav';
 import { NotificationsProvider, useNotifications } from './_notifications/NotificationsContext';
+
+const BottomNavVisibilityContext = createContext<((next: boolean) => void) | undefined>(undefined);
+
+/**
+ * 子页面在挂载期间临时隐藏主壳底部主导航的 hook。
+ * 用例：店铺详情 unavailable 整页空态需要"仅保留顶部导航"。卸载时自动恢复显示。
+ * @param hidden 是否隐藏；传入 false / 卸载都会恢复显示。
+ */
+export function useHideMainBottomNav(hidden: boolean): void {
+  const setHidden = use(BottomNavVisibilityContext);
+  useEffect(() => {
+    if (setHidden && hidden) {
+      setHidden(true);
+    }
+
+    return () => {
+      if (setHidden && hidden) {
+        setHidden(false);
+      }
+    };
+  }, [hidden, setHidden]);
+}
 
 function ShellInner(props: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const isReviewRoute = pathname.startsWith('/review/');
+  const isStoreRoute = pathname.startsWith('/store/');
+  const isPublishRoute = pathname.startsWith('/publish');
   const isRankingsRoute = pathname.startsWith('/rankings');
   const { unreadCount } = useNotifications();
+  const [hiddenByPage, setHiddenByPage] = useState(false);
+
+  const showBottomNav = !isReviewRoute && !isStoreRoute && !isPublishRoute && !hiddenByPage;
 
   return (
-    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-sy-bg">
-      <main
-        className={`flex flex-1 flex-col ${
-          isReviewRoute ? '' : 'pb-[calc(96px+env(safe-area-inset-bottom))]'
-        } ${isRankingsRoute ? 'bg-sy-bg-card' : ''}`}
-      >
-        {props.children}
-      </main>
-      {isReviewRoute ? null : <MainBottomNav unreadCount={unreadCount} />}
-    </div>
+    <BottomNavVisibilityContext.Provider value={setHiddenByPage}>
+      <div className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-sy-bg">
+        <main
+          className={`flex flex-1 flex-col ${
+            showBottomNav ? 'pb-[calc(96px+env(safe-area-inset-bottom))]' : ''
+          } ${isRankingsRoute ? 'bg-sy-bg-card' : ''}`}
+        >
+          {props.children}
+        </main>
+        {showBottomNav ? <MainBottomNav unreadCount={unreadCount} /> : null}
+      </div>
+    </BottomNavVisibilityContext.Provider>
   );
 }
 
