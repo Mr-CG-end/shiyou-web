@@ -12,6 +12,7 @@ export function ProfileUserCard() {
             alt={profileMockUser.nickname}
             className="object-cover"
             fill
+            sizes="80px"
             src={profileMockUser.avatar}
           />
         </div>
