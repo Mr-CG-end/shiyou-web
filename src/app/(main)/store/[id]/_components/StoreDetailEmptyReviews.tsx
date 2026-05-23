@@ -10,20 +10,18 @@ const copy = appCopy.storeDetailPage.states.emptyReviews;
  */
 export function StoreDetailEmptyReviews() {
   return (
-    <section className="mt-3 px-3">
-      <div className="flex flex-col items-center justify-center rounded-sy-lg bg-sy-bg-card px-6 py-12 text-center shadow-sy-sm">
-        <div className="relative mb-4 size-32">
-          <Image
-            alt={copy.illustrationAlt}
-            className="object-contain opacity-90"
-            fill
-            sizes="128px"
-            src="/assets/illustrations/store-detail/store-detail-empty-illustration.webp"
-          />
-        </div>
-        <h3 className="text-[15px] font-bold text-sy-text">{copy.title}</h3>
-        <p className="mt-1 text-[13px] text-sy-text-secondary">{copy.description}</p>
+    <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
+      <div className="relative mb-4 size-32">
+        <Image
+          alt={copy.illustrationAlt}
+          className="object-contain opacity-90"
+          fill
+          sizes="128px"
+          src="/assets/illustrations/store-detail/store-detail-empty-illustration.webp"
+        />
       </div>
-    </section>
+      <h3 className="text-[15px] font-bold text-sy-text">{copy.title}</h3>
+      <p className="mt-1 text-[13px] text-sy-text-secondary">{copy.description}</p>
+    </div>
   );
 }

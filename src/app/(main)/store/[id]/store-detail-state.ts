@@ -84,6 +84,9 @@ export function resolveStoreDetailStatus(
   data?: StoreDetailData,
   queryStatus?: StoreDetailStatus,
 ): StoreDetailStatus {
+  if (!data && (queryStatus === 'normal' || queryStatus === 'empty_reviews' || !queryStatus)) {
+    return 'unavailable';
+  }
   if (queryStatus) {
     return queryStatus;
   }

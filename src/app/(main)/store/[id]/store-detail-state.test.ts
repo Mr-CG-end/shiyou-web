@@ -99,7 +99,11 @@ describe('resolveStoreDetailStatus', () => {
 
   it('honors the explicit query status when provided', () => {
     expect(resolveStoreDetailStatus(baseData, 'loading')).toBe('loading');
-    expect(resolveStoreDetailStatus(undefined, 'normal')).toBe('normal');
+    expect(resolveStoreDetailStatus(baseData, 'normal')).toBe('normal');
+  });
+
+  it('keeps unavailable when query status requests normal but data is missing', () => {
+    expect(resolveStoreDetailStatus(undefined, 'normal')).toBe('unavailable');
   });
 
   it('falls back to unavailable when data is missing', () => {

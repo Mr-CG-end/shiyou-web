@@ -39,14 +39,13 @@ export function StoreReviewFilterSheet({
   return (
     <Popup
       bodyStyle={{
-        borderTopLeftRadius: 'var(--sy-radius-xl)',
-        borderTopRightRadius: 'var(--sy-radius-xl)',
+        background: 'transparent',
         maxHeight: '70vh',
       }}
       onMaskClick={onClose}
       visible={visible}
     >
-      <div className="flex flex-col bg-sy-bg-card pt-4 pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex max-h-[70vh] w-full max-w-md flex-col overflow-hidden rounded-t-sy-xl bg-sy-bg-card pt-4 pb-[calc(20px+env(safe-area-inset-bottom))]">
         <header className="relative px-4 pb-3">
           <h2 className="text-center text-[16px] font-bold text-sy-text">{copy.title}</h2>
           <button

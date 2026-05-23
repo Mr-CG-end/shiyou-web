@@ -1,7 +1,7 @@
 'use client';
 
 import { NavBar, Toast } from 'antd-mobile';
-import { Share2 } from 'lucide-react';
+import { ChevronLeft, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { appCopy } from '@/content/copy';
@@ -102,10 +102,6 @@ export function StoreDetailClient({
     router.push(`/login?redirect=${encodeURIComponent(publishReturnTo)}`);
   };
 
-  const handleToggleFilter = (key: keyof StoreDetailFilters) => {
-    setFilters((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const handleConfirmFilterSheet = (next: {
     sort: StoreDetailSort;
     filters: StoreDetailFilters;
@@ -131,7 +127,7 @@ export function StoreDetailClient({
       return <StoreDetailNoFilterMatches onReset={handleResetSortAndFilters} />;
     }
     return (
-      <ul className="mt-2 space-y-3 px-3">
+      <ul className="mt-2 divide-y divide-sy-border">
         {visibleReviews.map((review) => (
           <StoreReviewCard key={review.id} review={review} storeName={data.name} />
         ))}
@@ -145,6 +141,12 @@ export function StoreDetailClient({
     <div className="flex min-h-dvh flex-col bg-sy-bg">
       <div className="sticky top-0 z-50 bg-sy-bg-card/90 backdrop-blur-md">
         <NavBar
+          back=""
+          backIcon={
+            <span aria-label={copy.backLabel} className="inline-flex" role="img">
+              <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={1.9} />
+            </span>
+          }
           className="font-bold text-sy-text"
           onBack={() => {
             router.back();
@@ -186,22 +188,17 @@ export function StoreDetailClient({
           <StoreScoreOverview scoreOverview={data.scoreOverview} />
           <StoreInfoList info={data.info} />
           <StoreHotTags tags={data.hotTags} />
-          <StoreReviewToolbar
-            filters={filters}
-            isDefaultView={
-              sort === STORE_DETAIL_DEFAULT_SORT && areDefaultStoreReviewFilters(filters)
-            }
-            onOpenFilterSheet={() => {
-              setSheet('reviewFilter');
-            }}
-            onSortChange={setSort}
-            onToggleFilter={handleToggleFilter}
-            sort={sort}
-            totalReviewsCount={totalReviewsCount}
-            visibleReviewsCount={visibleReviewsCount}
-          />
-
-          {renderReviews()}
+          <section className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-4 py-3 shadow-sy-sm">
+            <StoreReviewToolbar
+              onOpenFilterSheet={() => {
+                setSheet('reviewFilter');
+              }}
+              showFilteredCount={!areDefaultStoreReviewFilters(filters)}
+              totalReviewsCount={totalReviewsCount}
+              visibleReviewsCount={visibleReviewsCount}
+            />
+            {renderReviews()}
+          </section>
         </div>
       ) : null}
 

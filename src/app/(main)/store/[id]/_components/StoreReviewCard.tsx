@@ -20,8 +20,8 @@ export function StoreReviewCard({
   return (
     <li>
       <Link
-        aria-label={copy.enterReviewAriaLabel(storeName)}
-        className="block rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm transition-colors active:bg-sy-primary-light"
+        aria-label={copy.enterReviewAriaLabel(storeName, review.authorName)}
+        className="block py-3 transition-colors active:bg-sy-primary-light"
         href={`/review/${review.id}`}
       >
         <header className="flex items-start gap-2.5">
