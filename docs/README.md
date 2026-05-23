@@ -94,7 +94,7 @@ Reference documents are not automatically project decisions. If a reference beco
 - `product/frontend-scope.md`: Current frontend repository scope, non-scope, and API contract boundary.
 - `product/technical-design.md`: Older full-stack/front-end design reference; backend, admin, database, and RBAC sections are not current implementation scope.
 - `design/README.md`: Frontend design document index.
-- `design/auth-flow.md`: Frontend login/register user flow based on the uploaded reference image.
+- `design/auth-login-register/auth-flow.md`: Frontend login/register user flow based on the uploaded reference image.
 - `conventions/README.md`: Frontend project conventions index.
 - `plans/auth-login-register-phase-plan.md`: Login/register module phase plan, current completion status, gaps, implementation phases, and acceptance checks.
 - `plans/rankings-review-2026-05-16.md`: Ranking module static page review (2026-05-16), with gap list, risks, and prioritized fix queue (P0/P1/P2). Mark as `legacy` once the queue is cleared.

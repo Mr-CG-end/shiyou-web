@@ -5,8 +5,8 @@
 ## 当前文档
 
 - [../../DESIGN.md](../../DESIGN.md)：全局视觉 token、设计规则、响应式、状态和可访问性规范。
-- [auth-flow.md](./auth-flow.md)：前台登录、注册和验证失败处理流程。
-- [assets/auth-flow.png](./assets/auth-flow.png)：登录注册流程参考图。
+- [auth-login-register/auth-flow.md](./auth-login-register/auth-flow.md)：前台登录、注册和验证失败处理流程。
+- [auth-login-register/assets/auth-flow.png](./auth-login-register/assets/auth-flow.png)：登录注册流程参考图。
 - [auth-login-register/ui-spec.md](./auth-login-register/ui-spec.md)：前台登录 / 注册页面 UI 规格。
 - [auth-login-register/images/mobile-mockup.png](./auth-login-register/images/mobile-mockup.png)：前台登录 / 注册页面视觉参考图。
 - [search/ui-spec.md](./search/ui-spec.md)：搜索模块移动 H5 UI 规格，覆盖输入建议、帖子 / 店铺结果切换、筛选排序、加载、空状态和错误状态。
