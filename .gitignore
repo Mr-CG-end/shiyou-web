@@ -53,7 +53,9 @@ local
 /playwright/.cache/
 
 # other ai agent configs (auto-created by skills CLI)
-.claude/
+.claude/settings.local.json
 .codebuddy/
 .kiro/
 .trae/
+.superpowers/
+.antigravitycli/

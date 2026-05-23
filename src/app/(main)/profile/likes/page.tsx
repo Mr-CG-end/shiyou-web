@@ -1,6 +1,6 @@
 import { appCopy } from '@/content/copy';
-import { MyLikesList } from '../../_components/profile/MyLikesList';
-import { ProfileSubpageHeader } from '../../_components/profile/ProfileSubpageHeader';
+import { MyLikesList } from '../_components/MyLikesList';
+import { ProfileSubpageHeader } from '../_components/ProfileSubpageHeader';
 
 export default function MyLikesPage() {
   return (

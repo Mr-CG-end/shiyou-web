@@ -25,6 +25,12 @@ This repository is the frontend workspace for ShiYou. It is responsible only for
 - When verification is needed, use only these scripts: `pnpm run build-local`, `pnpm run lint`, `pnpm run check:types`, `pnpm run check:deps`, `pnpm run test`, `pnpm run test:e2e`.
 - Git branch, commit, and merge rules are defined in `docs/conventions/git.md`. When committing, use `<type>(<模块名>): <描述>`.
 
+## Tech Stack & Quality Constraints
+
+- **React 19 & Compiler**: We use Next.js App Router with React Compiler enabled for production builds. Do not add `useMemo`, `useCallback`, or `memo` boilerplate by default; only use manual memoization when the codebase has a concrete need for it.
+- **Strict Linting & Dead Code Avoidance**: This project enforces strict quality checks using `oxlint`, `ultracite`, and `knip`. Unused exports, implicit `any`, and orphaned dependencies will break the build.
+- **UI Architecture**: We use `antd-mobile` and Tailwind CSS v4. Since this uses the Next.js App Router, ensure `antd-mobile` layout components correctly specify `'use client'` where interactions are necessary, and follow the established [AntdMobileReact19Patch](src/components/providers/AntdMobileReact19Patch.tsx) patterns.
+
 ## Agent Execution Discipline
 
 When modifying code or project documentation, follow these Karpathy-style coding principles:

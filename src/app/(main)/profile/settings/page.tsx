@@ -1,6 +1,6 @@
 import { appCopy } from '@/content/copy';
-import { ProfileSettingsPlaceholder } from '../../_components/profile/ProfileSettingsPlaceholder';
-import { ProfileSubpageHeader } from '../../_components/profile/ProfileSubpageHeader';
+import { ProfileSettingsPlaceholder } from '../_components/ProfileSettingsPlaceholder';
+import { ProfileSubpageHeader } from '../_components/ProfileSubpageHeader';
 
 export default function ProfileSettingsPage() {
   return (

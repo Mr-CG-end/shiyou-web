@@ -23,12 +23,14 @@ pnpm run test
 以下脚本可用于本地开发辅助，但不作为验证结论依据：
 
 ```bash
+pnpm run build
 pnpm run dev
 pnpm run start
 pnpm run clean
 pnpm run commit
 ```
 
+- `build` 用于 Jenkins 或部署流水线打包：先执行 Next.js standalone 构建，再把可部署产物整理到 `dist/`。不要把 `.next/`、`dist/` 或压缩包提交到 Git。
 - `clean` 只用于清理本地构建产物。
 - `commit` 只用于交互式生成符合 Conventional Commits 的提交信息；提交校验仍以 `commitlint` 为准。
 
