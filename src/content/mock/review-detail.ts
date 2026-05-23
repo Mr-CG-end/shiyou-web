@@ -186,10 +186,6 @@ const REVIEW_DETAIL_BY_ID: Record<string, ReviewDetailData> = {
   },
 };
 
-export const MOCK_REVIEW_DETAIL = RETAO_REVIEW_DETAIL;
-
-export const MOCK_REVIEW_DETAILS = Object.values(REVIEW_DETAIL_BY_ID);
-
 export function getMockReviewDetailById(id: string): ReviewDetailData | undefined {
   return REVIEW_DETAIL_BY_ID[id];
 }

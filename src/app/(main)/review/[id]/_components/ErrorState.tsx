@@ -22,6 +22,7 @@ export function ErrorState({ onRetry, type }: { onRetry?: () => void; type: Erro
           alt={illustrationAlt}
           className="object-contain opacity-90"
           fill
+          sizes="224px"
           src={illustration}
         />
       </div>

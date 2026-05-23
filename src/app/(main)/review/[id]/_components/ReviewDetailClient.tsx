@@ -11,6 +11,7 @@ import type {
   ReviewInteractionState,
   ReviewViewerRole,
 } from '@/content/mock/review-detail';
+import { GuestLoginSheet } from '../../../_components/GuestLoginSheet';
 import { BottomActionBar } from './BottomActionBar';
 import type { ReplyTarget } from './CommentsSection';
 import { CommentsSection } from './CommentsSection';
@@ -122,6 +123,7 @@ export function ReviewDetailClient({
 }) {
   const router = useRouter();
   const copy = appCopy.reviewDetailPage;
+  const reviewReturnTo = `/review/${reviewId}`;
   const [data, setData] = useState<ReviewDetailData | undefined>(initialData);
   const [pageStatus, setPageStatus] = useState<ReviewDetailStatus>(status);
   const [activeSheet, setActiveSheet] = useState<ReviewDetailSheet | undefined>(initialSheet);
@@ -333,7 +335,7 @@ export function ReviewDetailClient({
   };
 
   const handleLoginConfirm = () => {
-    router.push(`/login?redirect=${encodeURIComponent(`/review/${reviewId}`)}`);
+    router.push(`/login?redirect=${encodeURIComponent(reviewReturnTo)}`);
   };
 
   const showContent = pageStatus === 'normal' && data;
@@ -406,19 +408,16 @@ export function ReviewDetailClient({
         </div>
       ) : null}
 
-      <Modal
-        actions={[
-          { key: 'cancel', text: copy.modals.loginRequired.cancel, onClick: closeSheet },
-          {
-            key: 'confirm',
-            text: copy.modals.loginRequired.confirm,
-            onClick: handleLoginConfirm,
-          },
-        ]}
-        closeOnMaskClick
-        content={copy.modals.loginRequired.description}
+      <GuestLoginSheet
+        closeLabel={copy.modals.loginRequired.closeLabel}
+        description={copy.modals.loginRequired.description}
         onClose={closeSheet}
+        onPrimaryAction={handleLoginConfirm}
+        primaryActionLabel={copy.modals.loginRequired.confirm}
+        returnTo={reviewReturnTo}
+        secondaryActionLabel={copy.modals.loginRequired.cancel}
         title={copy.modals.loginRequired.title}
+        triggerSource={copy.modals.loginRequired.triggerSourceInteraction}
         visible={activeSheet === 'login'}
       />
 
