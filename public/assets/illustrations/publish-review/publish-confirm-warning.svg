@@ -1,0 +1,23 @@
+<svg width="112" height="112" viewBox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="confirm publish warning">
+  <defs>
+    <radialGradient id="warningBg" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(47 36) rotate(56) scale(57)">
+      <stop stop-color="#FFE0AA"/>
+      <stop offset="1" stop-color="#FFF4DF"/>
+    </radialGradient>
+    <linearGradient id="warningFill" x1="56" y1="29" x2="56" y2="80" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFB54C"/>
+      <stop offset="1" stop-color="#FF8D24"/>
+    </linearGradient>
+    <filter id="warningShadow" x="20" y="18" width="72" height="76" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#E98B23" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <circle cx="56" cy="56" r="42" fill="url(#warningBg)"/>
+  <circle cx="56" cy="56" r="33" fill="#FFF6E7" stroke="#FFD899" stroke-width="2"/>
+  <g filter="url(#warningShadow)">
+    <path d="M56 28.5C69.6 28.5 80.5 39.5 80.5 53.1C80.5 66.6 69.6 77.6 56 77.6C42.4 77.6 31.5 66.6 31.5 53.1C31.5 39.5 42.4 28.5 56 28.5Z" fill="url(#warningFill)"/>
+  </g>
+  <path d="M56 40.2V55.8" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M56 66.3H56.1" stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M45.7 33.7C49.1 32.1 52.4 31.3 56 31.3C65.1 31.3 72.9 36.5 76.7 44.1C74.1 41.3 70.7 39.6 66.9 39.6C57.6 39.6 50 47.4 50 57C50 63.6 53.7 69.3 59.1 72.2C58.1 72.3 57.1 72.4 56 72.4C45.3 72.4 36.7 63.7 36.7 53.1C36.7 45 40.3 37.9 45.7 33.7Z" fill="#FFFFFF" opacity="0.14"/>
+</svg>
