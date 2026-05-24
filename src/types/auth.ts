@@ -7,8 +7,13 @@ type AuthUser = {
 
 export type AuthSession = {
   token: string;
-  user: AuthUser;
+  /**
+   * Current backend returns this as a Go time.Duration in nanoseconds
+   * (for example, 900_000_000_000 means 15 minutes), not a timestamp.
+   */
+  accessTokenExpire: number;
   issuedAt: number;
+  user?: AuthUser;
 };
 
 type AuthErrorCode =
@@ -38,7 +43,6 @@ export type AuthApiResult<T> = { ok: true; data: T } | { ok: false; error: AuthE
 
 export type SendCodeRequest = {
   phone: string;
-  captchaToken?: string;
 };
 
 export type SendCodeResponse = {
@@ -52,7 +56,7 @@ export type LoginByCodeRequest = {
 
 export type LoginByCodeResponse = {
   session: AuthSession;
-  isNewUser: boolean;
+  isNewUser?: boolean;
 };
 
 export type LoginByPasswordRequest = {
@@ -63,4 +67,45 @@ export type LoginByPasswordRequest = {
 
 export type LoginByPasswordResponse = {
   session: AuthSession;
+};
+
+export type CaptchaScene = 'login_sms' | 'login_password';
+
+export type RequestCaptchaChallengeRequest = {
+  scene: CaptchaScene;
+};
+
+export type RequestCaptchaChallengeResponse = {
+  captchaId: string;
+  scene: CaptchaScene;
+  imageUrl: string;
+  thumbUrl: string;
+  thumbWidth: number;
+  thumbHeight: number;
+  thumbX: number;
+  thumbY: number;
+};
+
+export type VerifyCaptchaChallengeRequest = {
+  captchaId: string;
+  scene: CaptchaScene;
+  x: number;
+  y: number;
+};
+
+export type VerifyCaptchaChallengeResponse = {
+  captchaToken?: string;
+};
+
+export type RefreshAuthTokenRequest = {
+  token: string;
+};
+
+export type RefreshAuthTokenResponse = {
+  token: string;
+  /**
+   * Current backend returns this as a Go time.Duration in nanoseconds,
+   * matching AuthSession.accessTokenExpire.
+   */
+  accessTokenExpire: number;
 };

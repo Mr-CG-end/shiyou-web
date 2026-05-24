@@ -4,7 +4,7 @@ import { SESSION_STORAGE_KEY, clearSession, getSession, setSession } from './ses
 
 const sample: AuthSession = {
   token: 'mock.token.xyz',
-  user: { id: 'u_001', phone: '13800000000', nickname: '食友测试' },
+  accessTokenExpire: 900_000_000_000,
   issuedAt: 1_700_000_000_000,
 };
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Loader2 } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { useEffect, useId, useRef } from 'react';
 
 function noopCleanup(): void {
@@ -19,12 +20,14 @@ type PrimaryAction = Action & { tone?: 'primary' | 'danger' };
 export function SyDialog(props: {
   open: boolean;
   onClose: () => void;
+  ariaLabel?: string;
   title?: React.ReactNode;
   description?: React.ReactNode;
   children?: React.ReactNode;
   primaryAction?: PrimaryAction;
   secondaryAction?: Action;
   dismissible?: boolean;
+  panelStyle?: CSSProperties;
 }) {
   const { open, onClose } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -84,6 +87,7 @@ export function SyDialog(props: {
 
   return (
     <dialog
+      aria-label={props.title ? undefined : props.ariaLabel}
       aria-describedby={props.description ? descriptionId : undefined}
       aria-labelledby={props.title ? titleId : undefined}
       className="sy-dialog m-auto w-[calc(100vw-48px)] max-w-[320px] rounded-[24px] bg-sy-bg-card p-6 text-sy-text shadow-sy-lg"
@@ -91,6 +95,7 @@ export function SyDialog(props: {
       onClick={handleBackdropClick}
       onKeyDown={handleBackdropKeyDown}
       ref={dialogRef}
+      style={props.panelStyle}
     >
       <div className="space-y-3">
         {props.title ? (

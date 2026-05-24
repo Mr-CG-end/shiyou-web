@@ -30,11 +30,8 @@ export function AuthBackground() {
             src="/assets/brand/shiyou-logo-wordmark.webp"
             width={480}
           />
-          <p className="mt-3 text-sm leading-6 text-sy-text-secondary">
-            {appCopy.authPage.brandSubtitle}
-          </p>
 
-          <div className="mt-5 inline-flex items-center gap-1.5 rounded-sy-full bg-white/70 px-4 py-2 text-xs text-sy-text-secondary shadow-sy-sm backdrop-blur-sm">
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-sy-full bg-white/70 px-4 py-2 text-xs text-sy-text-secondary shadow-sy-sm backdrop-blur-sm">
             <span>{appCopy.authPage.vibeSlogan}</span>
             <Heart
               aria-hidden="true"

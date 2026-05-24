@@ -43,7 +43,7 @@ sections:
     component_type: logo_title
     priority: high
 
-  - name: 品牌副标题
+  - name: 氛围短句
     component_type: supporting_text
     priority: medium
 
@@ -268,7 +268,6 @@ states:
 ## 文案
 
 - 品牌标题：`食友 ShiYou`
-- 品牌副标题：`真实评价 · 校园美食社区`
 - 氛围短句：`发现美食 · 记录生活 · 连接同好`
 - 默认 tab：`验证码登录 / 注册`
 - 辅助 tab：`密码登录`

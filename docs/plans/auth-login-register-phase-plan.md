@@ -1,10 +1,12 @@
 ---
 title: 登录注册模块阶段计划
-status: draft
+status: in_progress
 owner: frontend
 scope: plans
-updated: 2026-05-16
+updated: 2026-05-24
 ---
+
+> 登录注册旧 mock route 已在真实接口接入后清理；当前联调以 `.env.local` / `NEXT_PUBLIC_API_BASE_URL` 指向的测试环境和 `/api/backend` 同源代理为准。
 
 # 登录注册模块阶段计划
 
@@ -16,24 +18,27 @@ updated: 2026-05-16
 
 - `/login` 页面支持 `验证码登录 / 注册` 与 `密码登录` 两个 tab，默认进入验证码登录 / 注册。
 - `tab=code`、`tab=password` 和 `redirect` query 已接入；已登录用户访问登录页会回跳到安全 redirect 目标。
-- 验证码登录 / 注册表单已覆盖手机号输入、验证码输入、发送验证码、60 秒倒计时、提交中状态和自动注册成功提示。
+- 验证码登录 / 注册表单已覆盖手机号输入、验证码输入、发送验证码、60 秒倒计时、提交中状态和登录成功提示；自动注册差异化提示文案已预留，但当前真实契约暂未提供新老用户标识，暂不作为手动通过标准。
 - 密码登录表单已覆盖手机号输入、密码输入、显示 / 隐藏密码、提交中状态和失败后的人机验证提示。
 - 协议勾选校验、封禁弹窗、人机验证占位弹窗、Toast 错误提示和登录成功回跳已接入。
 - `src/libs/auth/redirect.ts` 已限制 redirect 只能指向站内路径。
-- `src/libs/auth/session.ts` 已提供 mock-only localStorage 登录态 helper。
-- `src/app/api/auth/*` 已提供前端联调用 mock API route，覆盖发送验证码、验证码登录 / 注册和密码登录。
+- `src/libs/auth/session.ts` 已提供 token-only localStorage 登录态 helper。
+- 历史 `src/app/api/v1/auth/*` 和 `src/app/api/auth/*` 登录注册 mock-only route 已清理，避免生产或联调时误用。
 - `src/content/copy.ts` 已集中管理登录注册页面中文文案。
+- `phone_locked`、`account_deactivated`、`captcha_invalid`、`send_failed` 已接入登录注册 UI 错误映射。
+- 忘记密码入口切换到验证码登录 / 注册后，会提示用户登录后可在个人设置页重设密码。
+- 登录注册核心错误映射、tab 状态和真实后端契约 adapter 已有 Vitest 覆盖。
+- 真实认证基础链路已接入：`src/libs/api/auth.ts` 使用 `/api/v1/graph_captcha`、`/api/v1/graph_captcha/validator`、`/api/v1/sms_captcha`、`/api/v1/auth/login_sms`、`/api/v1/auth/login_password`、`/api/v1/auth/refresh`；`src/libs/auth/device.ts` 负责生成并持久化前端 `device_id`。
+- `CaptchaDialog` 已从点击式 mock 验证切换为 GoCaptcha 滑块 / 拼图验证；验证码登录场景下，每次点击「获取验证码」都会先打开人机验证，验证通过后才请求短信验证码。
+- 本地开发已新增同源后端代理 `src/app/api/backend/[...path]/route.ts`，用于把浏览器请求转发到 `NEXT_PUBLIC_API_BASE_URL`，避免测试环境 CORS 并保留 Cookie 刷新 token 通道。
 
 ## 待完成项
 
 需要后续补齐的前端工作：
 
-- 用真实后端认证契约替换或移除 `src/app/api/auth/*` mock-only route。
-- 后端登录态方案确定后，替换 `src/libs/auth/session.ts` 的 localStorage 临时实现。
-- 接入真实 GoCaptcha / 人机验证组件，替换 `CaptchaDialog` 当前占位交互。
-- 补齐未覆盖错误码的 UI 处理，尤其是 `phone_locked`、`account_deactivated`、`captcha_invalid`、`send_failed`。
-- 忘记密码切换到验证码登录 / 注册后，补齐“登录后可在个人设置页重设密码”的明确提示。
-- 补齐测试覆盖：`login-by-code` mock route、表单 hooks、关键表单交互和错误状态。
+- 后端登录态方案确定后，替换 `src/libs/auth/session.ts` 的 localStorage 临时实现；当前登录接口只保存 `AccessToken` / `AccessTokenExpire`，用户资料后续由个人中心接口单独获取。
+- 获取可成功登录的测试账号 / 测试短信验证码，补齐真实验证码登录、密码登录成功态和登录后回跳验收。
+- 用真实响应确认 `/api/v1/auth/refresh` 的 Cookie 刷新 token 行为；目前仅按 Apifox 契约改为 Cookie 通道，尚无成功刷新样例。
 - 补充移动 H5 验收记录：iPhone 视口截图、console 检查、tab 切换、倒计时、人机验证、封禁弹窗和登录后回跳。
 
 明确不属于本仓库实现范围：
@@ -44,7 +49,7 @@ updated: 2026-05-16
 
 ## 阶段计划
 
-### Phase 1：前端状态与错误处理补齐
+### Phase 1：前端状态与错误处理补齐（已完成，2026-05-23）
 
 目标：让当前 mock 阶段的前端状态表达和产品 / UI 规格一致。
 
@@ -55,29 +60,44 @@ updated: 2026-05-16
 验收：
 
 - `pnpm run check:types`
-- 手动检查 `/login?tab=code` 与 `/login?tab=password` 的错误状态展示。
+- 核心错误映射由 `src/app/(auth)/login/_components/auth-error-actions.test.ts` 固化。
+- 按下文「dev mock 手动验收清单」逐条在 dev 环境点一遍，确认 Toast / 弹窗 / 表单状态 UI 没有遮挡、错位、文案换行溢出。
 
-### Phase 2：测试覆盖补齐
+执行记录：
+
+- 新增登录注册错误映射 helper，统一验证码发送、验证码登录和密码登录的 UI 动作。
+- 新增忘记密码 tab 状态 helper 和登录后重设密码提示。
+- 保持特殊错误状态下手机号等必要输入不被误清空。
+
+### Phase 2：测试覆盖补齐（已完成，2026-05-23）
 
 目标：用 Vitest 固化登录注册核心行为，降低后续接真实接口时的回归风险。
 
-- 为 `src/app/api/auth/login-by-code/route.ts` 补 mock route 测试。
+- 保持认证 adapter、表单状态和错误映射测试不回退。
 - 为 `safeRedirect`、session helper 已有测试保持不回退。
 - 为验证码登录和密码登录的 hook 或组件交互补测试，覆盖校验失败、协议未勾选、发送验证码、倒计时、captcha、封禁和成功回跳。
 
 验收：
 
 - `pnpm run test`
-- 必要时补充 `pnpm run check:types`
+- `pnpm run check:types`
 
-### Phase 3：真实认证契约对接
+执行记录：
+
+- 新增 `auth-error-actions.test.ts`，覆盖 `phone_locked`、`account_deactivated`、`captcha_invalid`、`send_failed` 等 UI 映射。
+- 新增 `auth-tabs.test.ts`，覆盖登录 tab query 归一和忘记密码提示触发规则。
+- 扩展 `src/libs/api/auth.test.ts`，覆盖 2107、2108、2109、2110 后端错误码到前端错误码的映射。
+- 旧 route 契约测试随 mock-only route 清理移除，真实接口路径、请求字段和错误映射由 `src/libs/api/auth.test.ts` 覆盖。
+
+### Phase 3：真实认证契约对接（进行中，2026-05-23）
 
 目标：把当前前端联调用 mock 接口替换为真实后端契约。
 
 - 与后端确认发送验证码、验证码登录 / 注册、密码登录的请求字段、响应 envelope、错误码和登录态返回方式。
-- 更新 `src/types/auth.ts`、`src/libs/api/auth.ts` 和表单错误处理，使 mock 与真实契约一致。
-- 根据后端登录态方案替换 localStorage 临时 session：若使用 httpOnly cookie，前端只保存必要用户信息；若使用 bearer token，重新评估存储策略。
-- 移除或隔离 mock-only API route，避免生产环境误用。
+- 确认验证码登录 / 注册成功时是否返回新老用户标识；若需要差异化展示「账号创建成功」，后端契约需提供可判断字段。
+- 更新 `src/types/auth.ts`、`src/libs/api/auth.ts` 和表单错误处理，使前端类型与真实契约一致。
+- 根据后端登录态方案替换 localStorage 临时 session；当前登录接口只保存 token 和过期时长，用户信息不由登录接口承载。
+- 移除 mock-only API route，避免生产环境误用。
 
 验收：
 
@@ -86,14 +106,48 @@ updated: 2026-05-16
 - `pnpm run test`
 - 联调环境完成验证码登录 / 注册、密码登录、封禁、频控和登录后回跳验证。
 
-### Phase 4：移动 H5 验收
+测试环境契约探测记录（2026-05-23，`http://192.168.10.7:9090`）：
 
-目标：确认登录注册页面在移动 H5 真实浏览器环境可用。
+- `POST /api/v1/graph_captcha` 是真实请求人机验证接口。请求 `{ scene, device_id }`；成功返回 `{"code":200,"message":"成功","data":{"id","thumb_width","thumb_height","thumb_x","thumb_y","image","thumb"}}`，其中 `image` 和 `thumb` 是 data URL 图片。
+- `POST /api/v1/graph_captcha/validator` 是真实校验人机验证接口。请求 `{ id, x, y, scene, device_id }`；使用返回的 `thumb_x/thumb_y` 直接提交仍返回 `{"code":2001,"message":"图形化验证码校验失败"}`，说明 `thumb_x/thumb_y` 不是可直接复用的验证答案，前端需要接真实滑块 / 拼图交互而不是当前点击式 mock。
+- `POST /api/v1/sms_captcha` 是真实请求短信验证码接口。请求 `{ phone, scene, device_id }`；未通过图形验证码时返回 `{"code":2002,"message":"请先完成人机验证"}`。该接口不使用当前前端的 `captcha_token` 参数。
+- `POST /api/v1/auth/login_sms` 路径存在。请求 `{ phone, code, device_id }`；当前测试 `13800000000 + 123456 + pc002` 返回 `{"code":2005,"message":"验证码错误或已过期"}`。缺少可验证的成功验证码样例。
+- `POST /api/v1/auth/login_password` 路径存在。请求 `{ phone, password, device_id }`；当前测试 `13800000000 + shiyou123 + pc001` 和 Apifox 示例 `17656192728 + 123456 + pc001` 均返回 `{"code":2102,"message":"手机号或密码错误"}`。缺少可验证的成功账号样例；Apifox 成功示例显示 `data.AccessToken` / `data.AccessTokenExpire`，但尚未用真实响应验证。
+- `POST /api/v1/auth/refresh` 是真实刷新 token 路径；Apifox 文档显示从 Cookie 参数 `refresh_token` 读取，而非当前前端 body `{ token, device_id }`。使用 body 猜测请求返回 `401` 与 `{"code":10004,"message":"登录身份已过期"}`。
+- 当前测试环境错误码包括 `2001` 图形验证码校验失败、`2002` 需要人机验证、`2005` 短信验证码错误或过期、`2102` 手机号或密码错误、`10004` 登录身份过期，和前端 adapter 现有 `2101-2110` 映射不完全一致。
+- 结论：真实 API 基础适配已经开始落地，不能只改 base URL。已改 `src/libs/api/auth.ts` 的路径、成功码、错误码、字段映射，已替换 `CaptchaDialog` 为滑块 / 拼图式图形验证码，并将 refresh 改为 Cookie 模式。完整成功链路仍需要后端提供可成功登录的测试手机号 / 密码或短信验证码方式。
 
-- 使用 iPhone 尺寸视口检查 `/login?tab=code`、`/login?tab=password` 和带 `redirect` 的入口。
+执行记录（2026-05-23）：
+
+- 新增 `src/libs/auth/device.ts`：根据浏览器环境区分 `pc_`、`h5_`、`wx_` 前缀，并把 `device_id` 持久化到 localStorage，避免同一浏览器会话重复变化。
+- 更新 `src/libs/api/auth.ts`：切换到真实测试环境路径；`sms_captcha` 请求体为 `{ phone, scene, device_id }`，不再发送旧的 `captcha_token`；`graph_captcha/validator` 请求体为 `{ id, x, y, scene, device_id }`。
+- 更新错误码映射：`2001` 映射为 `captcha_invalid`，`2002` 映射为 `captcha_required`，`2005` 映射为 `code_invalid`，保留 `2102` 为 `credentials_invalid`。
+- 更新 `CaptchaDialog`：使用 GoCaptcha `Slide`，把后端 `image/thumb/thumb_x/thumb_y/thumb_width/thumb_height` 映射到滑块数据，拖动确认后提交用户最终滑块坐标。
+- 更新验证码登录发送入口：每次点击「获取验证码」先校验手机号，再打开人机验证；验证通过后才自动请求短信验证码。
+- 新增 `src/app/api/backend/[...path]/route.ts` 并调整 `src/libs/api/client.ts`：浏览器端在配置 `NEXT_PUBLIC_API_BASE_URL` 时走同源代理，服务端代理再转发到测试环境，避免 CORS，同时透传 Cookie。
+- 本机新增 `.env.local` 指向 `NEXT_PUBLIC_API_BASE_URL=http://192.168.10.7:9090`，该文件被 `.gitignore` 忽略，仅用于当前联调机器。
+- 清理历史 `src/app/api/v1/auth/*` 与 `src/app/api/auth/*` 登录注册 mock-only route；当前页面运行时只通过 `src/libs/api/auth.ts`、`src/libs/api/client.ts` 和 `/api/backend` 访问真实测试环境。
+- 移除 `/api/backend` 内的开发验证码兜底 mock；测试环境不可达时直接返回网络错误，避免误把本地图当成真实后端题目。
+
+验证记录（2026-05-23）：
+
+- `pnpm run test -- src/libs/api/auth.test.ts src/libs/auth/device.test.ts`
+- `pnpm run lint`
+- `pnpm run check:types`
+- 浏览器验收：在 `http://127.0.0.1:3000/login?tab=code` 输入 `13800000000` 后点击「获取验证码」，先弹出「人机验证」对话框；通过本地代理成功加载真实测试环境返回的滑块 / 拼图题目。为避免触发真实短信发送，本轮未代替用户完成滑块验证。
+
+### Phase 4：移动 H5 真机验收
+
+目标：确认登录注册页面在移动 H5 真机或真机视口下可用，仅保留桌面 dev 和 Vitest 无法验证的项。
+
+- 使用 iPhone 真机或浏览器 iPhone 视口检查 `/login?tab=code`、`/login?tab=password` 和带 `redirect` 的入口。
 - 截图核对 UI spec 关键视觉：背景、圆角面板、tab、输入框、主按钮、协议区、游客入口和安全提示。
+- 验证键盘弹起后输入框、主按钮、协议勾选区是否被遮挡。
+- 验证 antd-mobile 弹窗（封禁、人机验证占位）在小屏的层级和可关闭性。
+- 接入真实 GoCaptcha 后，在真机上验证滑块手势体验。
 - 读取 console，确认没有关键运行时错误。
-- 手动验证 tab 切换、倒计时、人机验证弹窗、封禁弹窗、协议校验、成功登录回跳。
+
+注：tab 切换、倒计时、协议校验、错误码映射、登录后回跳由 Vitest 与 dev 桌面环境覆盖，不在本阶段重复验收。
 
 验收：
 
@@ -102,4 +156,4 @@ updated: 2026-05-16
 
 ## 当前优先级
 
-推荐先做 Phase 1 和 Phase 2。原因是当前页面已经具备基本可用流程，但错误状态和测试覆盖还不足；先补齐这些低成本保障，再进入真实后端契约对接，会更稳。
+Phase 1 和 Phase 2 已完成，Phase 3 已进入真实接口适配和浏览器联调。当前最需要后端补充的是可成功登录的测试账号 / 短信验证码方式，以及 refresh token Cookie 成功样例；在这些样例补齐前，继续保留 token-only session 方案，旧 mock route 已清理，仅保留文档历史记录和单元测试中的 fetch mock。

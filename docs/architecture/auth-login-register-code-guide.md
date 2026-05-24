@@ -3,12 +3,12 @@ title: 登录注册模块代码导览
 status: active
 owner: frontend
 scope: architecture
-updated: 2026-05-16
+updated: 2026-05-24
 ---
 
 # 登录注册模块代码导览
 
-本文帮助快速理解食友 ShiYou 前台登录 / 注册模块的代码结构、状态流、API mock、登录态和跳转逻辑。产品流程以 `docs/design/auth-login-register/auth-flow.md` 为准，UI 规格以 `docs/design/auth-login-register/ui-spec.md` 为准。
+本文帮助快速理解食友 ShiYou 前台登录 / 注册模块的代码结构、状态流、真实 API 代理、登录态和跳转逻辑。产品流程以 `docs/design/auth-login-register/auth-flow.md` 为准，UI 规格以 `docs/design/auth-login-register/ui-spec.md` 为准。
 
 ## 模块入口
 
@@ -47,7 +47,7 @@ src/app/(auth)/login/page.tsx
 - `PhoneCodeForm`：验证码登录 / 注册 UI。
 - `PasswordLoginForm`：密码登录 UI。
 - `AuthFooter`：用户协议、隐私政策、游客入口和安全提示。
-- `CaptchaDialog`：当前是人机验证占位弹窗，正式上线前需要替换为真实组件。
+- `CaptchaDialog`：滑块 / 拼图人机验证弹窗，渲染后端返回的图形题目并提交滑块坐标。
 - `AccountBannedDialog`：封禁账号提示弹窗。
 
 ## 状态流
@@ -58,11 +58,11 @@ src/app/(auth)/login/page.tsx
 
 1. 用户输入手机号，`sanitizePhone` 只保留 11 位数字。
 2. 点击获取验证码前，`canSendVerificationCode` 要求手机号有效、未倒计时、未发送中。
-3. `sendVerificationCode` 调用 `/api/auth/send-code`。
+3. 每次点击获取验证码都会先打开 `CaptchaDialog` 完成人机验证，验证通过后 `sendVerificationCode` 调用 `/api/v1/sms_captcha`，请求体为 `{ phone, scene: 'login_sms', device_id }`。
 4. 成功后设置 `hasSent=true`，按接口返回的 `cooldownSeconds` 开始倒计时。
 5. 提交时检查手机号、6 位验证码和协议勾选。
-6. `loginByCode` 调用 `/api/auth/login-by-code`。
-7. 成功后 `setSession(result.data.session)`，Toast 提示登录成功或注册成功，再 `router.replace(redirect)`。
+6. `loginByCode` 调用 `/api/v1/auth/login_sms`，API 层会补 `device_id`。
+7. 成功后把后端 `AccessToken` / `AccessTokenExpire` 映射为本地 token-only session，调用 `setSession(result.data.session)`，Toast 提示登录成功，再 `router.replace(redirect)`。用户资料不由登录接口返回，后续由个人中心接口单独获取。
 
 错误处理要点：
 
@@ -78,52 +78,36 @@ src/app/(auth)/login/page.tsx
 
 1. 用户输入手机号和密码，手机号会被数字化清洗。
 2. 提交前检查手机号格式、密码长度和协议勾选。
-3. `loginByPassword` 调用 `/api/auth/login-by-password`，可携带 `captchaToken`。
-4. 成功后 `setSession(result.data.session)`，清空失败计数和 captcha token，再 `router.replace(redirect)`。
+3. `loginByPassword` 调用 `/api/v1/auth/login_password`，请求体为 `{ phone, password, device_id }`。
+4. 成功后把后端 `AccessToken` / `AccessTokenExpire` 映射为本地 token-only session，清空失败计数和 captcha token，再 `router.replace(redirect)`。
 
 错误处理要点：
 
 - `credentials_invalid`：增加本地失败计数，展示统一错误“手机号或密码不正确”，并清空密码。
-- 多次失败且没有 captcha token 时，会先 Toast 提示用户确认输入；mock route 在指定场景下返回 `captcha_required`。
+- 多次失败且后端要求人机验证时，打开 `CaptchaDialog`；密码登录场景下验证通过后不自动提交，需要用户再次点击登录。
 - `captcha_required`：打开人机验证弹窗；密码登录场景下验证通过后不自动提交，需要用户再次点击登录。
 - `password_not_set`：当前提示为统一密码错误，避免暴露账号是否存在或是否设置密码。
 - `account_banned`：打开封禁弹窗。
 
 ## 基础设施
 
-- `src/libs/api/auth.ts`：只封装同源 API 调用点，不承载业务状态。
-- `src/libs/api/client.ts`：封装 `postJson`，把网络错误、JSON 解析错误和 envelope 格式异常归一为 `network_error`。
+- `src/libs/api/auth.ts`：只封装真实认证 API 调用点，不承载业务状态。
+- `src/libs/api/client.ts`：封装 `postBackendJson`，在浏览器端把真实接口路径转为 `/api/backend/...`，并把网络错误、JSON 解析错误和 envelope 格式异常归一为 `network_error`。
+- `src/app/api/backend/[...path]/route.ts`：同源后端代理入口，读取 `NEXT_PUBLIC_API_BASE_URL` 后把请求转发到测试 / 后端环境，并透传必要的 Cookie 与响应头。
 - `src/types/auth.ts`：定义认证请求、响应、session 和错误码。
 - `src/validations/auth.ts`：提供手机号、验证码、密码校验和输入清洗。
-- `src/libs/auth/session.ts`：当前是 mock-only localStorage 登录态 helper，文件内已标注生产替换方向。
+- `src/libs/auth/session.ts`：当前是 token-only localStorage 登录态 helper，文件内已标注生产替换方向。
 - `src/libs/auth/redirect.ts`：限制 redirect 只能是站内路径。
 - `src/content/copy.ts`：集中管理登录注册模块中文文案。
 
-## Mock API 与调试入口
+## 真实 API 与调试入口
 
-当前 `src/app/api/auth/*` 是前端联调用 mock route，上线前需要替换或隔离。
+当前主登录链路不再提供 `src/app/api/v1/auth/*` 或 `src/app/api/auth/*` 登录注册 mock route。浏览器请求会先访问同源 `/api/backend/...`，再由 Next Route Handler 转发到 `NEXT_PUBLIC_API_BASE_URL` 指向的测试或后端环境；代理层也不再提供开发验证码兜底图，测试环境不可达时直接返回网络错误。单元测试只在 fetch 层 mock 响应，不提供可手动访问的登录注册 mock API。
 
-测试验证码：
-
-```txt
-123456
-```
-
-常用 mock 手机号：
+本地联调需要确认 `.env.local` 或当前启动环境配置了：
 
 ```txt
-13800000000  已有用户成功登录
-13900000000  新用户验证码登录后自动注册
-13800000001  验证码过期
-13800000002  密码登录多次失败后触发 captcha
-13800000003  封禁账号
-13800000004  发送验证码前触发 captcha
-```
-
-密码登录 mock 接受的密码：
-
-```txt
-shiyou123
+NEXT_PUBLIC_API_BASE_URL=http://192.168.10.7:9090
 ```
 
 推荐调试路径：
@@ -139,4 +123,4 @@ shiyou123
 1. 先读 `src/app/(auth)/login/page.tsx`，理解 URL query 和回跳。
 2. 再读 `AuthFormPanel`，理解 tab 和协议状态如何向表单传递。
 3. 分别读 `usePhoneCodeForm` 与 `usePasswordLoginForm`，理解核心状态机。
-4. 最后读 `src/app/api/auth/*` 与 `src/libs/auth/session.ts`，明确哪些是 mock-only 临时实现。
+4. 最后读 `src/libs/api/client.ts`、`src/app/api/backend/[...path]/route.ts` 与 `src/libs/auth/session.ts`，明确浏览器请求如何经同源代理转发，以及当前 token-only session 的临时边界。
