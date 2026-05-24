@@ -1,6 +1,14 @@
 import { Env } from '@/libs/Env';
 import type { AuthApiResult, AuthError } from '@/types/auth';
 
+const BACKEND_PROXY_PREFIX = '/api/backend';
+
+export type BackendApiEnvelope<TData> = {
+  code: number | string;
+  message: string;
+  data: TData | null;
+};
+
 function makeNetworkError(message: string): { ok: false; error: AuthError } {
   return { ok: false, error: { code: 'network_error', message } };
 }
@@ -25,9 +33,27 @@ function isValidEnvelope<TData>(value: unknown): value is AuthApiResult<TData> {
   );
 }
 
+function isValidBackendEnvelope<TData>(value: unknown): value is BackendApiEnvelope<TData> {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const envelope = value as {
+    code?: unknown;
+    message?: unknown;
+  };
+  return (
+    (typeof envelope.code === 'number' || typeof envelope.code === 'string') &&
+    typeof envelope.message === 'string'
+  );
+}
+
 function resolveApiUrl(url: string): string {
   if (/^[a-z][a-z\d+\-.]*:\/\//i.test(url) || !Env.NEXT_PUBLIC_API_BASE_URL) {
     return url;
+  }
+
+  if (typeof window !== 'undefined') {
+    return `${BACKEND_PROXY_PREFIX}${url.startsWith('/') ? url : `/${url}`}`;
   }
 
   return new URL(url, Env.NEXT_PUBLIC_API_BASE_URL).toString();
@@ -49,6 +75,7 @@ export async function postJson<TData>(
   try {
     response = await fetch(resolveApiUrl(url), {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
@@ -68,4 +95,34 @@ export async function postJson<TData>(
   }
 
   return payload;
+}
+
+export async function postBackendJson<TData>(
+  url: string,
+  body: Record<string, unknown>,
+): Promise<AuthApiResult<BackendApiEnvelope<TData>>> {
+  let response: Response;
+  try {
+    response = await fetch(resolveApiUrl(url), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return makeNetworkError('网络异常，请检查网络后重试');
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    return makeNetworkError('服务返回内容异常，请稍后重试');
+  }
+
+  if (!isValidBackendEnvelope<TData>(payload)) {
+    return makeNetworkError('服务返回格式异常，请稍后重试');
+  }
+
+  return { ok: true, data: payload };
 }

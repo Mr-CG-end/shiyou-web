@@ -13,6 +13,7 @@ import {
   passwordSchema,
   sanitizePhone,
 } from '@/validations/auth';
+import { getPasswordLoginErrorAction } from './auth-error-actions';
 import { useBannedDialog } from './useBannedDialog';
 import type { BannedInfo } from './useBannedDialog';
 
@@ -34,7 +35,7 @@ type UsePasswordLoginFormResult = {
   setPassword: (value: string) => void;
   togglePasswordVisible: () => void;
   handleSubmit: () => void;
-  handleCaptchaResolve: (token: string) => void;
+  handleCaptchaResolve: (token?: string) => void;
   handleCaptchaCancel: () => void;
   closeBannedDialog: () => void;
 };
@@ -74,38 +75,30 @@ export function usePasswordLoginForm(props: {
   };
 
   const handleLoginError = (error: AuthError) => {
-    if (error.code === 'captcha_required') {
+    const action = getPasswordLoginErrorAction(error);
+    if (action.clearCaptchaToken) {
+      setCaptchaToken(null);
+    }
+    if (action.kind === 'captcha') {
+      if (action.message) {
+        Toast.show({ content: action.message });
+      }
       setCaptchaOpen(true);
-      return;
-    }
-    if (error.code === 'credentials_invalid') {
-      setFailureCount((prev) => prev + 1);
-      setPasswordError(errorCopy.passwordInvalid);
-      setPasswordState('');
-      setCaptchaToken(null);
-      return;
-    }
-    if (error.code === 'password_not_set') {
-      Toast.show({ content: errorCopy.passwordInvalid });
-      setCaptchaToken(null);
-      return;
-    }
-    if (error.code === 'phone_invalid') {
-      setPhoneError(errorCopy.phoneInvalid);
-      setCaptchaToken(null);
-      return;
-    }
-    if (error.code === 'account_banned') {
+    } else if (action.kind === 'field' && action.field === 'password') {
+      if (action.incrementFailureCount) {
+        setFailureCount((prev) => prev + 1);
+      }
+      setPasswordError(action.message);
+      if (action.clearPassword) {
+        setPasswordState('');
+      }
+    } else if (action.kind === 'field' && action.field === 'phone') {
+      setPhoneError(action.message);
+    } else if (action.kind === 'banned') {
       showBannedFromError(error);
-      setCaptchaToken(null);
-      return;
+    } else if (action.kind === 'toast') {
+      Toast.show({ content: action.message });
     }
-    if (error.code === 'network_error') {
-      Toast.show({ content: errorCopy.networkError });
-      return;
-    }
-    Toast.show({ content: errorCopy.unknown });
-    setCaptchaToken(null);
   };
 
   const submitLogin = async () => {
@@ -151,9 +144,9 @@ export function usePasswordLoginForm(props: {
     void submitLogin();
   };
 
-  const handleCaptchaResolve = (token: string) => {
+  const handleCaptchaResolve = (token?: string) => {
     setCaptchaOpen(false);
-    setCaptchaToken(token);
+    setCaptchaToken(token ?? 'verified');
     // Per docs/design/auth-flow.md: 密码登录 captcha 通过后不自动提交，由用户主动再次点击。
     Toast.show({ content: appCopy.authPage.captchaDialog.passwordResolvedHint });
   };

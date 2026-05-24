@@ -4,7 +4,7 @@ import { appCopy } from '@/content/copy';
 
 export function AuthFooter(props: { agreed: boolean; onAgreedChange: (agreed: boolean) => void }) {
   return (
-    <div className="mt-6 space-y-4">
+    <div className="mt-5 space-y-3">
       <label className="flex items-start gap-2 text-xs leading-5 text-sy-text-secondary">
         <span className="sr-only">{appCopy.authPage.agreementCheckboxLabel}</span>
         <input

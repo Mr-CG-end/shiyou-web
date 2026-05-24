@@ -2,11 +2,10 @@
 
 import { useState } from 'react';
 import { appCopy } from '@/content/copy';
+import type { AuthTabKey } from './auth-tabs';
 import { AuthFooter } from './AuthFooter';
 import { PasswordLoginForm } from './PasswordLoginForm';
 import { PhoneCodeForm } from './PhoneCodeForm';
-
-export type AuthTabKey = 'phoneCode' | 'password';
 
 const TAB_ID_PREFIX = 'auth-tab';
 const TABPANEL_ID = 'auth-tabpanel';
@@ -46,6 +45,7 @@ function TabButton(props: {
 export function AuthFormPanel(props: {
   activeTab: AuthTabKey;
   redirect: string;
+  showResetPasswordHint: boolean;
   onTabChange: (tab: AuthTabKey) => void;
   onForgotPassword: () => void;
 }) {
@@ -78,12 +78,19 @@ export function AuthFormPanel(props: {
 
       <div
         aria-labelledby={`${TAB_ID_PREFIX}-${props.activeTab}`}
-        className="mt-5"
+        className="mt-4"
         id={TABPANEL_ID}
         role="tabpanel"
       >
         {props.activeTab === 'phoneCode' ? (
-          <PhoneCodeForm agreed={agreed} redirect={props.redirect} />
+          <>
+            {props.showResetPasswordHint ? (
+              <p className="mb-3 rounded-sy-md bg-sy-primary-light px-3 py-2 text-center text-xs text-sy-primary">
+                {appCopy.authPage.passwordForm.resetPasswordHint}
+              </p>
+            ) : null}
+            <PhoneCodeForm agreed={agreed} redirect={props.redirect} />
+          </>
         ) : (
           <PasswordLoginForm
             agreed={agreed}

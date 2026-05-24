@@ -34,12 +34,6 @@ export function PhoneCodeForm(props: { agreed: boolean; redirect: string }) {
         form.handleSubmit();
       }}
     >
-      <div className="flex items-center justify-center gap-2 text-sm text-sy-primary/80">
-        <span aria-hidden="true">✦</span>
-        <span>{appCopy.authPage.phoneCodeForm.sectionTitle}</span>
-        <span aria-hidden="true">✦</span>
-      </div>
-
       <div>
         <label className="block">
           <span className="sr-only">{appCopy.authPage.phoneCodeForm.phonePlaceholder}</span>
@@ -64,7 +58,7 @@ export function PhoneCodeForm(props: { agreed: boolean; redirect: string }) {
             />
           </span>
         </label>
-        <SyFormError id={PHONE_ERROR_ID} message={form.phoneError} reserveSpace />
+        <SyFormError id={PHONE_ERROR_ID} message={form.phoneError} />
       </div>
 
       <div>
@@ -102,7 +96,7 @@ export function PhoneCodeForm(props: { agreed: boolean; redirect: string }) {
             </button>
           </span>
         </label>
-        <SyFormError id={CODE_ERROR_ID} message={form.codeError} reserveSpace />
+        <SyFormError id={CODE_ERROR_ID} message={form.codeError} />
       </div>
 
       <button
@@ -126,6 +120,7 @@ export function PhoneCodeForm(props: { agreed: boolean; redirect: string }) {
         onCancel={form.handleCaptchaCancel}
         onResolve={form.handleCaptchaResolve}
         open={form.captchaOpen}
+        scene="login_sms"
       />
       <AccountBannedDialog
         onClose={form.closeBannedDialog}

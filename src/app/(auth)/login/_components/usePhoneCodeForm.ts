@@ -15,6 +15,7 @@ import {
   sanitizeCode,
   sanitizePhone,
 } from '@/validations/auth';
+import { getPhoneCodeLoginErrorAction, getPhoneCodeSendErrorAction } from './auth-error-actions';
 import { useBannedDialog } from './useBannedDialog';
 import type { BannedInfo } from './useBannedDialog';
 
@@ -41,7 +42,7 @@ type UsePhoneCodeFormResult = {
   setCode: (value: string) => void;
   handleSendCode: () => void;
   handleSubmit: () => void;
-  handleCaptchaResolve: (token: string) => void;
+  handleCaptchaResolve: () => void;
   handleCaptchaCancel: () => void;
   closeBannedDialog: () => void;
 };
@@ -89,32 +90,24 @@ export function usePhoneCodeForm(props: {
   };
 
   const handleSendCodeError = (error: AuthError) => {
-    if (error.code === 'captcha_required') {
+    const action = getPhoneCodeSendErrorAction(error);
+    if (action.kind === 'captcha') {
+      if (action.message) {
+        Toast.show({ content: action.message });
+      }
       setCaptchaOpen(true);
-      return;
-    }
-    if (error.code === 'rate_limited') {
-      Toast.show({ content: errorCopy.rateLimited });
-      return;
-    }
-    if (error.code === 'phone_invalid') {
-      setPhoneError(errorCopy.phoneInvalid);
-      return;
-    }
-    if (error.code === 'account_banned') {
+    } else if (action.kind === 'field' && action.field === 'phone') {
+      setPhoneError(action.message);
+    } else if (action.kind === 'banned') {
       showBannedFromError(error);
-      return;
+    } else if (action.kind === 'toast') {
+      Toast.show({ content: action.message });
     }
-    if (error.code === 'network_error') {
-      Toast.show({ content: errorCopy.networkError });
-      return;
-    }
-    Toast.show({ content: errorCopy.sendCodeFailed });
   };
 
-  const sendCodeRequest = async (captchaToken?: string) => {
+  const sendCodeRequest = async () => {
     setIsSendingCode(true);
-    const result = await sendVerificationCode({ phone, captchaToken });
+    const result = await sendVerificationCode({ phone });
     setIsSendingCode(false);
 
     if (result.ok) {
@@ -131,13 +124,17 @@ export function usePhoneCodeForm(props: {
     if (countdown > 0 || isSendingCode) {
       return;
     }
-    void sendCodeRequest();
+    if (!isValidPhone(phone)) {
+      setPhoneError(errorCopy.phoneInvalid);
+      return;
+    }
+    setCaptchaOpen(true);
   };
 
-  const handleCaptchaResolve = (token: string) => {
+  const handleCaptchaResolve = () => {
     setCaptchaOpen(false);
     // Per docs/design/auth-flow.md: 验证码登录场景下，captcha 通过后自动发送验证码。
-    void sendCodeRequest(token);
+    void sendCodeRequest();
   };
 
   const handleCaptchaCancel = () => {
@@ -145,30 +142,27 @@ export function usePhoneCodeForm(props: {
   };
 
   const handleLoginError = (error: AuthError) => {
-    if (error.code === 'code_expired') {
-      setCodeError(errorCopy.codeExpired);
-      setCountdown(0);
-      setCodeState('');
-      return;
-    }
-    if (error.code === 'code_invalid') {
-      setCodeError(errorCopy.codeInvalid);
-      setCodeState('');
-      return;
-    }
-    if (error.code === 'phone_invalid') {
-      setPhoneError(errorCopy.phoneInvalid);
-      return;
-    }
-    if (error.code === 'account_banned') {
+    const action = getPhoneCodeLoginErrorAction(error);
+    if (action.kind === 'captcha') {
+      if (action.message) {
+        Toast.show({ content: action.message });
+      }
+      setCaptchaOpen(true);
+    } else if (action.kind === 'field' && action.field === 'code') {
+      setCodeError(action.message);
+      if (action.resetCountdown) {
+        setCountdown(0);
+      }
+      if (action.clearCode) {
+        setCodeState('');
+      }
+    } else if (action.kind === 'field' && action.field === 'phone') {
+      setPhoneError(action.message);
+    } else if (action.kind === 'banned') {
       showBannedFromError(error);
-      return;
+    } else if (action.kind === 'toast') {
+      Toast.show({ content: action.message });
     }
-    if (error.code === 'network_error') {
-      Toast.show({ content: errorCopy.networkError });
-      return;
-    }
-    Toast.show({ content: errorCopy.unknown });
   };
 
   const submitLogin = async () => {

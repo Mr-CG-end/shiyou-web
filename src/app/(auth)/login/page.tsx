@@ -1,23 +1,17 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { safeRedirect } from '@/libs/auth/redirect';
 import { getSession } from '@/libs/auth/session';
+import type { AuthTabChangeReason, AuthTabKey } from './_components/auth-tabs';
+import {
+  shouldShowResetPasswordHint,
+  tabKeyFromQuery,
+  tabKeyToQuery,
+} from './_components/auth-tabs';
 import { AuthBackground } from './_components/AuthBackground';
-import type { AuthTabKey } from './_components/AuthFormPanel';
 import { AuthFormPanel } from './_components/AuthFormPanel';
-
-function tabKeyFromQuery(value: string | null): AuthTabKey {
-  if (value === 'password') {
-    return 'password';
-  }
-  return 'phoneCode';
-}
-
-function tabKeyToQuery(value: AuthTabKey): string {
-  return value === 'password' ? 'password' : 'code';
-}
 
 function LoginPageInner() {
   const router = useRouter();
@@ -25,6 +19,7 @@ function LoginPageInner() {
   const tabParam = searchParams.get('tab');
   const activeTab = tabKeyFromQuery(tabParam);
   const redirect = safeRedirect(searchParams.get('redirect'));
+  const [showResetPasswordHint, setShowResetPasswordHint] = useState(false);
 
   // Two responsibilities are intentionally combined to avoid an effect race:
   //   1. Already-authenticated visitors must be bounced to their target page.
@@ -43,9 +38,10 @@ function LoginPageInner() {
     }
   }, [router, redirect, tabParam, searchParams]);
 
-  const navigateToTab = (next: AuthTabKey) => {
+  const navigateToTab = (next: AuthTabKey, reason: AuthTabChangeReason = 'direct') => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', tabKeyToQuery(next));
+    setShowResetPasswordHint(shouldShowResetPasswordHint(next, reason));
     router.replace(`/login?${params.toString()}`);
   };
 
@@ -54,7 +50,7 @@ function LoginPageInner() {
   };
 
   const handleForgotPassword = () => {
-    navigateToTab('phoneCode');
+    navigateToTab('phoneCode', 'forgotPassword');
   };
 
   return (
@@ -66,6 +62,7 @@ function LoginPageInner() {
           onForgotPassword={handleForgotPassword}
           onTabChange={handleTabChange}
           redirect={redirect}
+          showResetPasswordHint={showResetPasswordHint}
         />
       </div>
     </main>

@@ -28,12 +28,6 @@ export function PasswordLoginForm(props: {
         form.handleSubmit();
       }}
     >
-      <div className="flex items-center justify-center gap-2 text-sm text-sy-primary/80">
-        <span aria-hidden="true">✦</span>
-        <span>{appCopy.authPage.passwordForm.sectionTitle}</span>
-        <span aria-hidden="true">✦</span>
-      </div>
-
       <div>
         <label className="block">
           <span className="sr-only">{appCopy.authPage.passwordForm.phonePlaceholder}</span>
@@ -58,7 +52,7 @@ export function PasswordLoginForm(props: {
             />
           </span>
         </label>
-        <SyFormError id={PHONE_ERROR_ID} message={form.phoneError} reserveSpace />
+        <SyFormError id={PHONE_ERROR_ID} message={form.phoneError} />
       </div>
 
       <div>
@@ -97,7 +91,7 @@ export function PasswordLoginForm(props: {
             </button>
           </span>
         </label>
-        <SyFormError id={PASSWORD_ERROR_ID} message={form.passwordError} reserveSpace />
+        <SyFormError id={PASSWORD_ERROR_ID} message={form.passwordError} />
       </div>
 
       <button
@@ -128,6 +122,7 @@ export function PasswordLoginForm(props: {
         onCancel={form.handleCaptchaCancel}
         onResolve={form.handleCaptchaResolve}
         open={form.captchaOpen}
+        scene="login_password"
       />
       <AccountBannedDialog
         onClose={form.closeBannedDialog}
