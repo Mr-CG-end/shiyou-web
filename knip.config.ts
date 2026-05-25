@@ -6,7 +6,6 @@ const config: KnipConfig = {
     'lefthook',
     '@swc/helpers', // Avoid error in CI: "`npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync."
     'postcss',
-    'go-captcha-react', // Reserved for the upcoming captcha integration; placeholder dialog is in use.
   ],
   compilers: {
     css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join('\n'),

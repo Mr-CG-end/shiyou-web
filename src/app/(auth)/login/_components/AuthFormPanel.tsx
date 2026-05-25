@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { appCopy } from '@/content/copy';
+import { normalizeSharedAuthPhone } from './auth-phone';
 import type { AuthTabKey } from './auth-tabs';
 import { AuthFooter } from './AuthFooter';
 import { PasswordLoginForm } from './PasswordLoginForm';
@@ -50,9 +51,14 @@ export function AuthFormPanel(props: {
   onForgotPassword: () => void;
 }) {
   const [agreed, setAgreed] = useState(false);
+  const [phone, setPhone] = useState('');
 
   const handleSwitchToPhoneCode = () => {
     props.onTabChange('phoneCode');
+  };
+
+  const handlePhoneChange = (value: string) => {
+    setPhone(normalizeSharedAuthPhone(value));
   };
 
   return (
@@ -89,12 +95,19 @@ export function AuthFormPanel(props: {
                 {appCopy.authPage.passwordForm.resetPasswordHint}
               </p>
             ) : null}
-            <PhoneCodeForm agreed={agreed} redirect={props.redirect} />
+            <PhoneCodeForm
+              agreed={agreed}
+              onPhoneChange={handlePhoneChange}
+              phone={phone}
+              redirect={props.redirect}
+            />
           </>
         ) : (
           <PasswordLoginForm
             agreed={agreed}
+            onPhoneChange={handlePhoneChange}
             onForgotPassword={props.onForgotPassword}
+            phone={phone}
             redirect={props.redirect}
           />
         )}

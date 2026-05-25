@@ -33,6 +33,7 @@ const phoneCodeSendErrorActions: Record<AuthError['code'], AuthErrorAction> = {
   account_banned: { kind: 'banned' },
   account_deactivated: { kind: 'toast', message: errorCopy.accountDeactivated },
   captcha_invalid: { kind: 'captcha', message: errorCopy.captchaInvalid },
+  captcha_not_needed: { kind: 'toast', message: errorCopy.sendCodeFailed },
   captcha_required: { kind: 'captcha' },
   code_expired: { kind: 'toast', message: errorCopy.sendCodeFailed },
   code_invalid: { kind: 'toast', message: errorCopy.sendCodeFailed },
@@ -50,6 +51,7 @@ const phoneCodeLoginErrorActions: Record<AuthError['code'], AuthErrorAction> = {
   account_banned: { kind: 'banned' },
   account_deactivated: { kind: 'toast', message: errorCopy.accountDeactivated },
   captcha_invalid: { kind: 'captcha', message: errorCopy.captchaInvalid },
+  captcha_not_needed: { kind: 'toast', message: errorCopy.unknown },
   captcha_required: { kind: 'captcha' },
   code_expired: {
     kind: 'field',
@@ -82,6 +84,7 @@ const passwordLoginErrorActions: Record<AuthError['code'], AuthErrorAction> = {
     clearCaptchaToken: true,
   },
   captcha_invalid: { kind: 'captcha', message: errorCopy.captchaInvalid, clearCaptchaToken: true },
+  captcha_not_needed: { kind: 'toast', message: errorCopy.unknown, clearCaptchaToken: true },
   captcha_required: { kind: 'captcha' },
   code_expired: { kind: 'toast', message: errorCopy.unknown, clearCaptchaToken: true },
   code_invalid: { kind: 'toast', message: errorCopy.unknown, clearCaptchaToken: true },

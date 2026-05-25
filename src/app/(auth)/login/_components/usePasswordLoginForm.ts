@@ -7,12 +7,7 @@ import { appCopy } from '@/content/copy';
 import { loginByPassword } from '@/libs/api/auth';
 import { setSession } from '@/libs/auth/session';
 import type { AuthError } from '@/types/auth';
-import {
-  canSubmitPasswordLogin,
-  isValidPhone,
-  passwordSchema,
-  sanitizePhone,
-} from '@/validations/auth';
+import { canSubmitPasswordLogin, isValidPhone, passwordSchema } from '@/validations/auth';
 import { getPasswordLoginErrorAction } from './auth-error-actions';
 import { useBannedDialog } from './useBannedDialog';
 import type { BannedInfo } from './useBannedDialog';
@@ -42,10 +37,11 @@ type UsePasswordLoginFormResult = {
 
 export function usePasswordLoginForm(props: {
   agreed: boolean;
+  phone: string;
   redirect: string;
+  onPhoneChange: (value: string) => void;
 }): UsePasswordLoginFormResult {
   const router = useRouter();
-  const [phone, setPhoneState] = useState('');
   const [password, setPasswordState] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,7 +53,7 @@ export function usePasswordLoginForm(props: {
   const { bannedInfo, showBannedFromError, closeBannedDialog } = useBannedDialog();
 
   const setPhone = (value: string) => {
-    setPhoneState(sanitizePhone(value));
+    props.onPhoneChange(value);
     if (phoneError) {
       setPhoneError(null);
     }
@@ -104,7 +100,7 @@ export function usePasswordLoginForm(props: {
   const submitLogin = async () => {
     setIsSubmitting(true);
     const result = await loginByPassword({
-      phone,
+      phone: props.phone,
       password,
       captchaToken: captchaToken ?? undefined,
     });
@@ -123,7 +119,7 @@ export function usePasswordLoginForm(props: {
   };
 
   const handleSubmit = () => {
-    if (!isValidPhone(phone)) {
+    if (!isValidPhone(props.phone)) {
       setPhoneError(errorCopy.phoneInvalid);
       return;
     }
@@ -156,13 +152,13 @@ export function usePasswordLoginForm(props: {
   };
 
   const canSubmit = canSubmitPasswordLogin({
-    phone,
+    phone: props.phone,
     password,
     isSubmitting,
   });
 
   return {
-    phone,
+    phone: props.phone,
     password,
     passwordVisible,
     isSubmitting,

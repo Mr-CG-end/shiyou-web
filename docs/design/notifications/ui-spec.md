@@ -142,7 +142,7 @@ states:
 - 前端状态建议维护：`tab: "all" | "system" | "audit" | "interaction"`、`status: "loading" | "normal" | "empty" | "error"`、`items`、`unreadCountTotal`。
 - URL 参数建议保留可分享形式：`?tab=all|system|audit|interaction`，缺省 `tab` 时按 `all` 处理。
 - 数据来源：v1 阶段使用 `src/content/mock/notifications.ts` 的 mock 数据（按 spec Required notification fields 与 Type mapping 对齐），不接入后端 API。
-- 登录态读取入口：v1 直接复用 `src/libs/auth/session.ts` 的 `getSession()` 在客户端判断；首次渲染若返回 `null`，使用 `next/navigation` 客户端跳转 `/login?redirect=/notifications`，登录成功后通过 `redirect` 参数回流。本页面不在 RSC 层做鉴权拦截。后续真实鉴权（httpOnly cookie / Bearer）接入后由统一会话 hook 替换 `getSession()` 调用。
+- 登录态读取入口：v1 复用 `src/libs/auth/session.ts` 的 `getSession()` / `restoreSession()` 在客户端判断；首次渲染若无法从内存 session 或 refresh-token Cookie 恢复会话，使用 `next/navigation` 客户端跳转 `/login?redirect=/notifications`，登录成功后通过 `redirect` 参数回流。本页面不在 RSC 层做鉴权拦截。后续如抽出统一会话 hook，再替换直接调用。
 - 标记已读语义：v1 仅做本地视觉切换——点击进入即在本地 state 中将该通知 `read_status` 置为 `true`、立即取消左侧未读红点；后端真正的"标记已读" API 不在本仓范围。
 - Tab 切换：使用本地 state；切换时不重新请求，仅按 `type` 过滤当前已加载列表。
 - 列表分页：v1 一次性渲染全部 mock 通知（建议总量 12-16 条，按四个 tab 分布），不引入下拉刷新与无限滚动；总量超过该范围再考虑虚拟列表。

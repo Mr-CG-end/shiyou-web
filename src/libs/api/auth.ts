@@ -23,8 +23,8 @@ const DEFAULT_SMS_COOLDOWN_SECONDS = 60;
 type BackendTokenData = {
   AccessToken?: unknown;
   /**
-   * The Go backend currently serializes time.Duration as nanoseconds,
-   * so 900_000_000_000 means 15 minutes. This is not an absolute timestamp.
+   * Access token lifetime as a duration in seconds (e.g. 900 means 15 minutes),
+   * not an absolute timestamp.
    */
   AccessTokenExpire?: unknown;
 };
@@ -52,45 +52,55 @@ function makeUnknownError(message = '服务返回格式异常，请稍后重试'
 function mapBackendError(code: number | string, message: string): AuthError {
   const numericCode = typeof code === 'number' ? code : Number(code);
   switch (numericCode) {
+    // —— 验证码模块 (2001-2099) ——
     case 2001: {
+      // 图形化验证码校验失败
       return { code: 'captcha_invalid', message };
     }
     case 2002: {
-      return { code: 'captcha_required', message };
+      // 已有图形验证身份凭证，不需要再次人机验证
+      return { code: 'captcha_not_needed', message };
     }
-    case 2005: {
-      return { code: 'code_invalid', message };
-    }
-    case 2101: {
-      return { code: 'phone_invalid', message };
-    }
-    case 2102: {
-      return { code: 'credentials_invalid', message };
-    }
-    case 2103: {
-      return { code: 'code_invalid', message };
-    }
-    case 2104: {
-      return { code: 'code_expired', message };
-    }
-    case 2105: {
-      return { code: 'captcha_required', message };
-    }
-    case 2106: {
-      return { code: 'account_banned', message };
-    }
-    case 2107: {
-      return { code: 'phone_locked', message };
-    }
-    case 2108: {
-      return { code: 'send_failed', message };
-    }
-    case 2109: {
+    case 2003: {
+      // 图形验证码不存在（题目已过期/失效），需重新获取并验证
       return { code: 'captcha_invalid', message };
     }
+    case 2005: {
+      // 短信验证码错误或已过期
+      return { code: 'code_invalid', message };
+    }
+    case 2006: {
+      // 短信验证码请求太频繁
+      return { code: 'rate_limited', message };
+    }
+    case 2007: {
+      // 需要人机验证
+      return { code: 'captcha_required', message };
+    }
+    // —— 用户模块 (2101-2199) ——
+    case 2101: {
+      // 用户不存在：密码登录不暴露账号是否存在，按凭证错误处理
+      return { code: 'credentials_invalid', message };
+    }
+    case 2102: {
+      // 账号或密码错误
+      return { code: 'credentials_invalid', message };
+    }
+    case 2105: {
+      // 用户已被封禁
+      return { code: 'account_banned', message };
+    }
     case 2110: {
+      // 密码登录失败次数过多，需人机验证
+      return { code: 'captcha_required', message };
+    }
+    case 2111: {
+      // 账号注销中
       return { code: 'account_deactivated', message };
     }
+    // 其余码登录流程不会出现，归为通用错误：
+    // 2004 验证码场景不合理、2103 两次密码不一致、2104 新旧密码相同、
+    // 2106 手机号已存在、2107-2109 管理端封禁操作
     default: {
       return { code: 'unknown', message };
     }

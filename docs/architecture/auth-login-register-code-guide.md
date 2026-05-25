@@ -3,7 +3,7 @@ title: 登录注册模块代码导览
 status: active
 owner: frontend
 scope: architecture
-updated: 2026-05-24
+updated: 2026-05-25
 ---
 
 # 登录注册模块代码导览
@@ -62,7 +62,7 @@ src/app/(auth)/login/page.tsx
 4. 成功后设置 `hasSent=true`，按接口返回的 `cooldownSeconds` 开始倒计时。
 5. 提交时检查手机号、6 位验证码和协议勾选。
 6. `loginByCode` 调用 `/api/v1/auth/login_sms`，API 层会补 `device_id`。
-7. 成功后把后端 `AccessToken` / `AccessTokenExpire` 映射为本地 token-only session，调用 `setSession(result.data.session)`，Toast 提示登录成功，再 `router.replace(redirect)`。用户资料不由登录接口返回，后续由个人中心接口单独获取。
+7. 成功后把后端 `AccessToken` / `AccessTokenExpire` 缓存在内存 session，调用 `setSession(result.data.session)`，Toast 提示登录成功，再 `router.replace(redirect)`。用户资料不由登录接口返回，后续由个人中心接口单独获取。
 
 错误处理要点：
 
@@ -79,7 +79,7 @@ src/app/(auth)/login/page.tsx
 1. 用户输入手机号和密码，手机号会被数字化清洗。
 2. 提交前检查手机号格式、密码长度和协议勾选。
 3. `loginByPassword` 调用 `/api/v1/auth/login_password`，请求体为 `{ phone, password, device_id }`。
-4. 成功后把后端 `AccessToken` / `AccessTokenExpire` 映射为本地 token-only session，清空失败计数和 captcha token，再 `router.replace(redirect)`。
+4. 成功后把后端 `AccessToken` / `AccessTokenExpire` 缓存在内存 session，清空失败计数和 captcha token，再 `router.replace(redirect)`。
 
 错误处理要点：
 
@@ -89,6 +89,49 @@ src/app/(auth)/login/page.tsx
 - `password_not_set`：当前提示为统一密码错误，避免暴露账号是否存在或是否设置密码。
 - `account_banned`：打开封禁弹窗。
 
+## 后端错误码契约与前端映射
+
+后端错误码按模块分段。前端在 `mapBackendError`（`src/libs/api/auth.ts`）按数字码映射为 `AuthError['code']`，再由 `auth-error-actions.ts` 决定 UI 动作（字段错误 / Toast / 打开人机验证 / 打开封禁弹窗）。下表为当前已对齐的契约。
+
+### 验证码模块 (2001-2099)
+
+| 后端码 | 后端含义 | 前端 AuthError | UI 动作 |
+| --- | --- | --- | --- |
+| 2001 | 图形化验证码校验失败 | `captcha_invalid` | 弹窗内提示重新验证 |
+| 2002 | 凭证已存在，不需要人机验证 | `captcha_not_needed` | 关闭验证弹窗并继续当前登录流程 |
+| 2003 | 不存在该图形化验证码（题目过期/失效）| `captcha_invalid` | 弹窗内提示重新验证 |
+| 2004 | 验证码场景不合理 | （默认 `unknown`）| 通用 Toast |
+| 2005 | 短信验证码错误或已过期 | `code_invalid` | 验证码下方错误提示 |
+| 2006 | 短信验证码请求太频繁 | `rate_limited` | 通用 Toast |
+| 2007 | 需要人机验证 | `captcha_required` | 打开人机验证弹窗 |
+
+### 用户模块 (2101-2199)
+
+| 后端码 | 后端含义 | 前端 AuthError | UI 动作 |
+| --- | --- | --- | --- |
+| 2101 | 用户不存在 | `credentials_invalid` | 统一“手机号或密码不正确”，不暴露账号是否存在 |
+| 2102 | 账号或密码错误 | `credentials_invalid` | 同上 |
+| 2103 | 两次密码不一致（改密场景）| （默认 `unknown`）| 登录流程不出现 |
+| 2104 | 新旧密码相同（改密场景）| （默认 `unknown`）| 登录流程不出现 |
+| 2105 | 用户已被封禁 | `account_banned` | 打开封禁弹窗 |
+| 2106 | 手机号已存在（注册场景）| （默认 `unknown`）| 登录流程不出现 |
+| 2107-2109 | 管理端封禁参数 / 状态操作 | （默认 `unknown`）| 登录流程不出现 |
+| 2110 | 密码登录失败次数过多 | `captcha_required` | 打开人机验证弹窗 |
+| 2111 | 账号注销中 | `account_deactivated` | Toast「账号注销中，如需恢复请联系管理员」|
+
+### 注意点
+
+- **触发人机验证的码是 2007（需要人机验证）与 2110（密码失败次数过多），不是 2002**。2002 表示“凭证已存在、不需要人机验证”，前端将其映射为 `captcha_not_needed` 并关闭验证弹窗：验证码登录场景继续请求短信验证码，密码登录场景回到用户再次点击登录的步骤。
+- **封禁码是 2105**；2106（手机号已存在）属注册场景，登录不会出现。
+- **账号注销**：注销中返回 2111，提示联系管理员恢复；注销完成无错误码，不会到达前端。
+- 前端仍保留 `code_expired` / `phone_locked` / `send_failed` 三个状态，但当前后端枚举无对应码（验证码过期已并入 2005）；后端如新增对应码，再在 `mapBackendError` 接入。
+
+### Token 时长
+
+登录 / 刷新接口返回的 `AccessTokenExpire` 为**秒级时长**（例如 900 表示 15 分钟），不是绝对时间戳；前端映射为 `AuthSession.accessTokenExpire`，目前随内存 session 一起保存、未参与过期判断。
+
+Refresh Token 由后端通过 Cookie 管理，前端调用 `/api/v1/auth/refresh` 时发送空 JSON body，并依赖 `credentials: 'include'` 自动携带 Cookie。当前联调环境返回的 Cookie 为 `Domain=localhost`，因此刷新链路测试应使用 `http://localhost:3001`；如果使用 `http://127.0.0.1:3001`，浏览器不会保存该 Cookie，refresh 会返回登录身份过期。`src/libs/auth/session.ts` 不再把 token 写入 `localStorage`，页面刷新后由 `restoreSession()` 通过 refresh Cookie 恢复短期 access token。
+
 ## 基础设施
 
 - `src/libs/api/auth.ts`：只封装真实认证 API 调用点，不承载业务状态。
@@ -96,7 +139,7 @@ src/app/(auth)/login/page.tsx
 - `src/app/api/backend/[...path]/route.ts`：同源后端代理入口，读取 `NEXT_PUBLIC_API_BASE_URL` 后把请求转发到测试 / 后端环境，并透传必要的 Cookie 与响应头。
 - `src/types/auth.ts`：定义认证请求、响应、session 和错误码。
 - `src/validations/auth.ts`：提供手机号、验证码、密码校验和输入清洗。
-- `src/libs/auth/session.ts`：当前是 token-only localStorage 登录态 helper，文件内已标注生产替换方向。
+- `src/libs/auth/session.ts`：当前是内存 access-token session helper，并通过 refresh-token Cookie 恢复登录态。
 - `src/libs/auth/redirect.ts`：限制 redirect 只能是站内路径。
 - `src/content/copy.ts`：集中管理登录注册模块中文文案。
 
@@ -123,4 +166,4 @@ NEXT_PUBLIC_API_BASE_URL=http://192.168.10.7:9090
 1. 先读 `src/app/(auth)/login/page.tsx`，理解 URL query 和回跳。
 2. 再读 `AuthFormPanel`，理解 tab 和协议状态如何向表单传递。
 3. 分别读 `usePhoneCodeForm` 与 `usePasswordLoginForm`，理解核心状态机。
-4. 最后读 `src/libs/api/client.ts`、`src/app/api/backend/[...path]/route.ts` 与 `src/libs/auth/session.ts`，明确浏览器请求如何经同源代理转发，以及当前 token-only session 的临时边界。
+4. 最后读 `src/libs/api/client.ts`、`src/app/api/backend/[...path]/route.ts` 与 `src/libs/auth/session.ts`，明确浏览器请求如何经同源代理转发，以及当前内存 access-token session 与 refresh Cookie 的边界。

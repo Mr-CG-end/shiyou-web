@@ -13,7 +13,6 @@ import {
   isValidCode,
   isValidPhone,
   sanitizeCode,
-  sanitizePhone,
 } from '@/validations/auth';
 import { getPhoneCodeLoginErrorAction, getPhoneCodeSendErrorAction } from './auth-error-actions';
 import { useBannedDialog } from './useBannedDialog';
@@ -49,10 +48,11 @@ type UsePhoneCodeFormResult = {
 
 export function usePhoneCodeForm(props: {
   agreed: boolean;
+  phone: string;
   redirect: string;
+  onPhoneChange: (value: string) => void;
 }): UsePhoneCodeFormResult {
   const router = useRouter();
-  const [phone, setPhoneState] = useState('');
   const [code, setCodeState] = useState('');
   const [countdown, setCountdown] = useState(0);
   const [hasSent, setHasSent] = useState(false);
@@ -76,7 +76,7 @@ export function usePhoneCodeForm(props: {
   }, [countdown]);
 
   const setPhone = (value: string) => {
-    setPhoneState(sanitizePhone(value));
+    props.onPhoneChange(value);
     if (phoneError) {
       setPhoneError(null);
     }
@@ -107,7 +107,7 @@ export function usePhoneCodeForm(props: {
 
   const sendCodeRequest = async () => {
     setIsSendingCode(true);
-    const result = await sendVerificationCode({ phone });
+    const result = await sendVerificationCode({ phone: props.phone });
     setIsSendingCode(false);
 
     if (result.ok) {
@@ -124,7 +124,7 @@ export function usePhoneCodeForm(props: {
     if (countdown > 0 || isSendingCode) {
       return;
     }
-    if (!isValidPhone(phone)) {
+    if (!isValidPhone(props.phone)) {
       setPhoneError(errorCopy.phoneInvalid);
       return;
     }
@@ -167,7 +167,7 @@ export function usePhoneCodeForm(props: {
 
   const submitLogin = async () => {
     setIsSubmitting(true);
-    const result = await loginByCode({ phone, code });
+    const result = await loginByCode({ phone: props.phone, code });
     setIsSubmitting(false);
 
     if (result.ok) {
@@ -185,7 +185,7 @@ export function usePhoneCodeForm(props: {
   };
 
   const handleSubmit = () => {
-    if (!isValidPhone(phone)) {
+    if (!isValidPhone(props.phone)) {
       setPhoneError(errorCopy.phoneInvalid);
       return;
     }
@@ -203,15 +203,19 @@ export function usePhoneCodeForm(props: {
     void submitLogin();
   };
 
-  const canSendCode = canSendVerificationCode({ phone, countdown, isSendingCode });
+  const canSendCode = canSendVerificationCode({
+    phone: props.phone,
+    countdown,
+    isSendingCode,
+  });
   const canSubmit = canSubmitPhoneCodeLogin({
-    phone,
+    phone: props.phone,
     code,
     isSubmitting,
   });
 
   return {
-    phone,
+    phone: props.phone,
     code,
     countdown,
     hasSent,

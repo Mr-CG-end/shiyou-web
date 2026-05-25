@@ -26,7 +26,6 @@ const captchaDialogPanelStyle: CSSProperties = {
 
 const CAPTCHA_SOURCE_WIDTH = 300;
 const CAPTCHA_SOURCE_HEIGHT = 220;
-const CAPTCHA_INITIAL_THUMB_X = 12;
 
 type CaptchaDisplaySize = {
   width: number;
@@ -52,10 +51,6 @@ function scaleCaptchaValue(value: number, scale: number): number {
 
 function clampCaptchaValue(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
-}
-
-function getInitialThumbX(scale: number, maxThumbX: number): number {
-  return clampCaptchaValue(scaleCaptchaValue(CAPTCHA_INITIAL_THUMB_X, scale), 0, maxThumbX);
 }
 
 function noopCleanup(): void {
@@ -90,8 +85,15 @@ export function CaptchaDialog(props: {
   const scaledThumbY = challenge ? scaleCaptchaValue(challenge.thumbY, captchaSize.scale) : 0;
   const maxThumbX = Math.max(0, captchaSize.width - scaledThumbWidth);
 
+  const getInitialThumbX = () => {
+    if (!challenge) {
+      return 0;
+    }
+    return clampCaptchaValue(scaleCaptchaValue(challenge.thumbX, captchaSize.scale), 0, maxThumbX);
+  };
+
   const resetThumbPosition = () => {
-    const initialX = getInitialThumbX(captchaSize.scale, maxThumbX);
+    const initialX = getInitialThumbX();
     latestThumbXRef.current = initialX;
     setThumbX(initialX);
   };
@@ -114,7 +116,7 @@ export function CaptchaDialog(props: {
     if (!challenge) {
       return;
     }
-    const initialX = getInitialThumbX(captchaSize.scale, maxThumbX);
+    const initialX = getInitialThumbX();
     latestThumbXRef.current = initialX;
     setThumbX(initialX);
   }, [challenge, captchaSize.scale, maxThumbX]);
@@ -137,6 +139,10 @@ export function CaptchaDialog(props: {
         return;
       }
       setIsLoading(false);
+      if (!result.ok && result.error.code === 'captcha_not_needed') {
+        props.onResolve();
+        return;
+      }
       if (result.ok) {
         setChallenge(result.data);
         return;
@@ -157,6 +163,10 @@ export function CaptchaDialog(props: {
     setFailureMessage(null);
     const result = await requestCaptchaChallenge({ scene: props.scene });
     setIsLoading(false);
+    if (!result.ok && result.error.code === 'captcha_not_needed') {
+      props.onResolve();
+      return;
+    }
     if (result.ok) {
       setChallenge(result.data);
       return;
@@ -245,10 +255,8 @@ export function CaptchaDialog(props: {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg leading-6 font-semibold text-sy-text">
-            {captchaDialogCopy.title}
-          </h2>
-          <p className="mt-1 text-sm leading-5 text-sy-text-secondary">
+          <h2 className="text-base font-semibold text-sy-text">{captchaDialogCopy.title}</h2>
+          <p className="mt-1 text-sm leading-6 text-sy-text-secondary">
             {captchaDialogCopy.description}
           </p>
         </div>
@@ -320,7 +328,7 @@ export function CaptchaDialog(props: {
                 onPointerUp={handleDragEnd}
                 style={{
                   left: thumbX,
-                  width: Math.max(scaledThumbWidth, 54),
+                  width: scaledThumbWidth,
                 }}
                 type="button"
               >

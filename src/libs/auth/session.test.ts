@@ -1,50 +1,31 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '@/types/auth';
-import { SESSION_STORAGE_KEY, clearSession, getSession, setSession } from './session';
+import { refreshAuthToken } from '@/libs/api/auth';
+import { clearSession, getSession, restoreSession, setSession } from './session';
+
+vi.mock('@/libs/api/auth', () => ({
+  refreshAuthToken: vi.fn(),
+}));
+
+const refreshAuthTokenMock = vi.mocked(refreshAuthToken);
 
 const sample: AuthSession = {
   token: 'mock.token.xyz',
-  accessTokenExpire: 900_000_000_000,
+  accessTokenExpire: 900,
   issuedAt: 1_700_000_000_000,
 };
 
-class MemoryStorage {
-  readonly store = new Map<string, string>();
-
-  getItem(key: string): string | null {
-    return this.store.get(key) ?? null;
-  }
-
-  setItem(key: string, value: string): void {
-    this.store.set(key, value);
-  }
-
-  removeItem(key: string): void {
-    this.store.delete(key);
-  }
-
-  clear(): void {
-    this.store.clear();
-  }
-}
-
-describe('session storage helpers', () => {
-  let storage: MemoryStorage;
-
+describe('session helpers', () => {
   beforeEach(() => {
-    storage = new MemoryStorage();
-    Reflect.set(globalThis, 'window', { localStorage: storage });
+    clearSession();
+    refreshAuthTokenMock.mockReset();
   });
 
-  afterEach(() => {
-    Reflect.deleteProperty(globalThis, 'window');
-  });
-
-  it('returns null when no session is stored', () => {
+  it('returns null when no session is cached', () => {
     expect(getSession()).toBeNull();
   });
 
-  it('persists and retrieves a valid session', () => {
+  it('caches and retrieves a valid session in memory', () => {
     setSession(sample);
     expect(getSession()).toEqual(sample);
   });
@@ -55,35 +36,44 @@ describe('session storage helpers', () => {
     expect(getSession()).toBeNull();
   });
 
-  it('returns null when the stored value is malformed JSON', () => {
-    storage.setItem(SESSION_STORAGE_KEY, '{not json');
+  it('returns the cached session without refreshing again', async () => {
+    setSession(sample);
+    await expect(restoreSession()).resolves.toEqual(sample);
+    expect(refreshAuthTokenMock).not.toHaveBeenCalled();
+  });
+
+  it('restores a session through the refresh-token cookie', async () => {
+    refreshAuthTokenMock.mockResolvedValue({
+      ok: true,
+      data: {
+        token: 'mock.access.refreshed',
+        accessTokenExpire: 900,
+      },
+    });
+
+    await expect(restoreSession()).resolves.toEqual({
+      token: 'mock.access.refreshed',
+      accessTokenExpire: 900,
+      issuedAt: expect.any(Number),
+    });
+    expect(getSession()).toEqual({
+      token: 'mock.access.refreshed',
+      accessTokenExpire: 900,
+      issuedAt: expect.any(Number),
+    });
+    expect(refreshAuthTokenMock).toHaveBeenCalledWith({});
+  });
+
+  it('keeps the session empty when refresh fails', async () => {
+    refreshAuthTokenMock.mockResolvedValue({
+      ok: false,
+      error: {
+        code: 'network_error',
+        message: '登录身份已过期',
+      },
+    });
+
+    await expect(restoreSession()).resolves.toBeNull();
     expect(getSession()).toBeNull();
-  });
-
-  it('returns null when the stored shape is invalid', () => {
-    storage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 1 }));
-    expect(getSession()).toBeNull();
-  });
-});
-
-describe('session storage helpers without window', () => {
-  beforeEach(() => {
-    Reflect.deleteProperty(globalThis, 'window');
-  });
-
-  it('returns null when window is not available', () => {
-    expect(getSession()).toBeNull();
-  });
-
-  it('does not throw when persisting without window', () => {
-    expect(() => {
-      setSession(sample);
-    }).not.toThrow();
-  });
-
-  it('does not throw when clearing without window', () => {
-    expect(() => {
-      clearSession();
-    }).not.toThrow();
   });
 });

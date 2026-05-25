@@ -9,8 +9,18 @@ import { usePhoneCodeForm } from './usePhoneCodeForm';
 
 const PHONE_ERROR_ID = 'phone-code-form-phone-error';
 const CODE_ERROR_ID = 'phone-code-form-code-error';
-export function PhoneCodeForm(props: { agreed: boolean; redirect: string }) {
-  const form = usePhoneCodeForm({ agreed: props.agreed, redirect: props.redirect });
+export function PhoneCodeForm(props: {
+  agreed: boolean;
+  phone: string;
+  redirect: string;
+  onPhoneChange: (value: string) => void;
+}) {
+  const form = usePhoneCodeForm({
+    agreed: props.agreed,
+    onPhoneChange: props.onPhoneChange,
+    phone: props.phone,
+    redirect: props.redirect,
+  });
 
   const sendCodeLabel = (() => {
     if (form.isSendingCode) {
@@ -48,7 +58,9 @@ export function PhoneCodeForm(props: { agreed: boolean; redirect: string }) {
               aria-invalid={form.phoneError !== null}
               autoComplete="tel"
               className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-4 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
+              id="phone-code-form-phone"
               inputMode="numeric"
+              name="phone"
               onChange={(event) => {
                 form.setPhone(event.target.value);
               }}
@@ -75,7 +87,9 @@ export function PhoneCodeForm(props: { agreed: boolean; redirect: string }) {
               aria-invalid={form.codeError !== null}
               autoComplete="one-time-code"
               className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-32 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
+              id="phone-code-form-code"
               inputMode="numeric"
+              name="code"
               onChange={(event) => {
                 form.setCode(event.target.value);
               }}

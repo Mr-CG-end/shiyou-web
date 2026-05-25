@@ -111,7 +111,7 @@ updated: 2026-05-19
 - **Spec**：`Permissions` 段写"未登录访问时跳转登录页，登录成功后返回通知中心"，没有说明实现方式。
 - **事实**：
   - `AGENTS.md` 明确"This repository does not implement server-side authorization checks"。
-  - 仓库已经有 `src/libs/auth/session.ts`，导出 `getSession` / `setSession` / `clearSession`，并使用 `localStorage` key `shiyou.auth.session` 存储 mock 会话。虽然没有抽出 `useSession` / `useCurrentUser` hook，但鉴权读取入口已存在。
+  - 仓库已经有 `src/libs/auth/session.ts`，导出 `getSession` / `setSession` / `clearSession` / `restoreSession`，使用内存 session 保存短期 `AccessToken`，并通过后端 refresh-token Cookie 恢复会话。虽然没有抽出 `useSession` / `useCurrentUser` hook，但鉴权读取入口已存在。
 - **影响**：实现侧若误在 RSC 里抛 401 / `notFound()`，会破坏 Next.js 静态路由产物，且与仓库范围冲突。
 - **Action**：在 `Implementation Notes` 写明：
   - 通知页采用客户端跳转 `/login?redirect=/notifications`，不在 RSC 层做鉴权拦截。
@@ -156,7 +156,7 @@ updated: 2026-05-19
 
 ## 待你确认（影响后续 tasks 拆分）
 
-- **Q1：登录态读取入口**：仓库已有 `src/libs/auth/session.ts` 暴露 `getSession()` / `setSession()` / `clearSession()`，使用 `localStorage` key `shiyou.auth.session`。建议 v1 通知页直接复用 `getSession()` 在客户端判断登录态，未登录则跳 `/login?redirect=/notifications`；后续真实鉴权（httpOnly cookie / Bearer）接入后由统一会话 hook 替换 `getSession()` 调用。需要确认是否按这个方向写进 spec 的 `Implementation Notes`。
+- **Q1：登录态读取入口**：仓库已有 `src/libs/auth/session.ts` 暴露 `getSession()` / `setSession()` / `clearSession()` / `restoreSession()`，使用内存 session + refresh-token Cookie 恢复会话。建议 v1 通知页复用统一 session helper 在客户端判断登录态，未登录则跳 `/login?redirect=/notifications`；后续如抽出 `useSession` / `useCurrentUser`，再由统一 hook 替换直接调用。需要确认是否按这个方向写进 spec 的 `Implementation Notes`。
 - **Q2：mock 数据规模**：spec 给了 5 条示例。是按这 5 条静态渲染（4 个 tab 分布偏少），还是按每个 tab 至少 2-3 条造一份更完整的 mock（约 12-16 条）？
 - **Q3：角标数据源**：v1 是从前端 mock 通知列表派生 `unreadCount`（推荐，可联调 spec），还是先硬编码 `2`（保持现有 `MainBottomNav` 的常量做法，等真接口接入再改）？
 - **Q4：`report_result` 点击落点**：F7 已标为待产品确认，需要产品在"进入关联评价"、"独立的举报处理结果说明页"、"本页内 toast 反馈"三者中选一。
