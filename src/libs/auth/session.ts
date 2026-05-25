@@ -1,85 +1,57 @@
 import type { AuthSession } from '@/types/auth';
+import { refreshAuthToken } from '@/libs/api/auth';
 
 /**
- * Temporary client-side session storage.
+ * Client-side access-token session cache.
  *
- * 当前真实接口已接入，但 token 暂存在 localStorage 仅用于联调与登录态保持。
- * 任何 XSS 都能读取此处 token——**不要在生产环境沿用此实现**。
- *
- * TODO: 真实后端完全联调后评估是否从 localStorage 迁移到更安全的存储策略。
+ * Refresh Token 由后端通过 HttpOnly Cookie 管理；前端只把短期
+ * AccessToken 保存在内存里，避免把 token 持久化到 localStorage。
  */
-const STORAGE_KEY = 'shiyou.auth.session';
+let currentSession: AuthSession | null = null;
+let restorePromise: Promise<AuthSession | null> | null = null;
 
-/**
- * Determine whether the current execution is happening in a browser-like
- * environment with access to `window.localStorage`.
- * @returns True if both window and localStorage are available.
- */
-function hasBrowserStorage(): boolean {
-  return typeof window !== 'undefined' && window.localStorage !== undefined;
-}
-
-function isAuthSession(value: unknown): value is AuthSession {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const candidate = value as Partial<AuthSession>;
-  return (
-    typeof candidate.token === 'string' &&
-    typeof candidate.accessTokenExpire === 'number' &&
-    typeof candidate.issuedAt === 'number' &&
-    (candidate.user === undefined ||
-      (typeof candidate.user.id === 'string' &&
-        typeof candidate.user.phone === 'string' &&
-        typeof candidate.user.nickname === 'string'))
-  );
-}
-
-/**
- * Read the current auth session from local storage.
- * Returns null when running on the server, when no session is stored,
- * or when the stored value fails the basic shape check.
- * @returns The persisted session or null.
- */
+/** Read the current in-memory auth session. */
 export function getSession(): AuthSession | null {
-  if (!hasBrowserStorage()) {
-    return null;
+  return currentSession;
+}
+
+/** Cache the latest short-lived access token in memory. */
+export function setSession(session: AuthSession): void {
+  currentSession = session;
+}
+
+/** Clear the in-memory auth session. HttpOnly Cookie cleanup must be handled by backend logout. */
+export function clearSession(): void {
+  currentSession = null;
+}
+
+/** Restore the access-token session through the backend refresh-token Cookie. */
+export async function restoreSession(): Promise<AuthSession | null> {
+  if (currentSession !== null) {
+    return currentSession;
+  }
+  if (restorePromise !== null) {
+    return restorePromise;
   }
 
-  const raw = window.localStorage.getItem(STORAGE_KEY);
-  if (!raw) {
-    return null;
-  }
+  restorePromise = refreshAuthToken({}).then((result) => {
+    if (!result.ok) {
+      currentSession = null;
+      return null;
+    }
+
+    const session: AuthSession = {
+      token: result.data.token,
+      accessTokenExpire: result.data.accessTokenExpire,
+      issuedAt: Date.now(),
+    };
+    currentSession = session;
+    return session;
+  });
 
   try {
-    const parsed = JSON.parse(raw) as unknown;
-    return isAuthSession(parsed) ? parsed : null;
-  } catch {
-    return null;
+    return await restorePromise;
+  } finally {
+    restorePromise = null;
   }
 }
-
-/**
- * Persist the auth session to local storage.
- * No-op when running on the server.
- * @param session Session payload to store.
- */
-export function setSession(session: AuthSession): void {
-  if (!hasBrowserStorage()) {
-    return;
-  }
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-}
-
-/**
- * Remove the auth session from local storage.
- * No-op when running on the server.
- */
-export function clearSession(): void {
-  if (!hasBrowserStorage()) {
-    return;
-  }
-  window.localStorage.removeItem(STORAGE_KEY);
-}
-
-export const SESSION_STORAGE_KEY = STORAGE_KEY;

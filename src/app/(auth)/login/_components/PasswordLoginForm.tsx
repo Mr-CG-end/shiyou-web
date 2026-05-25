@@ -11,10 +11,17 @@ const PHONE_ERROR_ID = 'password-form-phone-error';
 const PASSWORD_ERROR_ID = 'password-form-password-error';
 export function PasswordLoginForm(props: {
   agreed: boolean;
+  phone: string;
   redirect: string;
+  onPhoneChange: (value: string) => void;
   onForgotPassword: () => void;
 }) {
-  const form = usePasswordLoginForm({ agreed: props.agreed, redirect: props.redirect });
+  const form = usePasswordLoginForm({
+    agreed: props.agreed,
+    onPhoneChange: props.onPhoneChange,
+    phone: props.phone,
+    redirect: props.redirect,
+  });
 
   const passwordToggleLabel = form.passwordVisible
     ? appCopy.authPage.passwordForm.hidePassword
@@ -42,7 +49,9 @@ export function PasswordLoginForm(props: {
               aria-invalid={form.phoneError !== null}
               autoComplete="tel"
               className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-4 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
+              id="password-form-phone"
               inputMode="numeric"
+              name="phone"
               onChange={(event) => {
                 form.setPhone(event.target.value);
               }}
@@ -69,6 +78,8 @@ export function PasswordLoginForm(props: {
               aria-invalid={form.passwordError !== null}
               autoComplete="current-password"
               className="h-12 w-full rounded-sy-full border border-sy-border bg-sy-bg-card pr-12 pl-11 text-sm text-sy-text transition-colors placeholder:text-sy-text-placeholder focus:border-sy-primary focus:outline-none"
+              id="password-form-password"
+              name="password"
               onChange={(event) => {
                 form.setPassword(event.target.value);
               }}

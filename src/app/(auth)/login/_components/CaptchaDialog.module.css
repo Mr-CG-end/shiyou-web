@@ -11,6 +11,7 @@
   overflow: hidden;
   border-radius: var(--sy-radius-lg);
   background: var(--sy-color-bg);
+  box-shadow: 0 6px 24px rgba(28, 25, 23, 0.05);
 }
 
 .captchaPictureImage,
@@ -27,50 +28,77 @@
   position: absolute;
   z-index: 2;
   overflow: hidden;
-  border-radius: var(--sy-radius-md);
-  box-shadow: 0 4px 12px rgba(28, 25, 23, 0.18);
   transition: left 120ms ease-out;
 }
 
 .captchaTrack {
   position: relative;
-  height: 34px;
+  height: 40px;
   touch-action: none;
 }
 
 .captchaTrackLine {
   position: absolute;
-  top: 1px;
+  top: 50%;
   right: 0;
   left: 0;
   height: 32px;
+  transform: translateY(-50%);
   border-radius: var(--sy-radius-full);
-  background-color: color-mix(in srgb, var(--sy-color-primary-light) 82%, var(--sy-color-border));
-  box-shadow: inset 0 0 0 1px var(--sy-color-border);
+  background-color: color-mix(in srgb, var(--sy-color-primary-light) 75%, var(--sy-color-bg));
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.04),
+    inset 0 0 0 1px rgba(255, 95, 126, 0.1);
 }
 
 .captchaDragButton {
   position: absolute;
-  top: 1px;
+  top: 50%;
   z-index: 2;
   display: inline-flex;
-  height: 32px;
+  height: 36px;
   align-items: center;
   justify-content: center;
+  transform: translateY(-50%);
   border: 0;
   border-radius: var(--sy-radius-full);
-  background: var(--sy-color-primary);
+  background: linear-gradient(
+    135deg,
+    var(--sy-color-primary) 0%,
+    var(--sy-color-primary-hover) 100%
+  );
   color: var(--sy-color-primary-foreground);
-  box-shadow: var(--sy-shadow-sm);
+  box-shadow:
+    0 3px 8px rgba(255, 95, 126, 0.28),
+    0 1px 2px rgba(255, 95, 126, 0.08);
   cursor: grab;
   touch-action: none;
   transition:
     left 120ms ease-out,
-    background-color 150ms ease;
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+/* 扩展触控热区,不影响视觉宽度,确保按钮与方块对齐 */
+.captchaDragButton::before {
+  content: '';
+  position: absolute;
+  inset: -8px -12px;
+}
+
+.captchaDragButton:hover {
+  transform: translateY(-50%) scale(1.03);
+  box-shadow:
+    0 5px 12px rgba(255, 95, 126, 0.34),
+    0 2px 4px rgba(255, 95, 126, 0.12);
 }
 
 .captchaDragButton:active {
   cursor: grabbing;
+  transform: translateY(-50%) scale(0.97);
+  box-shadow:
+    0 2px 5px rgba(255, 95, 126, 0.22),
+    0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
 .captchaDragButton:disabled {

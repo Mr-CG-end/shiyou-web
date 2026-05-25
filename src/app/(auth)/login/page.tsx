@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { safeRedirect } from '@/libs/auth/redirect';
-import { getSession } from '@/libs/auth/session';
+import { getSession, restoreSession } from '@/libs/auth/session';
 import type { AuthTabChangeReason, AuthTabKey } from './_components/auth-tabs';
 import {
   shouldShowResetPasswordHint,
@@ -20,22 +20,38 @@ function LoginPageInner() {
   const activeTab = tabKeyFromQuery(tabParam);
   const redirect = safeRedirect(searchParams.get('redirect'));
   const [showResetPasswordHint, setShowResetPasswordHint] = useState(false);
+  const [isSessionChecked, setIsSessionChecked] = useState(false);
 
-  // Two responsibilities are intentionally combined to avoid an effect race:
+  // These responsibilities are intentionally combined to avoid an effect race:
   //   1. Already-authenticated visitors must be bounced to their target page.
-  //   2. Otherwise, when the URL is missing `tab`, normalize it to `tab=code`.
+  //   2. Cookie-backed sessions must be restored before the login UI appears.
+  //   3. Otherwise, when the URL is missing `tab`, normalize it to `tab=code`.
   // Running them as separate effects allowed the second router.replace to
   // overwrite the redirect issued by the first one.
   useEffect(() => {
-    if (getSession() !== null) {
-      router.replace(redirect);
-      return;
+    let ignored = false;
+
+    async function syncLoginRoute() {
+      const session = getSession() ?? (await restoreSession());
+      if (ignored) {
+        return;
+      }
+      if (session !== null) {
+        router.replace(redirect);
+        return;
+      }
+      setIsSessionChecked(true);
+      if (tabParam === null) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('tab', 'code');
+        router.replace(`/login?${params.toString()}`);
+      }
     }
-    if (tabParam === null) {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('tab', 'code');
-      router.replace(`/login?${params.toString()}`);
-    }
+
+    void syncLoginRoute();
+    return () => {
+      ignored = true;
+    };
   }, [router, redirect, tabParam, searchParams]);
 
   const navigateToTab = (next: AuthTabKey, reason: AuthTabChangeReason = 'direct') => {
@@ -52,6 +68,10 @@ function LoginPageInner() {
   const handleForgotPassword = () => {
     navigateToTab('phoneCode', 'forgotPassword');
   };
+
+  if (!isSessionChecked) {
+    return null;
+  }
 
   return (
     <main className="relative min-h-dvh bg-sy-bg-card">

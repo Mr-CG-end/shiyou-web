@@ -8,8 +8,8 @@ type AuthUser = {
 export type AuthSession = {
   token: string;
   /**
-   * Current backend returns this as a Go time.Duration in nanoseconds
-   * (for example, 900_000_000_000 means 15 minutes), not a timestamp.
+   * Access token lifetime as a duration in seconds
+   * (for example, 900 means 15 minutes), not an absolute timestamp.
    */
   accessTokenExpire: number;
   issuedAt: number;
@@ -23,6 +23,7 @@ type AuthErrorCode =
   | 'credentials_invalid'
   | 'password_not_set'
   | 'captcha_required'
+  | 'captcha_not_needed'
   | 'captcha_invalid'
   | 'rate_limited'
   | 'account_banned'
@@ -98,14 +99,13 @@ export type VerifyCaptchaChallengeResponse = {
 };
 
 export type RefreshAuthTokenRequest = {
-  token: string;
+  token?: string;
 };
 
 export type RefreshAuthTokenResponse = {
   token: string;
   /**
-   * Current backend returns this as a Go time.Duration in nanoseconds,
-   * matching AuthSession.accessTokenExpire.
+   * Access token lifetime in seconds, matching AuthSession.accessTokenExpire.
    */
   accessTokenExpire: number;
 };

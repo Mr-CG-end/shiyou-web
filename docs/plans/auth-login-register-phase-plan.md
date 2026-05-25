@@ -3,7 +3,7 @@ title: 登录注册模块阶段计划
 status: in_progress
 owner: frontend
 scope: plans
-updated: 2026-05-24
+updated: 2026-05-25
 ---
 
 > 登录注册旧 mock route 已在真实接口接入后清理；当前联调以 `.env.local` / `NEXT_PUBLIC_API_BASE_URL` 指向的测试环境和 `/api/backend` 同源代理为准。
@@ -22,23 +22,23 @@ updated: 2026-05-24
 - 密码登录表单已覆盖手机号输入、密码输入、显示 / 隐藏密码、提交中状态和失败后的人机验证提示。
 - 协议勾选校验、封禁弹窗、人机验证占位弹窗、Toast 错误提示和登录成功回跳已接入。
 - `src/libs/auth/redirect.ts` 已限制 redirect 只能指向站内路径。
-- `src/libs/auth/session.ts` 已提供 token-only localStorage 登录态 helper。
+- `src/libs/auth/session.ts` 已切换为内存 access-token 登录态 helper，并通过后端 refresh-token Cookie 恢复短期 token。
 - 历史 `src/app/api/v1/auth/*` 和 `src/app/api/auth/*` 登录注册 mock-only route 已清理，避免生产或联调时误用。
 - `src/content/copy.ts` 已集中管理登录注册页面中文文案。
 - `phone_locked`、`account_deactivated`、`captcha_invalid`、`send_failed` 已接入登录注册 UI 错误映射。
 - 忘记密码入口切换到验证码登录 / 注册后，会提示用户登录后可在个人设置页重设密码。
 - 登录注册核心错误映射、tab 状态和真实后端契约 adapter 已有 Vitest 覆盖。
 - 真实认证基础链路已接入：`src/libs/api/auth.ts` 使用 `/api/v1/graph_captcha`、`/api/v1/graph_captcha/validator`、`/api/v1/sms_captcha`、`/api/v1/auth/login_sms`、`/api/v1/auth/login_password`、`/api/v1/auth/refresh`；`src/libs/auth/device.ts` 负责生成并持久化前端 `device_id`。
-- `CaptchaDialog` 已从点击式 mock 验证切换为 GoCaptcha 滑块 / 拼图验证；验证码登录场景下，每次点击「获取验证码」都会先打开人机验证，验证通过后才请求短信验证码。
+- `CaptchaDialog` 已从点击式 mock 验证切换为前端自控的滑块 / 拼图验证；验证码登录场景下，每次点击「获取验证码」都会先打开人机验证，验证通过后才请求短信验证码。
 - 本地开发已新增同源后端代理 `src/app/api/backend/[...path]/route.ts`，用于把浏览器请求转发到 `NEXT_PUBLIC_API_BASE_URL`，避免测试环境 CORS 并保留 Cookie 刷新 token 通道。
 
 ## 待完成项
 
 需要后续补齐的前端工作：
 
-- 后端登录态方案确定后，替换 `src/libs/auth/session.ts` 的 localStorage 临时实现；当前登录接口只保存 `AccessToken` / `AccessTokenExpire`，用户资料后续由个人中心接口单独获取。
-- 获取可成功登录的测试账号 / 测试短信验证码，补齐真实验证码登录、密码登录成功态和登录后回跳验收。
-- 用真实响应确认 `/api/v1/auth/refresh` 的 Cookie 刷新 token 行为；目前仅按 Apifox 契约改为 Cookie 通道，尚无成功刷新样例。
+- 登录态已从 localStorage 临时实现切换为内存 session；当前登录接口只保存 `AccessToken` / `AccessTokenExpire`，用户资料后续由个人中心接口单独获取。后续仍需接入后端登出接口，用于清理 HttpOnly refresh token Cookie。
+- 获取测试短信验证码方式，补齐真实验证码登录成功态和登录后回跳验收；密码登录成功态已可用测试账号覆盖。
+- `/api/v1/auth/refresh` 已按 Cookie 通道验通：登录响应会写入 `refresh_token` Cookie，使用 `localhost` 域名调用刷新接口可返回新的 `AccessToken`。注意当前后端 Cookie 为 `Domain=localhost`，用 `127.0.0.1` 访问时浏览器不会保存该 Cookie。
 - 补充移动 H5 验收记录：iPhone 视口截图、console 检查、tab 切换、倒计时、人机验证、封禁弹窗和登录后回跳。
 
 明确不属于本仓库实现范围：
@@ -96,7 +96,7 @@ updated: 2026-05-24
 - 与后端确认发送验证码、验证码登录 / 注册、密码登录的请求字段、响应 envelope、错误码和登录态返回方式。
 - 确认验证码登录 / 注册成功时是否返回新老用户标识；若需要差异化展示「账号创建成功」，后端契约需提供可判断字段。
 - 更新 `src/types/auth.ts`、`src/libs/api/auth.ts` 和表单错误处理，使前端类型与真实契约一致。
-- 根据后端登录态方案替换 localStorage 临时 session；当前登录接口只保存 token 和过期时长，用户信息不由登录接口承载。
+- 根据后端登录态方案使用内存 session 保存短期 token，并通过 refresh Cookie 恢复；当前登录接口只保存 token 和过期时长，用户信息不由登录接口承载。
 - 移除 mock-only API route，避免生产环境误用。
 
 验收：
@@ -110,19 +110,19 @@ updated: 2026-05-24
 
 - `POST /api/v1/graph_captcha` 是真实请求人机验证接口。请求 `{ scene, device_id }`；成功返回 `{"code":200,"message":"成功","data":{"id","thumb_width","thumb_height","thumb_x","thumb_y","image","thumb"}}`，其中 `image` 和 `thumb` 是 data URL 图片。
 - `POST /api/v1/graph_captcha/validator` 是真实校验人机验证接口。请求 `{ id, x, y, scene, device_id }`；使用返回的 `thumb_x/thumb_y` 直接提交仍返回 `{"code":2001,"message":"图形化验证码校验失败"}`，说明 `thumb_x/thumb_y` 不是可直接复用的验证答案，前端需要接真实滑块 / 拼图交互而不是当前点击式 mock。
-- `POST /api/v1/sms_captcha` 是真实请求短信验证码接口。请求 `{ phone, scene, device_id }`；未通过图形验证码时返回 `{"code":2002,"message":"请先完成人机验证"}`。该接口不使用当前前端的 `captcha_token` 参数。
-- `POST /api/v1/auth/login_sms` 路径存在。请求 `{ phone, code, device_id }`；当前测试 `13800000000 + 123456 + pc002` 返回 `{"code":2005,"message":"验证码错误或已过期"}`。缺少可验证的成功验证码样例。
-- `POST /api/v1/auth/login_password` 路径存在。请求 `{ phone, password, device_id }`；当前测试 `13800000000 + shiyou123 + pc001` 和 Apifox 示例 `17656192728 + 123456 + pc001` 均返回 `{"code":2102,"message":"手机号或密码错误"}`。缺少可验证的成功账号样例；Apifox 成功示例显示 `data.AccessToken` / `data.AccessTokenExpire`，但尚未用真实响应验证。
-- `POST /api/v1/auth/refresh` 是真实刷新 token 路径；Apifox 文档显示从 Cookie 参数 `refresh_token` 读取，而非当前前端 body `{ token, device_id }`。使用 body 猜测请求返回 `401` 与 `{"code":10004,"message":"登录身份已过期"}`。
-- 当前测试环境错误码包括 `2001` 图形验证码校验失败、`2002` 需要人机验证、`2005` 短信验证码错误或过期、`2102` 手机号或密码错误、`10004` 登录身份过期，和前端 adapter 现有 `2101-2110` 映射不完全一致。
+- `POST /api/v1/sms_captcha` 是真实请求短信验证码接口。请求 `{ phone, scene, device_id }`；未通过图形验证码时当前测试环境返回 `{"code":2007,"message":"请先完成人机验证"}`。该接口不使用当前前端的 `captcha_token` 参数。
+- `POST /api/v1/auth/login_sms` 路径存在。请求 `{ phone, code, device_id }`；当前测试 `13800000000 + 123456` 已返回成功 token，浏览器提交后可写入内存 session 并回跳。
+- `POST /api/v1/auth/login_password` 路径存在。请求 `{ phone, password, device_id }`；当前测试账号 `17656192728 + 123456` 返回 `{"code":200,"message":"成功"}`，并返回 `data.AccessToken` / `data.AccessTokenExpire=900`。错误密码仍返回 `{"code":2102,"message":"手机号或密码错误"}`。
+- `POST /api/v1/auth/refresh` 是真实刷新 token 路径；Apifox 文档显示从 Cookie 参数 `refresh_token` 读取，而非前端 body `{ token, device_id }`。当前用 `localhost:3001` 登录后同一会话调用 refresh 返回 `{"code":200,"message":"成功"}` 并带新的 `AccessToken`；用 `127.0.0.1:3001` 会因 Cookie `Domain=localhost` 不匹配而无法保存 Cookie，refresh 返回 `401` 与 `{"code":10004,"message":"登录身份已过期"}`。
+- 当前测试环境错误码包括 `2001` 图形验证码校验失败、`2007` 需要人机验证、`2005` 短信验证码错误或过期、`2102` 手机号或密码错误、`10004` 登录身份过期，和前端 adapter 现有 `2101-2110` 映射不完全一致。`2002` 为 `CodeGraphCaptchaDeviceIDNotNeed`，含义是图形化验证身份凭证存在、不需要人机验证；前端将其映射为 `captcha_not_needed` 后直接继续当前登录流程。
 - 结论：真实 API 基础适配已经开始落地，不能只改 base URL。已改 `src/libs/api/auth.ts` 的路径、成功码、错误码、字段映射，已替换 `CaptchaDialog` 为滑块 / 拼图式图形验证码，并将 refresh 改为 Cookie 模式。完整成功链路仍需要后端提供可成功登录的测试手机号 / 密码或短信验证码方式。
 
 执行记录（2026-05-23）：
 
 - 新增 `src/libs/auth/device.ts`：根据浏览器环境区分 `pc_`、`h5_`、`wx_` 前缀，并把 `device_id` 持久化到 localStorage，避免同一浏览器会话重复变化。
 - 更新 `src/libs/api/auth.ts`：切换到真实测试环境路径；`sms_captcha` 请求体为 `{ phone, scene, device_id }`，不再发送旧的 `captcha_token`；`graph_captcha/validator` 请求体为 `{ id, x, y, scene, device_id }`。
-- 更新错误码映射：`2001` 映射为 `captcha_invalid`，`2002` 映射为 `captcha_required`，`2005` 映射为 `code_invalid`，保留 `2102` 为 `credentials_invalid`。
-- 更新 `CaptchaDialog`：使用 GoCaptcha `Slide`，把后端 `image/thumb/thumb_x/thumb_y/thumb_width/thumb_height` 映射到滑块数据，拖动确认后提交用户最终滑块坐标。
+- 更新错误码映射：`2001` 映射为 `captcha_invalid`，`2007` 映射为 `captcha_required`，`2005` 映射为 `code_invalid`，保留 `2102` 为 `credentials_invalid`；`2002` 映射为 `captcha_not_needed` 并继续当前流程，不触发重复验证。
+- 更新 `CaptchaDialog`：使用前端自控滑块 / 拼图，把后端 `image/thumb/thumb_x/thumb_y/thumb_width/thumb_height` 映射到可拖动题目，拖动确认后提交用户最终滑块坐标。
 - 更新验证码登录发送入口：每次点击「获取验证码」先校验手机号，再打开人机验证；验证通过后才自动请求短信验证码。
 - 新增 `src/app/api/backend/[...path]/route.ts` 并调整 `src/libs/api/client.ts`：浏览器端在配置 `NEXT_PUBLIC_API_BASE_URL` 时走同源代理，服务端代理再转发到测试环境，避免 CORS，同时透传 Cookie。
 - 本机新增 `.env.local` 指向 `NEXT_PUBLIC_API_BASE_URL=http://192.168.10.7:9090`，该文件被 `.gitignore` 忽略，仅用于当前联调机器。
@@ -144,7 +144,7 @@ updated: 2026-05-24
 - 截图核对 UI spec 关键视觉：背景、圆角面板、tab、输入框、主按钮、协议区、游客入口和安全提示。
 - 验证键盘弹起后输入框、主按钮、协议勾选区是否被遮挡。
 - 验证 antd-mobile 弹窗（封禁、人机验证占位）在小屏的层级和可关闭性。
-- 接入真实 GoCaptcha 后，在真机上验证滑块手势体验。
+- 在真机上验证当前自控滑块 / 拼图的手势体验。
 - 读取 console，确认没有关键运行时错误。
 
 注：tab 切换、倒计时、协议校验、错误码映射、登录后回跳由 Vitest 与 dev 桌面环境覆盖，不在本阶段重复验收。
@@ -156,4 +156,4 @@ updated: 2026-05-24
 
 ## 当前优先级
 
-Phase 1 和 Phase 2 已完成，Phase 3 已进入真实接口适配和浏览器联调。当前最需要后端补充的是可成功登录的测试账号 / 短信验证码方式，以及 refresh token Cookie 成功样例；在这些样例补齐前，继续保留 token-only session 方案，旧 mock route 已清理，仅保留文档历史记录和单元测试中的 fetch mock。
+Phase 1 和 Phase 2 已完成，Phase 3 已进入真实接口适配和浏览器联调。当前已具备密码登录成功样例，并已用 `localhost` 验通 refresh token Cookie 成功链路；前端已把登录态从 token-only localStorage 临时方案切换为内存 session + refresh Cookie 恢复。仍需要后端补充短信验证码成功验证方式和登出清理 Cookie 接口，旧 mock route 已清理，仅保留文档历史记录和单元测试中的 fetch mock。
