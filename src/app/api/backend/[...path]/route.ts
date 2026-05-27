@@ -4,8 +4,11 @@ const RESPONSE_HEADER_ALLOWLIST = new Set(['content-type', 'set-cookie']);
 
 function buildBackendUrl(path: string[], requestUrl: string, apiBaseUrl: string): URL {
   const base = apiBaseUrl.endsWith('/') ? apiBaseUrl : `${apiBaseUrl}/`;
-  const target = new URL(path.map(encodeURIComponent).join('/'), base);
-  target.search = new URL(requestUrl).search;
+  const incomingUrl = new URL(requestUrl);
+  const joinedPath = path.map(encodeURIComponent).join('/');
+  const targetPath = incomingUrl.pathname.endsWith('/') ? `${joinedPath}/` : joinedPath;
+  const target = new URL(targetPath, base);
+  target.search = incomingUrl.search;
   return target;
 }
 
@@ -43,9 +46,10 @@ function backendProxyUnavailable(): Response {
   );
 }
 
-export async function POST(
+async function proxyBackendRequest(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
+  method: 'GET' | 'POST',
 ): Promise<Response> {
   if (!Env.NEXT_PUBLIC_API_BASE_URL) {
     return backendProxyUnavailable();
@@ -56,9 +60,9 @@ export async function POST(
 
   try {
     const response = await fetch(target, {
-      method: 'POST',
+      method,
       headers: buildRequestHeaders(request),
-      body: await request.text(),
+      ...(method === 'POST' ? { body: await request.text() } : {}),
       cache: 'no-store',
     });
 
@@ -76,4 +80,20 @@ export async function POST(
       { status: 502 },
     );
   }
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  const response = await proxyBackendRequest(request, context, 'POST');
+  return response;
+}
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  const response = await proxyBackendRequest(request, context, 'GET');
+  return response;
 }

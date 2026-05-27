@@ -126,3 +126,30 @@ export async function postBackendJson<TData>(
 
   return { ok: true, data: payload };
 }
+
+export async function getBackendJson<TData>(
+  url: string,
+): Promise<AuthApiResult<BackendApiEnvelope<TData>>> {
+  let response: Response;
+  try {
+    response = await fetch(resolveApiUrl(url), {
+      method: 'GET',
+      credentials: 'include',
+    });
+  } catch {
+    return makeNetworkError('网络异常，请检查网络后重试');
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    return makeNetworkError('服务返回内容异常，请稍后重试');
+  }
+
+  if (!isValidBackendEnvelope<TData>(payload)) {
+    return makeNetworkError('服务返回格式异常，请稍后重试');
+  }
+
+  return { ok: true, data: payload };
+}
