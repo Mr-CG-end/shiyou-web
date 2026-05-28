@@ -1,0 +1,356 @@
+'use client';
+
+import { Toast } from 'antd-mobile';
+import { createContext, useContext, useEffect, useReducer, useRef } from 'react';
+import { appCopy } from '@/content/copy';
+import { getHomeSnapshot } from '@/libs/api/home';
+import type { AuthApiResult } from '@/types/auth';
+import type {
+  HomeSnapshotResponse,
+  RankedReview,
+  RankedStore,
+  ReviewCategoryKey,
+  ReviewFeedItem,
+} from '@/types/home';
+import { requestLocation } from './home-location';
+import type { HomeLocationState } from './home-location';
+import {
+  HOME_FEED_PAGE_SIZE,
+  buildHomeSnapshotQuery,
+  homePageReducer,
+  initialHomePageState,
+} from './homePageReducer';
+import type { HomePageAction, HomePageState } from './homePageReducer';
+
+type RefreshOptions = {
+  silent?: boolean;
+};
+
+type HomeDataContextValue = {
+  activeCategory: ReviewCategoryKey;
+  errorMessage: string | null;
+  feedItems: ReviewFeedItem[];
+  hasMore: boolean;
+  isInitialLoading: boolean;
+  isLoadingMore: boolean;
+  isRefreshing: boolean;
+  location: HomeLocationState;
+  rankedReviews: RankedReview[];
+  rankedStores: RankedStore[];
+  loadMore: () => void;
+  refreshWithLocation: (options?: RefreshOptions) => Promise<void>;
+  retryFeed: () => void;
+  setActiveCategory: (category: ReviewCategoryKey) => void;
+};
+
+const HomeDataContext = createContext<HomeDataContextValue | null>(null);
+
+/**
+ * 把 reducer 切片折叠成 `useHomeData()` 暴露的只读视图。
+ *
+ * 本视图刻意保持与原 useState 版本一致的语义,以避免影响下游消费方:
+ * - `isInitialLoading`:在 `idle / loading / refreshing` 时都为真,使刷新过程中信息流
+ *   与榜单仍展示骨架(沿用既有 UX,后续 task 5.3 在新 UI 中再决定是否拆分)。
+ * - `errorMessage`:由 `state.lastError` 直接折叠,失败保留、Start 与 Success 时清空,
+ *   与原始 `setErrorMessage` 调用点一一对应。
+ * - `location.coordinates`:仅在 `'located'` 状态下回报缓存坐标,其它状态返回 `null`,
+ *   与原 `useState<HomeLocationState>` 的语义一致。
+ * @param state 当前 reducer 状态。
+ * @returns 折叠后的只读视图,缺少 action handlers 字段(由 Provider 在外层补齐)。
+ */
+function selectHomeDataView(
+  state: HomePageState,
+): Omit<
+  HomeDataContextValue,
+  'loadMore' | 'refreshWithLocation' | 'retryFeed' | 'setActiveCategory'
+> {
+  return {
+    activeCategory: state.category,
+    errorMessage: state.lastError?.message ?? null,
+    feedItems: state.feedItems,
+    hasMore: state.pagination.hasMore,
+    isInitialLoading:
+      state.requestStatus === 'idle' ||
+      state.requestStatus === 'loading' ||
+      state.requestStatus === 'refreshing',
+    isLoadingMore: state.requestStatus === 'loadingMore',
+    isRefreshing: state.requestStatus === 'refreshing',
+    location: {
+      status: state.locationStatus,
+      // 与原 useState 版本对齐:`denied / failed` 时回报 `null`,其它状态回报最近一次成功
+      // 定位的坐标(`idle` 时为 `null`,`locating` / `located` 时复用 `lastKnownLocation`)。
+      coordinates:
+        state.locationStatus === 'denied' || state.locationStatus === 'failed'
+          ? null
+          : state.lastKnownLocation,
+    },
+    rankedReviews: state.rankedReviews,
+    rankedStores: state.rankedStores,
+  };
+}
+
+type SnapshotFlow = 'load' | 'refresh' | 'loadMore' | 'category';
+
+type DispatchHomeAction = (action: HomePageAction) => void;
+
+function buildStartAction(
+  flow: SnapshotFlow,
+  token: number,
+  category: ReviewCategoryKey,
+): HomePageAction {
+  switch (flow) {
+    case 'load': {
+      return { type: 'loadStart', token };
+    }
+    case 'refresh': {
+      return { type: 'refreshStart', token };
+    }
+    case 'loadMore': {
+      return { type: 'loadMoreStart', token };
+    }
+    case 'category': {
+      return { type: 'categoryChange', token, target: category };
+    }
+    default: {
+      const exhaustiveCheck: never = flow;
+      return exhaustiveCheck;
+    }
+  }
+}
+
+/**
+ * 抢占下一次 token 并 dispatch 对应的 Start 动作。
+ *
+ * 由于 React 18+ 的 dispatch 是异步生效,直接读 `stateRef.current` 不能立刻反映状态
+ * 变化;这里先用纯 reducer 做一次预演来判断 Start 是否会被接受,从而决定是否真的派发
+ * 后续请求。`stateRef` 同步推进到预演结果,使得在同一 microtask 内连续 startFlow 时
+ * 仍能用最新 state 做决策(reducer 是纯函数,正式 dispatch commit 后会算出同样的结果)。
+ * @param flow 触发的数据流类型。
+ * @param category 当前选中的分类(用于构造 `categoryChange` 等动作)。
+ * @param tokenRef 单飞 token 的 ref,被本函数原地推进。
+ * @param stateRef 最新状态的 ref,被本函数原地推进。
+ * @param dispatch 实际派发到 reducer 的 dispatch。
+ * @returns `{ accepted, token }`,`accepted === false` 表示 Start 被守卫拒绝。
+ */
+function startFlow(
+  flow: SnapshotFlow,
+  category: ReviewCategoryKey,
+  tokenRef: { current: number },
+  stateRef: { current: HomePageState },
+  dispatch: DispatchHomeAction,
+): { accepted: boolean; token: number } {
+  const token = tokenRef.current + 1;
+  const action = buildStartAction(flow, token, category);
+  const nextState = homePageReducer(stateRef.current, action);
+  if (nextState.inFlightToken !== token) {
+    // reducer 拒绝了 Start(单飞守卫 / 互斥规则)。
+    return { accepted: false, token };
+  }
+  tokenRef.current = token;
+  stateRef.current = nextState;
+  dispatch(action);
+  return { accepted: true, token };
+}
+
+function dispatchSuccessOrFailure(
+  flow: SnapshotFlow,
+  token: number,
+  result: AuthApiResult<HomeSnapshotResponse>,
+  dispatch: DispatchHomeAction,
+): void {
+  if (result.ok) {
+    switch (flow) {
+      case 'load':
+      case 'category': {
+        dispatch({ type: 'loadSuccess', token, payload: result.data });
+        return;
+      }
+      case 'refresh': {
+        dispatch({ type: 'refreshSuccess', token, payload: result.data });
+        return;
+      }
+      case 'loadMore': {
+        dispatch({ type: 'loadMoreSuccess', token, payload: result.data });
+        return;
+      }
+      default: {
+        const exhaustiveCheck: never = flow;
+        return exhaustiveCheck;
+      }
+    }
+  }
+  switch (flow) {
+    case 'load':
+    case 'category': {
+      dispatch({ type: 'loadFailure', token, error: result.error });
+      return;
+    }
+    case 'refresh': {
+      dispatch({ type: 'refreshFailure', token, error: result.error });
+      return;
+    }
+    case 'loadMore': {
+      dispatch({ type: 'loadMoreFailure', token, error: result.error });
+      return;
+    }
+    default: {
+      const exhaustiveCheck: never = flow;
+      return exhaustiveCheck;
+    }
+  }
+}
+
+export function HomeDataProvider(props: { children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(homePageReducer, initialHomePageState);
+
+  // reducer 切片在异步流程中的最新值。每次 render 都会同步刷新到当前 state;
+  // `startFlow` 在派发 Start 动作时也会用预演结果同步推进,以保证同一 microtask 内
+  // 连续调用读到的都是最新切片。
+  const stateRef = useRef<HomePageState>(state);
+  stateRef.current = state;
+
+  // token 由调用方先抢占再 dispatch,避免在 React 批处理下重复使用同一 token。
+  const tokenCounterRef = useRef<number>(state.inFlightToken);
+
+  /**
+   * 触发一次快照请求并把结果折叠回 reducer。`refreshLocation === true` 时,先派发
+   * Start(此时主状态切到 refreshing / loading),再尝试拿到新的定位结果;无论定位
+   * 成功与否,都使用 Property 16 决定的兜底坐标继续请求。
+   * @param args 包含数据流类型、目标分类、页码与是否重定位等参数。
+   * @returns `args.refreshLocation === true` 时的本次定位结果;不重定位或被守卫拒绝时为 `null`。
+   */
+  const runSnapshot = async (args: {
+    flow: SnapshotFlow;
+    category: ReviewCategoryKey;
+    page: number;
+    refreshLocation: boolean;
+  }): Promise<HomeLocationState | null> => {
+    const { accepted, token } = startFlow(
+      args.flow,
+      args.category,
+      tokenCounterRef,
+      stateRef,
+      dispatch,
+    );
+    if (!accepted) {
+      return null;
+    }
+
+    let locationResult: HomeLocationState | undefined;
+    if (args.refreshLocation) {
+      // 进入 locating,但保留 lastKnownLocation 作为兜底。
+      dispatch({
+        type: 'locationStatusChange',
+        status: 'locating',
+        coordinates: stateRef.current.lastKnownLocation,
+      });
+      locationResult = await requestLocation();
+      dispatch({
+        type: 'locationStatusChange',
+        status: locationResult.status,
+        coordinates: locationResult.coordinates,
+      });
+    }
+
+    const result = await getHomeSnapshot(
+      buildHomeSnapshotQuery({
+        locationResult,
+        lastKnownLocation: stateRef.current.lastKnownLocation,
+        category: args.category,
+        page: args.page,
+        pageSize: HOME_FEED_PAGE_SIZE,
+      }),
+    );
+
+    // reducer 内部仍会用 token 自查;这里早返回只是减少冗余 dispatch。
+    if (stateRef.current.inFlightToken !== token) {
+      return locationResult ?? null;
+    }
+
+    dispatchSuccessOrFailure(args.flow, token, result, dispatch);
+    return locationResult ?? null;
+  };
+
+  const refreshWithLocation = async (options: RefreshOptions = {}): Promise<void> => {
+    const locationResult = await runSnapshot({
+      flow: 'refresh',
+      category: stateRef.current.category,
+      page: 1,
+      refreshLocation: true,
+    });
+    if (options.silent || locationResult === null) {
+      return;
+    }
+    if (locationResult.status === 'located') {
+      Toast.show({ content: appCopy.homePage.location.refreshSuccess });
+      return;
+    }
+    Toast.show({
+      content:
+        locationResult.status === 'denied'
+          ? appCopy.homePage.location.refreshDenied
+          : appCopy.homePage.location.refreshFailed,
+    });
+  };
+
+  const retryFeed = (): void => {
+    void runSnapshot({
+      flow: 'load',
+      category: stateRef.current.category,
+      page: 1,
+      refreshLocation: false,
+    });
+  };
+
+  const loadMore = (): void => {
+    if (stateRef.current.requestStatus !== 'ready' || !stateRef.current.pagination.hasMore) {
+      return;
+    }
+    void runSnapshot({
+      flow: 'loadMore',
+      category: stateRef.current.category,
+      page: stateRef.current.pagination.page + 1,
+      refreshLocation: false,
+    });
+  };
+
+  const setActiveCategory = (category: ReviewCategoryKey): void => {
+    if (category === stateRef.current.category) {
+      return;
+    }
+    void runSnapshot({
+      flow: 'category',
+      category,
+      page: 1,
+      refreshLocation: false,
+    });
+  };
+
+  useEffect(() => {
+    void refreshWithLocation({ silent: true });
+    // 仅在挂载时触发一次首屏定位 + 首屏请求;后续刷新由用户交互驱动。
+    // refreshWithLocation 通过 ref 读取最新状态,无需纳入依赖数组。
+  }, []);
+
+  return (
+    <HomeDataContext
+      value={{
+        ...selectHomeDataView(state),
+        loadMore,
+        refreshWithLocation,
+        retryFeed,
+        setActiveCategory,
+      }}
+    >
+      {props.children}
+    </HomeDataContext>
+  );
+}
+
+export function useHomeData(): HomeDataContextValue {
+  const ctx = useContext(HomeDataContext);
+  if (!ctx) {
+    throw new Error('useHomeData must be used within HomeDataProvider');
+  }
+  return ctx;
+}

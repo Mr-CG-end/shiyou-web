@@ -1,29 +1,13 @@
 'use client';
 
-import { Picker } from 'antd-mobile';
 import { MapPin } from 'lucide-react';
 import Image from 'next/image';
-import { useState } from 'react';
 import { appCopy } from '@/content/copy';
-import {
-  findXinxiangUniversityNameById,
-  xinxiangUniversities,
-} from '@/content/mock/xinxiang-universities';
-import { useHomeLocation } from './HomeLocationContext';
-
-const PICKER_COLUMNS = [
-  xinxiangUniversities.map((item) => ({
-    label: item.name,
-    value: item.id,
-  })),
-];
+import { useHomeData } from './HomeDataContext';
 
 export function HomeBrandHeader() {
-  const [pickerVisible, setPickerVisible] = useState(false);
-  const { selectedUniversityId, setSelectedUniversityId } = useHomeLocation();
-
-  const selectedUniversityName = findXinxiangUniversityNameById(selectedUniversityId);
-  const pickerCopy = appCopy.homePage.universityPicker;
+  const { location } = useHomeData();
+  const locationCopy = appCopy.homePage.location;
 
   return (
     <header className="relative overflow-hidden bg-sy-brand-bg pt-[env(safe-area-inset-top)]">
@@ -54,35 +38,16 @@ export function HomeBrandHeader() {
             />
           </h1>
         </div>
-        <button
-          aria-label={appCopy.homePage.currentUniversityAriaLabel(selectedUniversityName)}
-          className="inline-flex items-center gap-1 rounded-sy-full bg-sy-bg-card/70 px-3 py-1 text-sm font-medium text-sy-text shadow-sy-sm backdrop-blur-sm"
-          onClick={() => {
-            setPickerVisible(true);
-          }}
-          type="button"
-        >
-          <MapPin aria-hidden="true" className="size-4 text-sy-primary" strokeWidth={2} />
-          <span>{selectedUniversityName}</span>
-        </button>
+        <div className="flex max-w-[52%] flex-col items-end text-right">
+          <div
+            aria-live="polite"
+            className="inline-flex items-center gap-1 rounded-sy-full bg-sy-bg-card/70 px-3 py-1 text-sm font-medium text-sy-text shadow-sy-sm backdrop-blur-sm"
+          >
+            <MapPin aria-hidden="true" className="size-4 text-sy-primary" strokeWidth={2} />
+            <span>{locationCopy[location.status]}</span>
+          </div>
+        </div>
       </div>
-      <Picker
-        cancelText={pickerCopy.cancelText}
-        columns={PICKER_COLUMNS}
-        confirmText={pickerCopy.confirmText}
-        onClose={() => {
-          setPickerVisible(false);
-        }}
-        onConfirm={(value) => {
-          const [next] = value;
-          if (typeof next === 'string') {
-            setSelectedUniversityId(next);
-          }
-        }}
-        title={pickerCopy.title}
-        value={[selectedUniversityId]}
-        visible={pickerVisible}
-      />
     </header>
   );
 }

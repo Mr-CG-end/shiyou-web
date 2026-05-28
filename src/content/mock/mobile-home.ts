@@ -1,68 +1,6 @@
-export type RankedStore = {
-  id: string;
-  rank: number;
-  name: string;
-  thumb: string;
-  rating: number;
-  pricePerPerson: string;
-};
+import type { RankedReview, RankedStore, ReviewCategory, ReviewFeedItem } from '@/types/home';
 
-export type RankedReview = {
-  id: string;
-  rank: number;
-  title: string;
-  authorName: string;
-  authorAvatar: string;
-  description: string;
-  likeCount: number;
-};
-
-export type ReviewCategoryKey =
-  | 'hot'
-  | 'latest'
-  | 'canteen'
-  | 'gate-shop'
-  | 'delivery'
-  | 'tea-coffee'
-  | 'late-night';
-
-type ReviewCategory = {
-  id: ReviewCategoryKey;
-  label: string;
-};
-
-type ReviewFeedImage = {
-  src: string;
-  altSuffix?: string;
-  badge?: string;
-};
-
-type ReviewFeedAuthor = {
-  name: string;
-  avatar: string;
-  tag?: string;
-};
-
-export type ReviewFeedItem = {
-  id: string;
-  storeName: string;
-  storeType: string;
-  storeThumb: string;
-  distanceMeters: number;
-  verified: boolean;
-  rating: number;
-  pricePerPerson: string;
-  body: string;
-  images: ReviewFeedImage[];
-  author: ReviewFeedAuthor;
-  publishedAt: string;
-  likeCount: number;
-  commentCount: number;
-  /** 需求 3.1：首页卡片最多展示 2 个关键标签；多条标签时按顺序取前 2 */
-  keyTags: string[];
-  /** 所属分类，用于首页 chips 过滤（hot / latest 两项不基于 category） */
-  categoryKey: Exclude<ReviewCategoryKey, 'hot' | 'latest'>;
-};
+export type { ReviewFeedItem } from '@/types/home';
 
 export const homeRankedStores: RankedStore[] = [
   {
@@ -122,8 +60,7 @@ export const homeRankedReviews: RankedReview[] = [
 ];
 
 export const homeReviewCategories: ReviewCategory[] = [
-  { id: 'hot', label: '热度' },
-  { id: 'latest', label: '最新' },
+  { id: 'overall', label: '综合' },
   { id: 'canteen', label: '食堂档口' },
   { id: 'gate-shop', label: '校门口小店' },
   { id: 'delivery', label: '外卖' },

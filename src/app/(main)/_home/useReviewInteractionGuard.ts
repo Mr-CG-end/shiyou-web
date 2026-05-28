@@ -8,7 +8,7 @@ import { appCopy } from '@/content/copy';
 const REDIRECT_DELAY_MS = 1200;
 
 /**
- * 评价卡互动按钮（点赞 / 评论 / 收藏）的最小登录引导占位。
+ * 评价卡互动按钮（点赞 / 评论）的最小登录引导占位。
  * 真登录态接入后，按 useAuthSession 判断未登录走当前逻辑，已登录走真实业务。
  *
  * @returns notifyLoginRequired 触发未登录引导：Toast 提示后按当前路径跳转登录页。
