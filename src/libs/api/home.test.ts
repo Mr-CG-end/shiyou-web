@@ -1,0 +1,289 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { homeRankedReviews, homeRankedStores } from '@/content/mock/mobile-home';
+import { getHomeSnapshot } from './home';
+
+const fetchMock = vi.fn<typeof fetch>();
+
+const backendReview = {
+  id: 2,
+  user: {
+    id: 2,
+    nickname: '用户小红',
+  },
+  shop: {
+    id: 3,
+    name: '紫荆园川菜馆',
+    category: '川菜',
+    address: '北京市海淀区中关村北大街12号',
+    distance: 613_132,
+  },
+  content: '川菜很正宗，麻辣适中，价格也划算！推荐水煮鱼。',
+  overall_score: 4.7,
+  taste_score: 4.8,
+  price_score: 4.5,
+  environment_score: 4.6,
+  service_score: 4.5,
+  avg_price: 65,
+  tags: [
+    { id: 4, name: '环境不错' },
+    { id: 5, name: '会再来' },
+    { id: 6, name: '价格实惠' },
+  ],
+  verified_status: 2,
+  like_count: 890,
+  dislike_count: 20,
+  comment_count: 120,
+  view_count: 3500,
+  created_at: '2026-05-25 08:18:32',
+  user_reaction: null,
+  comments: [],
+};
+
+function backendResponse(payload: unknown): Response {
+  return Response.json(payload);
+}
+
+function backendReviewsResponse(overrides: Record<string, unknown> = {}): Response {
+  return backendResponse({
+    code: 200,
+    message: '成功',
+    data: {
+      list: [backendReview],
+      total: 41,
+      page: 2,
+      size: 20,
+      total_page: 3,
+      hot_score_version: 2,
+      ...overrides,
+    },
+  });
+}
+
+function requestUrlAt(callIndex = 0): URL {
+  const requestUrl = fetchMock.mock.calls[callIndex]?.[0];
+  if (typeof requestUrl !== 'string') {
+    throw new TypeError('expected fetch to be called with a URL string');
+  }
+  return new URL(requestUrl, 'http://localhost');
+}
+
+function requestMethodAt(callIndex = 0): string | undefined {
+  return fetchMock.mock.calls[callIndex]?.[1]?.method;
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('home API adapter', () => {
+  it('gets the real reviews feed endpoint and maps it to the home snapshot shape', async () => {
+    fetchMock.mockResolvedValueOnce(backendReviewsResponse());
+
+    const result = await getHomeSnapshot({
+      latitude: 35.303_241,
+      longitude: 113.926_682,
+      dishCategory: 'overall',
+      page: 2,
+      pageSize: 20,
+    });
+
+    const requestUrl = requestUrlAt();
+    expect(requestMethodAt()).toBe('GET');
+    expect(requestUrl.pathname).toBe('/api/v1/reviews/');
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      page: '2',
+      size: '20',
+      lat: '35.303241',
+      lng: '113.926682',
+    });
+    expect(requestUrl.search).not.toContain('dish_category');
+    expect(requestUrl.search).not.toContain('page_size');
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        locationStatus: 'located',
+        rankedStores: homeRankedStores,
+        rankedReviews: homeRankedReviews,
+        feedItems: [
+          {
+            id: '2',
+            storeName: '紫荆园川菜馆',
+            storeType: '川菜',
+            storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
+            distanceMeters: 613_132,
+            verified: true,
+            rating: 4.7,
+            pricePerPerson: '65',
+            body: '川菜很正宗，麻辣适中，价格也划算！推荐水煮鱼。',
+            images: [],
+            author: {
+              name: '用户小红',
+              avatar: '/assets/mock/mobile-home/avatars/avatar-author-girl.webp',
+            },
+            publishedAt: '05-25 08:18',
+            likeCount: 890,
+            commentCount: 120,
+            keyTags: ['环境不错', '会再来', '价格实惠'],
+            categoryKey: 'gate-shop',
+          },
+        ],
+        pagination: {
+          page: 2,
+          pageSize: 20,
+          total: 41,
+          hasMore: true,
+        },
+      },
+    });
+  });
+
+  it('normalizes invalid coordinates and pagination before calling the backend', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendReviewsResponse({
+        list: [],
+        total: 0,
+        page: 1,
+        size: 20,
+        total_page: 1,
+      }),
+    );
+
+    const result = await getHomeSnapshot({
+      latitude: Number.NaN,
+      longitude: Number.POSITIVE_INFINITY,
+      page: 0,
+      pageSize: 99,
+    });
+
+    const requestUrl = requestUrlAt();
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      page: '1',
+      size: '20',
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        locationStatus: 'default',
+        rankedStores: homeRankedStores,
+        rankedReviews: homeRankedReviews,
+        feedItems: [],
+        pagination: {
+          page: 1,
+          pageSize: 20,
+          total: 0,
+          hasMore: false,
+        },
+      },
+    });
+  });
+
+  it('accepts current backend reviews when shop.distance or tags are omitted', async () => {
+    const shopWithoutDistance = Object.fromEntries(
+      Object.entries(backendReview.shop).filter(([key]) => key !== 'distance'),
+    );
+    const reviewWithoutOptionalFields = {
+      ...backendReview,
+      shop: shopWithoutDistance,
+      tags: undefined,
+    };
+    fetchMock.mockResolvedValueOnce(
+      backendReviewsResponse({
+        list: [reviewWithoutOptionalFields],
+        total: 1,
+        page: 1,
+        size: 20,
+        total_page: 1,
+      }),
+    );
+
+    const result = await getHomeSnapshot({});
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.feedItems).toHaveLength(1);
+    expect(result.data.feedItems[0]).toMatchObject({
+      distanceMeters: 0,
+      keyTags: [],
+    });
+  });
+
+  describe('error normalization', () => {
+    it('maps code !== 200 to { ok: false, error: { code: "unknown", message } }', async () => {
+      fetchMock.mockResolvedValueOnce(
+        backendResponse({
+          code: 5000,
+          message: '服务器繁忙',
+          data: null,
+        }),
+      );
+
+      const result = await getHomeSnapshot({});
+
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'unknown', message: '服务器繁忙' },
+      });
+    });
+
+    it('maps code === 200 with data === null to network_error', async () => {
+      fetchMock.mockResolvedValueOnce(
+        backendResponse({
+          code: 200,
+          message: '成功',
+          data: null,
+        }),
+      );
+
+      const result = await getHomeSnapshot({});
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('network_error');
+        expect(typeof result.error.message).toBe('string');
+        expect(result.error.message.length).toBeGreaterThan(0);
+      }
+    });
+
+    it('maps code === 200 with malformed data shape to network_error', async () => {
+      fetchMock.mockResolvedValueOnce(
+        backendResponse({
+          code: 200,
+          message: '成功',
+          data: {
+            list: 'bad',
+            total: 0,
+            page: 1,
+            size: 20,
+            total_page: 1,
+          },
+        }),
+      );
+
+      const result = await getHomeSnapshot({});
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('network_error');
+      }
+    });
+
+    it('returns a normalized error when fetch rejects, never throws', async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+
+      const result = await getHomeSnapshot({});
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('network_error');
+      }
+    });
+  });
+});
