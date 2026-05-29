@@ -25,7 +25,7 @@ type AccountAlert =
 
 export function NotificationsRealtimeBridge() {
   const router = useRouter();
-  const { setUnreadCount } = useNotifications();
+  const { setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount } = useNotifications();
   const [accountAlert, setAccountAlert] = useState<AccountAlert | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -44,8 +44,16 @@ export function NotificationsRealtimeBridge() {
     async function connect() {
       const session = await restoreSession();
       if (disposed || session === null) {
+        if (!disposed) {
+          setHasAuthChecked(true);
+          setIsAuthenticated(false);
+          setItems([]);
+          setUnreadCount(0);
+        }
         return;
       }
+      setHasAuthChecked(true);
+      setIsAuthenticated(true);
 
       await refreshUnreadBaseline();
       if (disposed) {
@@ -80,6 +88,10 @@ export function NotificationsRealtimeBridge() {
 
         shouldReconnect = false;
         clearSession();
+        setHasAuthChecked(true);
+        setIsAuthenticated(false);
+        setItems([]);
+        setUnreadCount(0);
         socket.close();
 
         if (message.type === 'ban_alert') {
@@ -118,7 +130,7 @@ export function NotificationsRealtimeBridge() {
       }
       socketRef.current?.close();
     };
-  }, [setUnreadCount]);
+  }, [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
 
   function handleConfirm() {
     setAccountAlert(null);

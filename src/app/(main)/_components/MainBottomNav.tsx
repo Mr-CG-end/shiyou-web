@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { appCopy } from '@/content/copy';
 import { formatBadgeDisplay } from '@/content/mock/notifications';
+import { buildLoginRedirectHref, isAuthRequiredPath } from '../auth-required-routes';
 
 type TabKey = 'home' | 'rankings' | 'publish' | 'notifications' | 'profile';
 
@@ -36,12 +37,13 @@ function isTabActive(currentPath: string, item: TabItem): boolean {
 }
 
 type MainBottomNavProps = {
+  isAuthenticated: boolean;
   unreadCount: number;
 };
 
-export function MainBottomNav({ unreadCount }: MainBottomNavProps) {
+export function MainBottomNav({ isAuthenticated, unreadCount }: MainBottomNavProps) {
   const pathname = usePathname() ?? '/';
-  const badgeDisplay = formatBadgeDisplay(unreadCount);
+  const badgeDisplay = isAuthenticated ? formatBadgeDisplay(unreadCount) : null;
 
   return (
     <nav
@@ -53,12 +55,17 @@ export function MainBottomNav({ unreadCount }: MainBottomNavProps) {
           {TAB_ITEMS.map((item) => {
             const active = isTabActive(pathname, item);
             if (item.key === 'publish') {
+              const href =
+                isAuthenticated || !isAuthRequiredPath(item.href)
+                  ? item.href
+                  : buildLoginRedirectHref(item.href, '');
+
               return (
                 <li className="relative flex justify-center self-start" key={item.key}>
                   <Link
                     aria-label={appCopy.mainNav.publishAriaLabel}
                     className="-mt-5 inline-flex size-14 items-center justify-center rounded-sy-full bg-sy-primary text-white shadow-sy-md ring-4 ring-sy-bg-card transition-colors hover:bg-sy-primary-hover"
-                    href={item.href}
+                    href={href}
                   >
                     <Plus aria-hidden="true" className="size-6 text-white" strokeWidth={2.5} />
                   </Link>
@@ -71,13 +78,17 @@ export function MainBottomNav({ unreadCount }: MainBottomNavProps) {
             const tabColorClass = active
               ? 'text-sy-primary'
               : 'text-sy-text-placeholder group-hover:text-sy-text-secondary';
+            const href =
+              isAuthenticated || !isAuthRequiredPath(item.href)
+                ? item.href
+                : buildLoginRedirectHref(item.href, '');
 
             return (
               <li className="flex justify-center" key={item.key}>
                 <Link
                   aria-current={active ? 'page' : undefined}
                   className="group flex h-14 w-full items-center justify-center text-[11px]"
-                  href={item.href}
+                  href={href}
                 >
                   <span
                     className={`flex flex-col items-center justify-center gap-0.5 transition-colors ${tabColorClass}`}

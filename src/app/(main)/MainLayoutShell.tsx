@@ -1,11 +1,12 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { createContext, use, useEffect, useState } from 'react';
 import { MainBottomNav } from './_components/MainBottomNav';
 import { NotificationsProvider, useNotifications } from './_notifications/NotificationsContext';
 import { NotificationsRealtimeBridge } from './_notifications/NotificationsRealtimeBridge';
+import { buildLoginRedirectHref, isAuthRequiredPath } from './auth-required-routes';
 
 const BottomNavVisibilityContext = createContext<((next: boolean) => void) | undefined>(undefined);
 
@@ -30,15 +31,25 @@ export function useHideMainBottomNav(hidden: boolean): void {
 }
 
 function ShellInner(props: { children: ReactNode }) {
+  const router = useRouter();
   const pathname = usePathname() ?? '/';
   const isReviewRoute = pathname.startsWith('/review/');
   const isStoreRoute = pathname.startsWith('/store/');
   const isPublishRoute = pathname.startsWith('/publish');
   const isRankingsRoute = pathname.startsWith('/rankings');
-  const { unreadCount } = useNotifications();
+  const { hasAuthChecked, isAuthenticated, unreadCount } = useNotifications();
   const [hiddenByPage, setHiddenByPage] = useState(false);
 
   const showBottomNav = !isReviewRoute && !isStoreRoute && !isPublishRoute && !hiddenByPage;
+  const isProtectedPath = isAuthRequiredPath(pathname);
+  const shouldBlockProtectedContent = isProtectedPath && (!hasAuthChecked || !isAuthenticated);
+
+  useEffect(() => {
+    if (hasAuthChecked && !isAuthenticated && isProtectedPath) {
+      const searchSuffix = window.location.search;
+      router.replace(buildLoginRedirectHref(pathname, searchSuffix));
+    }
+  }, [hasAuthChecked, isAuthenticated, isProtectedPath, pathname, router]);
 
   return (
     <BottomNavVisibilityContext.Provider value={setHiddenByPage}>
@@ -48,9 +59,11 @@ function ShellInner(props: { children: ReactNode }) {
             showBottomNav ? 'pb-[calc(96px+env(safe-area-inset-bottom))]' : ''
           } ${isRankingsRoute ? 'bg-sy-bg-card' : ''}`}
         >
-          {props.children}
+          {shouldBlockProtectedContent ? null : props.children}
         </main>
-        {showBottomNav ? <MainBottomNav unreadCount={unreadCount} /> : null}
+        {showBottomNav ? (
+          <MainBottomNav isAuthenticated={isAuthenticated} unreadCount={unreadCount} />
+        ) : null}
       </div>
     </BottomNavVisibilityContext.Provider>
   );
