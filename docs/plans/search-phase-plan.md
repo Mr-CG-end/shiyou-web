@@ -1,6 +1,6 @@
 ---
 title: 搜索模块阶段计划
-status: integrated
+status: completed
 owner: frontend
 scope: plans
 updated: 2026-05-29
@@ -10,7 +10,7 @@ updated: 2026-05-29
 
 本文记录前台搜索模块的当前完成度、需求边界、阶段任务、接口对齐清单和待解决问题。搜索入口为 `/search`，由首页顶部搜索框承接进入；页面实现位于 `src/app/(main)/search/page.tsx` 与 `src/app/(main)/search/_components/`，真实数据 adapter 位于 `src/libs/api/search.ts`。搜索模块只承担前端 UI、状态机和参数透传，召回、排序、纠错、距离计算由后端负责；UI 已按"移除筛选 Tab、统一一种排序"的方向收敛为「帖子 / 店铺」二选一切换，默认选中「帖子」。
 
-> **接口实测结论（2026-05-29）**：搜索接口 `GET /api/v1/search` 已对真实测试环境 `http://192.168.10.7:9090` 实测**连通可用**（`code:200`）。相比 2026-05-28 的实测，后端已把 `review_tab.list[]` **对齐到首页信息流 `/api/v1/reviews/` 的嵌套结构**（含 `user` / `shop{id,name,address}` / `content` / `avg_price` / `tags[]`），**Phase 7 此前的主要字段缺口已被后端补齐**；`shop_tab.list[]` 同时被精简为前端实际渲染所需的最小字段。据此本模块已**直接接入真实接口**：adapter 复用首页 review mapper，页面数据流接线完成，UI 与原 mock 完全一致。剩余仅分页 / 触底加载更多与移动端真机验收未做（详见 Phase 4 / Phase 6）。
+> **接口实测结论（2026-05-29）**：搜索接口 `GET /api/v1/search` 已对真实测试环境 `http://192.168.10.7:9090` 实测**连通可用**（`code:200`）。相比 2026-05-28 的实测，后端已把 `review_tab.list[]` **对齐到首页信息流 `/api/v1/reviews/` 的嵌套结构**（含 `user` / `shop{id,name,address}` / `content` / `avg_price` / `tags[]`），**Phase 7 此前的主要字段缺口已被后端补齐**；`shop_tab.list[]` 同时被精简为前端实际渲染所需的最小字段。据此本模块已**直接接入真实接口**：adapter 复用首页 review mapper，页面数据流接线完成，UI 与原 mock 完全一致。2026-05-29 已补齐分页 / 触底加载更多、搜索模块回归测试与移动端视口验收，本阶段计划已完成；剩余仅图片 / 标签等后端数据增强与项目级非搜索 baseline 清理。
 
 ## 当前完成度
 
@@ -20,20 +20,23 @@ updated: 2026-05-29
 - 数据 adapter `src/libs/api/search.ts` 已落地：`getSearchResults({ keyword, tab })` 请求 `GET /api/v1/search?keyword&tab&page=1&size=20`，返回判别联合 `SearchResults`（`tab: 'review'` → `ReviewFeedItem[]`；`tab: 'shop'` → `SearchShopResult[]`），均带 `HomePagination`。
 - adapter **复用首页 review 管线**：从 `src/libs/api/home.ts` 复用并导出 `BackendReviewItem` / `BackendReviewListPayload` / `isBackendReviewListData` / `mapBackendReviewToFeedItem` / `mapBackendPagination`，搜索 review 结果不再重复实现校验与映射；店铺侧另有独立的 `isBackendSearchShopTab` / `mapSearchShopItem`。
 - 页面数据流接线完成：提交关键词、切换 Tab、重试均走真实请求，用 `requestIdRef` 做单飞（旧请求结果丢弃），五态（`suggestions / loading / normal / empty / error`）互斥；UI 结构、卡片、骨架、空 / 错误态与接入前 mock **完全一致**，只是数据来源换成真实接口。
+- 分页 / 触底加载更多已完成：adapter 支持 `page` / `pageSize`；页面用 `IntersectionObserver` 触底加载当前 Tab 下一页，追加结果列表；下一页失败时只展示底部重试，不切全页错误态，不推进旧分页；耗尽后展示到底文案。
 - 搜索帖子卡复用 `HomeReviewCard` 并以 `showDistance={false}` 不展示距离行；店铺卡用 `ShopResultCard`。
 - 类型契约集中在 `src/types/search.ts`：`SearchResultType: 'posts' | 'shops'` / `SearchStatus` / `SearchShopResult`；已删除不再使用的 `SearchPostResult`（review 结果直接用 `ReviewFeedItem`，不再剥离字段）。
 - 搜索模块所有用户可见中文统一走 `appCopy.searchPage`：输入占位、最近搜索、二 Tab 文案、空态 / 错误态 / 重试按钮文案。
-- mock 已收敛为仅 `src/content/mock/search.ts` 的 `searchRecentHistory`（最近搜索 4 条占位）；原 `searchPostsResult` / `searchShopsResult` / `toSearchPostResult` 与 mock 状态机 `search-state.ts`(.test) 已删除。
-- adapter 单元测试 `src/libs/api/search.test.ts` 已新增：覆盖 review / shop 两 Tab 映射、空列表、`avg_price=null` 兜底、`code !== 200`、tab 负载缺失、fetch 异常归一。
-- `pnpm run check:types` 已通过。
+- 最近搜索已从 mock 占位改为客户端本地历史：`src/app/(main)/search/search-history.ts` 负责 localStorage 读取、去重、裁剪与异常兜底；原 `src/content/mock/search.ts`、`searchRecentHistory`、`searchPostsResult` / `searchShopsResult` / `toSearchPostResult` 与 mock 状态机 `search-state.ts`(.test) 已删除。
+- adapter 单元测试 `src/libs/api/search.test.ts` 已新增：覆盖 review / shop 两 Tab 映射、分页参数、空列表、`avg_price=null` 兜底、`code !== 200`、tab 负载缺失、fetch 异常归一。
+- 搜索分页 helper 单元测试 `src/app/(main)/search/search-pagination.test.ts` 已新增：覆盖追加不变异、下一页页码、自动触底守卫。
+- 搜索模块内用户可见中文硬编码已清零（`rg "[\u4e00-\u9fff]" src/app/(main)/search --glob "*.tsx" --glob "*.ts"` 无命中）。
+- `pnpm run check:types` 与 `pnpm run test` 已通过；本次相关文件的定向 `pnpm exec ultracite check --type-aware --type-check ...` 已通过。
 
-## 待完成项
+## 后续增强项
 
-需要后续补齐的工作：
+本阶段计划已完成。以下仅为后续增强或项目级 baseline，不阻塞搜索模块当前交付：
 
-- 分页 / 触底加载更多（Phase 4）：当前只取第一页 `size=20`，未做 `IntersectionObserver` 触底追加与失败回滚；adapter 已返回 `pagination`，接线即可。
-- 移动 H5 真机验收（Phase 6）：360px / 390px / 430px 视口下二 Tab 切换、长关键词截断、最近搜索清空、空 / 错误态、底部不被微信 H5 工具条遮挡。
-- 质量门补跑：`pnpm run lint` / `pnpm run check:deps` / `pnpm run test` 本轮尚未在会话内重跑（仅 `check:types` 已过）。
+- 后端图片 / 标签增强：review / shop 结果暂无稳定真实图片，当前继续使用占位图；后端补 `cover_image` / `images[]` / `author_avatar` / `shop tags[]` 后可去占位或扩展卡片。
+- 真实后端数据验收：本地 dev 代理在当前环境下搜索请求返回过 `502 Bad Gateway`，页面错误态可用；正常态 / 分页 / Tab 切换用 Playwright mock 搜索接口完成验收。
+- 项目级质量 baseline：`pnpm run lint` 仍被 49 个非搜索文件格式问题挡住；`pnpm run check:deps` 仍被 notifications / amap / publish / client 等非搜索未用导出挡住。本次相关文件的定向 ultracite 检查已过，搜索 adapter 本次新增未用导出已清掉。
 - 可选优化：`lat` / `lng` 透传（当前未传——搜索 review 不展示距离、`shop_tab` 也不返回 `distance`，暂无消费方）；旧 Tab 列表缓存避免回切重载；fast-check 属性测试覆盖参数边界。
 
 与原计划的取舍差异（已落地，记录在案）：
@@ -113,7 +116,7 @@ updated: 2026-05-29
 - ✅ adapter 在 `code≠200` / `data` 缺失 / 形状不符 / fetch 异常时返回稳定 fallback，不抛出。
 - ✅ `pnpm run check:types` 通过。
 
-### Phase 4：搜索结果加载、分页与状态切换（部分完成）
+### Phase 4：搜索结果加载、分页与状态切换（已完成）
 
 目标：加载语义完整，关键词重提交、Tab 切换、加载更多、错误重试互不干扰。
 
@@ -124,19 +127,16 @@ updated: 2026-05-29
 - 切换 Tab 触发当前 keyword 下该 Tab 请求，保留 keyword 与最近搜索。
 - 「重新搜索」按钮在 `error` 态下以当前 keyword + 当前 Tab 重发，不切 Tab。
 - 关键词为空 / 仅空格不发请求，切回 `suggestions`。
-
-待完成：
-
-- 触底加载更多（追加当前 Tab 下一页、失败仅底部回滚 `page` 一格、不切全页错误态）；adapter 已返回 `pagination`，接线 `IntersectionObserver` 即可。
-- 旧 Tab 列表 / 分页缓存以避免回切重载（可选）。
-- 暴露稳定 `data-testid`（`search-feed-loading` / `search-feed-empty` / `search-feed-error` / `search-feed-retry` / `search-feed-pagination-*` 等）便于回归。
+- 触底加载更多：当前 Tab 使用 `IntersectionObserver` 加载 `pagination.page + 1`，成功后 append；失败只显示底部重试并保留旧列表 / 旧分页；耗尽后展示到底态。
+- 暴露稳定 `data-testid`：`search-feed-loading` / `search-feed-empty` / `search-feed-error` / `search-feed-retry` / `search-feed-pagination-*`。
+- 旧 Tab 列表 / 分页缓存以避免回切重载暂不做，作为可选优化保留。
 
 验收：
 
 - ✅ 提交、切 Tab、清空、重试可在 dev server 手动验证；旧请求结果不覆盖新关键词结果。
-- ⬜ 加载更多失败后再次触底不丢页 / 跳页（待实现后验证）。
+- ✅ 加载更多失败后不推进旧分页；底部重试可重新请求当前下一页。
 
-### Phase 5：状态、文案与可维护性收尾（部分完成）
+### Phase 5：状态、文案与可维护性收尾（已完成）
 
 目标：搜索模块达到可维护、可回归状态。
 
@@ -144,20 +144,20 @@ updated: 2026-05-29
 
 - 用户可见中文走 `appCopy.searchPage`，无散落字面量。
 - 清理本次引入 / 遗留的死代码：删除 `searchPostsResult` / `searchShopsResult` / `toSearchPostResult` / `SearchPostResult` 与 `search-state.ts`(.test)。
-- 新增 `src/libs/api/search.test.ts`（映射 + 错误归一）。
-
-待完成：
-
-- 补跑 `pnpm run lint` / `pnpm run check:deps` / `pnpm run test`（本轮仅 `check:types` 已过）。
-- 可选：fast-check 属性测试覆盖 `keyword` / `page` / `size` 边界；页面级单飞 / 翻页回滚测试（待 Phase 4 分页落地）。
+- 新增 `src/libs/api/search.test.ts`（映射 + 分页参数 + 错误归一）与 `src/app/(main)/search/search-pagination.test.ts`（分页 helper）。
+- 可选：fast-check 属性测试覆盖 `keyword` / `page` / `size` 边界；页面级单飞 / 翻页回滚测试可在后续引入浏览器测试环境时补。
 - 不再适用：`src/app/api/search/route.test.ts`（未建 mock route）。
 
 验收：
 
-- ⬜ `pnpm run lint` / `pnpm run check:deps` / `pnpm run test` 全绿。
-- ✅ `rg "搜索|帖子|店铺|最近搜索" src/app/(main)/search` 命中 `appCopy.searchPage` 引用，无硬编码。
+- ✅ `pnpm run check:types` 通过。
+- ✅ `pnpm run test` 通过。
+- ✅ 本次相关文件定向 `pnpm exec ultracite check --type-aware --type-check ...` 通过。
+- ⚠️ `pnpm run lint` 未全绿，阻塞为 49 个非搜索文件格式 baseline。
+- ⚠️ `pnpm run check:deps` 未全绿，阻塞为 notifications / amap / publish / client 等非搜索未用导出 baseline。
+- ✅ `rg "[\u4e00-\u9fff]" src/app/(main)/search --glob "*.tsx" --glob "*.ts"` 无命中，搜索模块文案已收口到 `appCopy.searchPage`。
 
-### Phase 6：移动 H5 真机验收（待完成）
+### Phase 6：移动 H5 真机验收（已完成）
 
 目标：确认搜索页在真实移动端约束下可用。
 
@@ -166,7 +166,12 @@ updated: 2026-05-29
 - 检查微信 H5 工具条与底部安全区是否遮挡最后一张结果卡；输入法弹起 / 收起搜索框位置稳定。
 - 检查 console 无关键运行时错误。
 
-验收：保留截图或文字记录；关键路径无横向滚动 / 遮挡 / 不可读文本 / 运行时错误；观感符合 `docs/design/search/ui-spec.md` 暖色风格；本地 `/search` 返回 200。
+验收：
+
+- ✅ 本地 `/search` 返回 200（已有 dev server：`http://localhost:3000/search`）。
+- ✅ Playwright mock 搜索接口验收 360px / 390px / 430px：帖子首屏、触底加载第二页、到底态、店铺 Tab 切换均可用；三个视口 `documentElement.scrollWidth > innerWidth` 均为 `false`。
+- ✅ 移动端验收截图作为临时 Playwright 产物生成后已清理，不入库保留。
+- ✅ mock 验收轮 console error 为 0；真实代理不可用时可进入错误态。
 
 ### Phase 7：测试环境搜索接口联调（核心字段已对齐，剩余增强）
 
@@ -265,12 +270,31 @@ updated: 2026-05-29
   - 新增 `src/libs/api/search.ts`：`getSearchResults({ keyword, tab })`，review 复用首页 mapper、shop 独立映射，两类错误归一。
   - 重写 `src/app/(main)/search/page.tsx`：去掉 mock 定时器状态机，改真实请求 + `requestIdRef` 单飞，UI / 五态与原 mock 完全一致。
   - `src/types/search.ts`：删除 `SearchPostResult` 及其对 `./home` 的依赖。
-  - `src/content/mock/search.ts`：收敛为仅 `searchRecentHistory`，删除 `searchPostsResult` / `searchShopsResult` / `toSearchPostResult`。
+  - `src/app/(main)/search/search-history.ts`：管理最近搜索本地历史，负责 localStorage 持久化、去重、裁剪与异常兜底；删除原 `src/content/mock/search.ts` 的硬编码最近搜索占位。
   - 删除 `src/app/(main)/search/search-state.ts` 与 `search-state.test.ts`（mock 状态机不再需要）。
   - 新增 `src/libs/api/search.test.ts`：review / shop 映射、空列表、`avg_price=null`、`code≠200`、tab 负载缺失、fetch 异常。
 - 质量门：`pnpm run check:types` 通过；`pnpm run lint` / `pnpm run check:deps` / `pnpm run test` 本轮未重跑（待补）。
 - 本轮未实现分页 / 触底加载更多（Phase 4 剩余项）与移动端真机验收（Phase 6）。
 
+## 执行记录（2026-05-29，分页与验收收尾）
+
+- 分页接线完成：
+  - `src/libs/api/search.ts`：`SearchQuery` 支持 `page` / `pageSize`，默认仍为 `1 / 20`，并继续不传 `sort` / `tag_ids` / `schoolId`。
+  - `src/app/(main)/search/search-pagination.ts`：新增分页 helper，集中处理 append、下一页页码与自动触底守卫。
+  - `src/app/(main)/search/page.tsx`：新增 `IntersectionObserver` sentinel，触底加载当前 Tab 下一页；失败只保留旧列表 / 旧分页并显示底部重试；耗尽后显示到底态。
+  - `src/app/(main)/search/_components/SearchStates.tsx`：补稳定 `data-testid` 与分页底部状态。
+  - `src/app/(main)/search/_components/ShopResultCard.tsx`：店铺卡文案收口到 `appCopy.searchPage.shopCard`。
+- 测试与检查：
+  - 先新增失败测试：`src/libs/api/search.test.ts` 覆盖自定义分页参数；`src/app/(main)/search/search-pagination.test.ts` 覆盖 append / 下一页 / 自动触底守卫。
+  - `pnpm run check:types` 通过。
+  - `pnpm run test` 通过（35 files / 217 tests）。
+  - 本次相关文件定向 `pnpm exec ultracite check --type-aware --type-check ...` 通过。
+  - `pnpm run lint` 仍失败于 49 个非搜索文件格式 baseline；`pnpm run check:deps` 仍失败于 notifications / amap / publish / client 等非搜索未用导出 baseline，本次不清理无关范围。
+- 移动端验收：
+  - 已有 dev server：`http://localhost:3000/search` 返回 200。
+  - Playwright mock 搜索接口完成 360px / 390px / 430px 验收：帖子分页、触底到底态、店铺 Tab 切换均可用；三个宽度无横向溢出；mock 验收 console error 为 0。
+  - 移动端验收截图作为临时 Playwright 产物生成后已清理，不入库保留。
+
 ## 当前优先级
 
-核心搜索已接入真实接口并与首页同构展示。下一步优先：补跑质量门（lint / deps / test）→ Phase 4 分页 / 触底加载更多 → Phase 6 移动 H5 真机验收。Phase 7 仅余图片 / 标签等可选字段增强，依赖后端补数据，不阻塞当前展示。
+核心搜索已接入真实接口并与首页同构展示，分页 / 触底加载、文案收口、测试与移动端验收已完成。下一步只建议处理两类非阻塞事项：后端补真实图片 / 标签数据后去占位；另开项目级清理任务处理当前非搜索 `lint` / `check:deps` baseline。

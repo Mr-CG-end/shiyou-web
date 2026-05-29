@@ -8,9 +8,15 @@ type SearchSuggestionsProps = {
   recentSearches: string[];
   onSelect: (keyword: string) => void;
   onClear: () => void;
+  showIllustration?: boolean;
 };
 
-export function SearchSuggestions({ recentSearches, onSelect, onClear }: SearchSuggestionsProps) {
+export function SearchSuggestions({
+  recentSearches,
+  onSelect,
+  onClear,
+  showIllustration = true,
+}: SearchSuggestionsProps) {
   const copy = appCopy.searchPage.history;
 
   return (
@@ -46,18 +52,20 @@ export function SearchSuggestions({ recentSearches, onSelect, onClear }: SearchS
         </div>
       )}
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
-        <Image
-          alt={recentSearches.length === 0 ? copy.emptyAlt : copy.suggestionsAlt}
-          className="size-40 object-contain opacity-80"
-          height={160}
-          src="/assets/illustrations/search/search-suggestions.webp"
-          width={160}
-        />
-        {recentSearches.length === 0 && (
-          <p className="text-[14px] text-sy-text-secondary">{copy.emptyMessage}</p>
-        )}
-      </div>
+      {showIllustration ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
+          <Image
+            alt={recentSearches.length === 0 ? copy.emptyAlt : copy.suggestionsAlt}
+            className="size-40 object-contain opacity-80"
+            height={160}
+            src="/assets/illustrations/search/search-suggestions.webp"
+            width={160}
+          />
+          {recentSearches.length === 0 && (
+            <p className="text-[14px] text-sy-text-secondary">{copy.emptyMessage}</p>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

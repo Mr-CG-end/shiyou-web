@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { searchRecentHistory } from '@/content/mock/search';
 import { getSearchResults } from '@/libs/api/search';
 import type { HomePagination, ReviewFeedItem } from '@/types/home';
 import type { SearchResultType, SearchShopResult, SearchStatus } from '@/types/search';
@@ -17,6 +16,7 @@ import {
 } from './_components/SearchStates';
 import { SearchSuggestions } from './_components/SearchSuggestions';
 import { ShopResultCard } from './_components/ShopResultCard';
+import { addSearchHistoryItem, readSearchHistory, writeSearchHistory } from './search-history';
 import {
   SEARCH_RESULTS_PAGE_SIZE,
   appendSearchResultPage,
@@ -40,7 +40,7 @@ export default function SearchPage() {
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<SearchStatus>('suggestions');
   const [resultType, setResultType] = useState<SearchResultType>(DEFAULT_RESULT_TYPE);
-  const [recentSearches, setRecentSearches] = useState<string[]>(searchRecentHistory);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [reviewItems, setReviewItems] = useState<ReviewFeedItem[]>([]);
   const [shopItems, setShopItems] = useState<SearchShopResult[]>([]);
   const [pagination, setPagination] = useState<HomePagination | null>(null);
@@ -181,17 +181,19 @@ export default function SearchPage() {
     const params = new URLSearchParams(window.location.search);
     const urlKeyword = params.get('keyword')?.trim() ?? '';
     const urlType = parseSearchResultType(params.get('type'));
+    const storedHistory = readSearchHistory();
 
     setResultType(urlType);
 
     if (!urlKeyword) {
+      setRecentSearches(storedHistory);
       return;
     }
 
     setKeyword(urlKeyword);
-    setRecentSearches((prev) =>
-      prev.includes(urlKeyword) ? prev : [urlKeyword, ...prev].slice(0, 10),
-    );
+    const nextHistory = addSearchHistoryItem(storedHistory, urlKeyword);
+    setRecentSearches(nextHistory);
+    writeSearchHistory(nextHistory);
     runSearch(urlKeyword, urlType);
   }, [runSearch]);
 
@@ -223,13 +225,18 @@ export default function SearchPage() {
 
     setKeyword(val);
     setResultType(DEFAULT_RESULT_TYPE);
-    setRecentSearches((prev) => (prev.includes(val) ? prev : [val, ...prev].slice(0, 10)));
+    setRecentSearches((prev) => {
+      const nextHistory = addSearchHistoryItem(prev, val);
+      writeSearchHistory(nextHistory);
+      return nextHistory;
+    });
     syncSearchUrl(val, DEFAULT_RESULT_TYPE);
     runSearch(val, DEFAULT_RESULT_TYPE);
   };
 
   const handleClearHistory = () => {
     setRecentSearches([]);
+    writeSearchHistory([]);
   };
 
   const handleRetry = () => {
@@ -307,6 +314,7 @@ export default function SearchPage() {
                   onClear={handleClearHistory}
                   onSelect={handleSearch}
                   recentSearches={recentSearches}
+                  showIllustration={false}
                 />
               </>
             )}
