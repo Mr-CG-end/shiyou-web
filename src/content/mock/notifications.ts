@@ -64,6 +64,10 @@ export function isClickableType(type: NotificationType): boolean {
  * @returns The href string, or null for non-clickable types.
  */
 export function getNotificationHref(type: NotificationType, relatedId: string): string | null {
+  if (relatedId === '0') {
+    return null;
+  }
+
   switch (type) {
     case 'voucher_audit':
     case 'review_audit':

@@ -1,16 +1,15 @@
 'use client';
 
 import { createContext, useContext, useState } from 'react';
-import {
-  getUnreadCount,
-  markAsRead as markAsReadPure,
-  MOCK_NOTIFICATIONS,
-} from '@/content/mock/notifications';
+import type { Dispatch, SetStateAction } from 'react';
+import { markAsRead as markAsReadPure } from '@/content/mock/notifications';
 import type { Notification } from '@/content/mock/notifications';
 
 type NotificationsContextValue = {
   items: readonly Notification[];
   unreadCount: number;
+  setItems: Dispatch<SetStateAction<readonly Notification[]>>;
+  setUnreadCount: Dispatch<SetStateAction<number>>;
   markAsRead: (id: string) => void;
   reset: () => void;
 };
@@ -18,18 +17,23 @@ type NotificationsContextValue = {
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
 export function NotificationsProvider(props: { children: React.ReactNode }) {
-  const [items, setItems] = useState<readonly Notification[]>(MOCK_NOTIFICATIONS);
+  const [items, setItems] = useState<readonly Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   function markAsRead(id: string) {
     setItems((prev) => markAsReadPure(prev, id));
+    setUnreadCount((prev) => Math.max(0, prev - 1));
   }
 
   function reset() {
-    setItems(MOCK_NOTIFICATIONS);
+    setItems([]);
+    setUnreadCount(0);
   }
 
   return (
-    <NotificationsContext value={{ items, unreadCount: getUnreadCount(items), markAsRead, reset }}>
+    <NotificationsContext
+      value={{ items, unreadCount, setItems, setUnreadCount, markAsRead, reset }}
+    >
       {props.children}
     </NotificationsContext>
   );
