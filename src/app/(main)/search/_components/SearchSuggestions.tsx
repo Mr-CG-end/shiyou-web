@@ -1,8 +1,11 @@
 'use client';
 
-import { Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import Image from 'next/image';
+import { useState } from 'react';
 import { appCopy } from '@/content/copy';
+
+const COLLAPSED_HISTORY_COUNT = 4;
 
 type SearchSuggestionsProps = {
   recentSearches: string[];
@@ -18,6 +21,13 @@ export function SearchSuggestions({
   showIllustration = true,
 }: SearchSuggestionsProps) {
   const copy = appCopy.searchPage.history;
+  const [isExpanded, setIsExpanded] = useState(false);
+  const canCollapseHistory = recentSearches.length > COLLAPSED_HISTORY_COUNT;
+  const visibleSearches =
+    canCollapseHistory && !isExpanded
+      ? recentSearches.slice(0, COLLAPSED_HISTORY_COUNT)
+      : recentSearches;
+  const ToggleIcon = isExpanded ? ChevronUp : ChevronDown;
 
   return (
     <section className="flex flex-1 flex-col">
@@ -35,7 +45,7 @@ export function SearchSuggestions({
             </button>
           </div>
           <ul className="mt-3 flex flex-wrap gap-2.5">
-            {recentSearches.map((keyword) => (
+            {visibleSearches.map((keyword) => (
               <li key={keyword}>
                 <button
                   className="rounded-sy-full bg-sy-bg-card px-3 py-1.5 text-[13px] text-sy-text shadow-sy-sm active:scale-95"
@@ -49,6 +59,18 @@ export function SearchSuggestions({
               </li>
             ))}
           </ul>
+          {canCollapseHistory ? (
+            <button
+              className="mt-3 inline-flex items-center gap-1 text-[13px] text-sy-text-secondary"
+              onClick={() => {
+                setIsExpanded((current) => !current);
+              }}
+              type="button"
+            >
+              {isExpanded ? copy.collapse : copy.expand}
+              <ToggleIcon aria-hidden="true" className="size-3.5" strokeWidth={2} />
+            </button>
+          ) : null}
         </div>
       )}
 

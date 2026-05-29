@@ -482,8 +482,10 @@ export const appCopy = {
     history: {
       title: '最近搜索',
       clearAriaLabel: '清空最近搜索',
+      collapse: '收起',
       emptyAlt: '暂无搜索历史',
       emptyMessage: '暂无搜索历史',
+      expand: '展开全部',
       suggestionsAlt: '搜索',
     },
     tabs: {
