@@ -22,6 +22,11 @@ import type {
   PublishViewerRole,
   PublishVoucherStatus,
 } from '../publish-review-state';
+import {
+  readPublishPendingStoreDraft,
+  savePublishPendingStoreDraft,
+  type PublishPendingStoreDraft,
+} from '../publish-location-state';
 import { PublishConfirmDialog } from './PublishConfirmDialog';
 import { PublishDuplicateDialog } from './PublishDuplicateDialog';
 import type { PublishReviewImageItem } from './PublishImageGrid';
@@ -30,7 +35,6 @@ import { PublishMainFormStep } from './PublishMainFormStep';
 import type { PublishRatingsState } from './PublishMainFormStep';
 import { PublishPendingAuditScreen } from './PublishPendingAuditScreen';
 import { PublishPendingStoreStep } from './PublishPendingStoreStep';
-import type { PublishPendingStoreDraft } from './PublishPendingStoreStep';
 import { PublishStoreSearchStep } from './PublishStoreSearchStep';
 import { PublishSuccessScreen } from './PublishSuccessScreen';
 import { PublishVoucherSheet } from './PublishVoucherSheet';
@@ -131,6 +135,16 @@ export function PublishReviewClient({
     setStep(initialStep);
   }, [initialStep]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || step !== 'pendingStore') {
+      return;
+    }
+    const storedDraft = readPublishPendingStoreDraft(window.sessionStorage);
+    if (storedDraft) {
+      setPendingDraft(storedDraft);
+    }
+  }, [step]);
+
   const closeSheet = () => {
     setSheet(undefined);
   };
@@ -201,8 +215,12 @@ export function PublishReviewClient({
     // 走「创建待确认店铺」分支：把刚提交的草稿当作即将创建的店铺关联到主表单。
     const inferredScopeLabel =
       draft.scope === 'in'
-        ? `校内 · ${draft.campusType ?? '档口'}`
-        : `校外 · ${draft.category || '店铺'}`;
+        ? copy.pendingStore.inferredCampusScopeTemplate(
+            draft.campusType ?? copy.pendingStore.inferredCampusScopeFallback,
+          )
+        : copy.pendingStore.inferredOffCampusScopeTemplate(
+            draft.category || copy.pendingStore.inferredOffCampusScopeFallback,
+          );
     const stub: PublishExistingStore = {
       id: `pending-${Date.now()}`,
       name: draft.name,
@@ -212,7 +230,9 @@ export function PublishReviewClient({
       university: draft.university,
       campusType: draft.campusType,
       address: draft.address,
+      latitude: draft.latitude,
       locationDescription: draft.locationDescription,
+      longitude: draft.longitude,
       distanceMeters: 0,
       pricePerPerson: 0,
       rating: 0,
@@ -228,6 +248,14 @@ export function PublishReviewClient({
     setSelectedStore(undefined);
     setIsPendingStore(false);
     setStep('storeSearch');
+  };
+
+  const handleOpenLocationPicker = (draft: PublishPendingStoreDraft) => {
+    setPendingDraft(draft);
+    if (typeof window !== 'undefined') {
+      savePublishPendingStoreDraft(window.sessionStorage, draft);
+    }
+    router.push('/publish/location');
   };
 
   const handleContentChange = (value: string) => {
@@ -426,6 +454,7 @@ export function PublishReviewClient({
           draft={pendingDraft}
           onBack={handleBackOrDiscard}
           onChange={handlePendingDraftChange}
+          onOpenLocationPicker={handleOpenLocationPicker}
           onSubmit={handlePendingSubmit}
         />
       ) : null}

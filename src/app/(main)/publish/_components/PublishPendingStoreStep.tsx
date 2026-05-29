@@ -2,25 +2,16 @@
 
 import { useId, useMemo, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import type { PublishStoreScope } from '@/content/mock/publish-review';
 import {
   PUBLISH_PENDING_STORE_NAME_MAX,
   PUBLISH_PENDING_STORE_NAME_MIN,
 } from '../publish-review-state';
+import { formatPublishLocationSummary } from '../publish-location-state';
+import type { PublishPendingStoreDraft } from '../publish-location-state';
 import { PublishStepHeader } from './PublishStepHeader';
 
 const copy = appCopy.publishReviewPage;
 const pendingCopy = copy.pendingStore;
-
-export type PublishPendingStoreDraft = {
-  name: string;
-  scope: PublishStoreScope;
-  university?: string;
-  campusType?: string;
-  category: string;
-  address: string;
-  locationDescription: string;
-};
 
 type Errors = Partial<Record<keyof PublishPendingStoreDraft, string>>;
 
@@ -29,6 +20,7 @@ type PublishPendingStoreStepProps = {
   onChange: (draft: PublishPendingStoreDraft) => void;
   onBack: () => void;
   onSubmit: (draft: PublishPendingStoreDraft) => void;
+  onOpenLocationPicker: (draft: PublishPendingStoreDraft) => void;
   /** 限流场景由父组件控制；这里只做表单校验。 */
 };
 
@@ -54,6 +46,7 @@ export function PublishPendingStoreStep({
   draft,
   onChange,
   onBack,
+  onOpenLocationPicker,
   onSubmit,
 }: PublishPendingStoreStepProps) {
   const [errors, setErrors] = useState<Errors>({});
@@ -103,6 +96,9 @@ export function PublishPendingStoreStep({
   };
 
   const universityOptions = useMemo(() => copy.universityOptions, []);
+  const hasSelectedLocation =
+    draft.latitude !== undefined && draft.longitude !== undefined && draft.address.trim().length > 0;
+  const locationSummary = hasSelectedLocation ? formatPublishLocationSummary(draft) : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg pb-24">
@@ -112,7 +108,6 @@ export function PublishPendingStoreStep({
         <h1 className="text-[17px] font-bold text-sy-text" id={titleId}>
           {pendingCopy.title}
         </h1>
-        <p className="mt-1 text-[13px] text-sy-text-secondary">{pendingCopy.description}</p>
       </section>
 
       <section className="mx-4 flex flex-col gap-4 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
@@ -217,18 +212,40 @@ export function PublishPendingStoreStep({
           />
         </FieldGroup>
 
-        <FieldGroup label={pendingCopy.addressLabel}>
-          <input
-            className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary"
-            maxLength={60}
-            onChange={(event) => {
-              update('address', event.target.value);
+        <section aria-label={pendingCopy.locationCardLabel}>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-[12px] text-sy-text-secondary">
+              {pendingCopy.locationCardLabel}
+            </span>
+            {hasSelectedLocation ? (
+              <span className="rounded-sy-full bg-sy-primary-light px-2 py-0.5 text-[11px] text-sy-primary">
+                {pendingCopy.locationCardSelectedLabel}
+              </span>
+            ) : null}
+          </div>
+          <button
+            aria-label={pendingCopy.locationCardAriaLabel}
+            className="flex w-full items-center justify-between gap-3 rounded-sy-lg bg-sy-bg p-3 text-left ring-1 ring-sy-border transition-colors active:bg-sy-primary-light/60"
+            onClick={() => {
+              onOpenLocationPicker(draft);
             }}
-            placeholder={pendingCopy.addressPlaceholder}
-            type="text"
-            value={draft.address}
-          />
-        </FieldGroup>
+            type="button"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-semibold text-sy-text">
+                {locationSummary?.title ?? pendingCopy.locationCardPlaceholderTitle}
+              </span>
+              <span className="mt-1 line-clamp-2 text-[12px] leading-5 text-sy-text-secondary">
+                {locationSummary?.description ?? pendingCopy.locationCardPlaceholderDescription}
+              </span>
+            </span>
+            <span className="shrink-0 rounded-sy-full bg-sy-bg-card px-3 py-1 text-[12px] font-medium text-sy-primary ring-1 ring-sy-primary/20">
+              {hasSelectedLocation
+                ? pendingCopy.locationCardChangeAction
+                : pendingCopy.locationCardAction}
+            </span>
+          </button>
+        </section>
 
         <FieldGroup label={pendingCopy.locationLabel}>
           <textarea
@@ -242,10 +259,9 @@ export function PublishPendingStoreStep({
           />
         </FieldGroup>
 
-        <p className="text-[12px] leading-5 text-sy-text-placeholder">{pendingCopy.hint}</p>
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-sy-border bg-sy-bg-card/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-sy-border bg-sy-bg-card/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur">
         <button
           className="h-12 w-full rounded-sy-full bg-sy-primary text-[15px] font-medium text-sy-primary-foreground shadow-sy-sm transition-colors active:bg-sy-primary-hover"
           onClick={handleSubmit}

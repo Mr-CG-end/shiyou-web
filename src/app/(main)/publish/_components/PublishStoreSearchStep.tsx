@@ -34,33 +34,24 @@ const SCOPE_OPTIONS: { value: PublishScopeFilter; label: string }[] = [
 
 function PublishStoreSearchNotFoundCard({ onCreate }: { onCreate: () => void }) {
   return (
-    <section className="rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm ring-1 ring-sy-border">
-      <div className="flex items-center gap-3">
-        <div className="relative size-12 shrink-0 overflow-hidden rounded-sy-md bg-sy-bg">
-          <Image
-            alt={copy.storeSearch.notFoundIllustrationAlt}
-            className="object-contain"
-            fill
-            sizes="48px"
-            src="/assets/illustrations/publish-review/store-search-empty.webp"
-          />
-        </div>
+    <section className="rounded-sy-lg bg-sy-primary-light/60 px-3 py-2.5 ring-1 ring-sy-primary/10">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold text-sy-text">
+          <p className="text-[13px] font-semibold text-sy-text">
             {copy.storeSearch.notFoundCardTitle}
           </p>
-          <p className="mt-1 text-[12px] leading-5 text-sy-text-secondary">
+          <p className="mt-0.5 line-clamp-1 text-[11px] text-sy-text-secondary">
             {copy.storeSearch.notFoundCardDescription}
           </p>
         </div>
+        <button
+          className="h-8 shrink-0 rounded-sy-full bg-sy-bg-card px-3 text-[12px] font-medium text-sy-primary ring-1 ring-sy-primary/20"
+          onClick={onCreate}
+          type="button"
+        >
+          {copy.storeSearch.notFoundCreateAction}
+        </button>
       </div>
-      <button
-        className="mt-3 h-9 w-full rounded-sy-full bg-sy-primary text-[13px] font-medium text-sy-primary-foreground shadow-sy-sm transition-colors active:bg-sy-primary-hover"
-        onClick={onCreate}
-        type="button"
-      >
-        {copy.storeSearch.notFoundCreateAction}
-      </button>
     </section>
   );
 }
@@ -119,9 +110,8 @@ export function PublishStoreSearchStep({
     <div className="flex min-h-dvh flex-col bg-sy-bg">
       <PublishStepHeader onBack={onBack} title={copy.navTitle} />
 
-      <div className="px-4 py-3">
+      <div className="px-4 pt-4 pb-3">
         <h1 className="text-[17px] font-bold text-sy-text">{copy.storeSearch.title}</h1>
-        <p className="mt-1 text-[13px] text-sy-text-secondary">{copy.storeSearch.subtitle}</p>
       </div>
 
       <div className="px-4">
@@ -133,7 +123,7 @@ export function PublishStoreSearchStep({
           />
           <input
             aria-label={copy.storeSearch.searchAriaLabel}
-            className="h-10 w-full rounded-sy-full bg-sy-bg-card pr-10 pl-9 text-[14px] text-sy-text shadow-sy-sm ring-1 ring-sy-border outline-none focus:ring-sy-primary"
+            className="h-11 w-full rounded-sy-full bg-sy-bg-card pr-10 pl-9 text-[14px] text-sy-text shadow-sy-sm ring-1 ring-sy-border outline-none focus:ring-sy-primary"
             id={inputId}
             onChange={(event) => {
               onKeywordChange(event.target.value);
@@ -159,7 +149,7 @@ export function PublishStoreSearchStep({
 
       <div className="mt-3 flex items-center gap-2 px-4 text-[13px]">
         <span className="text-sy-text-secondary">{copy.storeSearch.filterScopeLabel}</span>
-        <ul className="flex gap-1.5">
+        <ul className="flex gap-2">
           {SCOPE_OPTIONS.map((option) => {
             const active = option.value === scope;
             return (
@@ -168,8 +158,8 @@ export function PublishStoreSearchStep({
                   aria-pressed={active}
                   className={
                     active
-                      ? 'rounded-sy-full bg-sy-primary px-3 py-1 text-[12px] font-medium text-sy-primary-foreground shadow-sy-sm'
-                      : 'rounded-sy-full bg-sy-bg-card px-3 py-1 text-[12px] text-sy-text-secondary ring-1 ring-sy-border'
+                      ? 'rounded-sy-full bg-sy-primary px-3 py-1.5 text-[12px] font-medium text-sy-primary-foreground shadow-sy-sm'
+                      : 'rounded-sy-full bg-sy-bg-card px-3 py-1.5 text-[12px] text-sy-text-secondary ring-1 ring-sy-border'
                   }
                   onClick={() => {
                     onScopeChange(option.value);
@@ -184,7 +174,13 @@ export function PublishStoreSearchStep({
         </ul>
       </div>
 
-      <div className="mt-3 flex flex-1 flex-col gap-4 px-4 pb-8">
+      {!showResultsSection ? (
+        <div className="mt-3 px-4">
+          <PublishStoreSearchNotFoundCard onCreate={onCreatePending} />
+        </div>
+      ) : null}
+
+      <div className="mt-4 flex flex-1 flex-col gap-4 px-4 pb-8">
         {!showResultsSection && recentForScope.length > 0 ? (
           <section>
             <h2 className="mb-2 text-[14px] font-semibold text-sy-text">
@@ -224,7 +220,6 @@ export function PublishStoreSearchStep({
           </section>
         ) : null}
 
-        <PublishStoreSearchNotFoundCard onCreate={onCreatePending} />
       </div>
     </div>
   );
