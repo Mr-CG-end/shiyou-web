@@ -49,7 +49,10 @@ function FeedEmpty(props: { activeCategory: ReviewCategoryKey }) {
   const copy = appCopy.homePage.feed;
   const message = props.activeCategory === 'overall' ? copy.emptyState : copy.emptyFilteredState;
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center" data-testid="home-feed-empty">
+    <div
+      className="flex flex-col items-center justify-center px-6 py-16 text-center"
+      data-testid="home-feed-empty"
+    >
       <Image
         alt={copy.emptyIllustrationAlt}
         className="mb-5 h-auto w-44 select-none"
@@ -72,7 +75,10 @@ function FeedEmpty(props: { activeCategory: ReviewCategoryKey }) {
 function FeedError(props: { onRetry: () => void }) {
   const copy = appCopy.homePage.feed;
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center" data-testid="home-feed-error">
+    <div
+      className="flex flex-col items-center justify-center px-6 py-16 text-center"
+      data-testid="home-feed-error"
+    >
       <Image
         alt={copy.emptyIllustrationAlt}
         className="mb-5 h-auto w-44 select-none"

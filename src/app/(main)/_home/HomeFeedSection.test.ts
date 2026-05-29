@@ -1,11 +1,22 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import type { ReviewFeedItem } from '@/types/home';
 import { HomeFeedSection } from './HomeFeedSection';
 
-const homeData = {
+const homeData: {
+  activeCategory: 'overall';
+  errorMessage: string | null;
+  feedItems: ReviewFeedItem[];
+  hasMore: boolean;
+  isInitialLoading: boolean;
+  isLoadingMore: boolean;
+  loadMore: ReturnType<typeof vi.fn>;
+  retryFeed: ReturnType<typeof vi.fn>;
+  setActiveCategory: ReturnType<typeof vi.fn>;
+} = {
   activeCategory: 'overall',
-  errorMessage: null as string | null,
+  errorMessage: null,
   feedItems: [],
   hasMore: false,
   isInitialLoading: false,
@@ -13,6 +24,29 @@ const homeData = {
   loadMore: vi.fn(),
   retryFeed: vi.fn(),
   setActiveCategory: vi.fn(),
+};
+
+const reviewItem: ReviewFeedItem & { dislikeCount: number } = {
+  id: 'review-1',
+  storeName: '校门口奶茶店',
+  storeType: '校园美食',
+  storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
+  distanceMeters: 0,
+  verified: true,
+  rating: 4.8,
+  pricePerPerson: '20',
+  body: '这家奶茶店真的绝绝子！',
+  images: [],
+  author: {
+    name: '匿名食友',
+    avatar: '/assets/mock/mobile-home/avatars/avatar-author-girl.webp',
+  },
+  publishedAt: '12小时前',
+  likeCount: 189,
+  dislikeCount: 7,
+  commentCount: 34,
+  keyTags: ['超值划算', '分量十足'],
+  categoryKey: 'off-campus-shop',
 };
 
 vi.mock('./HomeDataContext', () => ({
@@ -44,5 +78,16 @@ describe('HomeFeedSection', () => {
     expect(html).toContain('加载失败，点击刷新');
 
     homeData.errorMessage = null;
+  });
+
+  it('does not render dislike controls for homepage feed items', () => {
+    homeData.feedItems = [reviewItem];
+
+    const html = renderToStaticMarkup(createElement(HomeFeedSection));
+
+    expect(html).not.toContain('7 次踩');
+    expect(html).toContain('34 条评论');
+
+    homeData.feedItems = [];
   });
 });

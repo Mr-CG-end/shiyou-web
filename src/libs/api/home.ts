@@ -1,3 +1,4 @@
+import { appCopy } from '@/content/copy';
 import { homeRankedReviews, homeRankedStores } from '@/content/mock/mobile-home';
 import type { AuthApiResult, AuthError } from '@/types/auth';
 import type {
@@ -25,7 +26,7 @@ type BackendReviewListData = {
   total_page?: unknown;
 };
 
-type BackendReviewListPayload = {
+export type BackendReviewListPayload = {
   list: BackendReviewItem[];
   total: number;
   page: number;
@@ -38,32 +39,28 @@ type BackendReviewTag = {
   name: string;
 };
 
-type BackendReviewItem = {
+type BackendReviewUser = {
   id: number;
-  user: {
-    id: number;
-    nickname: string;
-  };
+  nickname: string;
+};
+
+export type BackendReviewItem = {
+  id: number;
+  user: BackendReviewUser | null;
   shop: {
     id: number;
     name: string;
-    category: string;
+    category?: string;
     address: string;
     distance?: number;
   };
   content: string;
   overall_score: number;
-  taste_score: number;
-  price_score: number;
-  environment_score: number;
-  service_score: number;
   avg_price: number;
   tags?: BackendReviewTag[];
   verified_status: number;
   like_count: number;
-  dislike_count: number;
   comment_count: number;
-  view_count: number;
   created_at: string;
   user_reaction: null;
 };
@@ -88,8 +85,12 @@ function isBackendReviewTag(value: unknown): value is BackendReviewTag {
   return isRecord(value) && typeof value.id === 'number' && typeof value.name === 'string';
 }
 
-function isBackendReviewUser(value: unknown): value is BackendReviewItem['user'] {
+function isBackendReviewUser(value: unknown): value is BackendReviewUser {
   return isRecord(value) && typeof value.id === 'number' && typeof value.nickname === 'string';
+}
+
+function isBackendReviewUserOrNull(value: unknown): value is BackendReviewItem['user'] {
+  return value === null || isBackendReviewUser(value);
 }
 
 function isBackendReviewShop(value: unknown): value is BackendReviewItem['shop'] {
@@ -97,7 +98,7 @@ function isBackendReviewShop(value: unknown): value is BackendReviewItem['shop']
     isRecord(value) &&
     typeof value.id === 'number' &&
     typeof value.name === 'string' &&
-    typeof value.category === 'string' &&
+    (value.category === undefined || typeof value.category === 'string') &&
     typeof value.address === 'string' &&
     (value.distance === undefined || typeof value.distance === 'number')
   );
@@ -110,27 +111,21 @@ function isBackendReviewItem(value: unknown): value is BackendReviewItem {
 
   return (
     typeof value.id === 'number' &&
-    isBackendReviewUser(value.user) &&
+    isBackendReviewUserOrNull(value.user) &&
     isBackendReviewShop(value.shop) &&
     typeof value.content === 'string' &&
     typeof value.overall_score === 'number' &&
-    typeof value.taste_score === 'number' &&
-    typeof value.price_score === 'number' &&
-    typeof value.environment_score === 'number' &&
-    typeof value.service_score === 'number' &&
     typeof value.avg_price === 'number' &&
     (value.tags === undefined ||
       (Array.isArray(value.tags) && value.tags.every(isBackendReviewTag))) &&
     typeof value.verified_status === 'number' &&
     typeof value.like_count === 'number' &&
-    typeof value.dislike_count === 'number' &&
     typeof value.comment_count === 'number' &&
-    typeof value.view_count === 'number' &&
     typeof value.created_at === 'string'
   );
 }
 
-function isBackendReviewListData(value: unknown): value is BackendReviewListPayload {
+export function isBackendReviewListData(value: unknown): value is BackendReviewListPayload {
   if (!isRecord(value)) {
     return false;
   }
@@ -176,7 +171,10 @@ function buildHomeReviewsEndpoint(query: HomeSnapshotQuery): string {
   return `${HOME_REVIEWS_ENDPOINT}?${params.toString()}`;
 }
 
-function mapShopCategoryToFeedCategory(category: string): Exclude<ReviewCategoryKey, 'overall'> {
+function mapShopCategoryToFeedCategory(category?: string): Exclude<ReviewCategoryKey, 'overall'> {
+  if (!category) {
+    return 'off-campus-shop';
+  }
   if (category.includes('食堂')) {
     return 'canteen';
   }
@@ -197,11 +195,13 @@ function formatPublishedAt(value: string): string {
   return `${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
 }
 
-function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedItem {
+export function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedItem {
+  const feedCopy = appCopy.homePage.feed;
+
   return {
     id: String(item.id),
     storeName: item.shop.name,
-    storeType: item.shop.category,
+    storeType: item.shop.category ?? feedCopy.fallbackStoreType,
     storeThumb: DEFAULT_STORE_THUMB,
     distanceMeters: item.shop.distance ?? 0,
     verified: item.verified_status === 2,
@@ -210,7 +210,7 @@ function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedItem {
     body: item.content,
     images: [],
     author: {
-      name: item.user.nickname,
+      name: item.user?.nickname ?? feedCopy.anonymousAuthor,
       avatar: DEFAULT_AUTHOR_AVATAR,
     },
     publishedAt: formatPublishedAt(item.created_at),
@@ -221,7 +221,12 @@ function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedItem {
   };
 }
 
-function mapBackendPagination(data: BackendReviewListPayload): HomePagination {
+export function mapBackendPagination(data: {
+  page: number;
+  size: number;
+  total: number;
+  total_page: number;
+}): HomePagination {
   return {
     page: data.page,
     pageSize: data.size,

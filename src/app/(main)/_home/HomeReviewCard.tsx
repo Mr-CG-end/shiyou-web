@@ -1,6 +1,6 @@
 'use client';
 
-import { BadgeCheck, MessageCircle, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { BadgeCheck, MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
@@ -9,18 +9,12 @@ import { useReviewInteractionGuard } from './useReviewInteractionGuard';
 
 type ReviewCardItem = Omit<ReviewFeedItem, 'distanceMeters'> & {
   distanceMeters?: ReviewFeedItem['distanceMeters'];
-  dislikeCount?: number;
 };
 
-export function HomeReviewCard(props: {
-  item: ReviewCardItem;
-  showDistance?: boolean;
-  showDislikes?: boolean;
-}) {
+export function HomeReviewCard(props: { item: ReviewCardItem; showDistance?: boolean }) {
   const copy = appCopy.homePage.feed;
-  const { item, showDistance = true, showDislikes = false } = props;
+  const { item, showDistance = true } = props;
   const { notifyLoginRequired } = useReviewInteractionGuard();
-  const dislikeCount = typeof item.dislikeCount === 'number' ? item.dislikeCount : null;
   const distanceText =
     showDistance && typeof item.distanceMeters === 'number' && item.distanceMeters > 0
       ? copy.distanceTemplate(item.distanceMeters)
@@ -138,17 +132,6 @@ export function HomeReviewCard(props: {
             <ThumbsUp aria-hidden="true" className="size-4" strokeWidth={1.8} />
             {item.likeCount}
           </button>
-          {showDislikes && dislikeCount !== null ? (
-            <button
-              aria-label={copy.interactions.dislikeAriaLabel(dislikeCount)}
-              className="inline-flex items-center gap-1 transition-colors hover:text-sy-primary"
-              onClick={notifyLoginRequired}
-              type="button"
-            >
-              <ThumbsDown aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              {dislikeCount}
-            </button>
-          ) : null}
           <button
             aria-label={copy.interactions.commentAriaLabel(item.commentCount)}
             className="inline-flex items-center gap-1 transition-colors hover:text-sy-primary"
