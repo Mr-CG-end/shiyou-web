@@ -32,15 +32,14 @@ export type RankedReview = {
  *
  * - `overall` 是聚合视图的虚拟分类,只用于首页状态与展示分类 chip,不会出现在
  *   `ReviewFeedItem.categoryKey` 上。
- * - 其余 5 项是非聚合的具体分类。
+ * - 其余 4 项是非聚合的具体分类。
  */
 export type ReviewCategoryKey =
   | 'overall'
   | 'canteen'
-  | 'gate-shop'
-  | 'delivery'
-  | 'tea-coffee'
-  | 'late-night';
+  | 'campus-shop'
+  | 'off-campus-shop'
+  | 'delivery';
 
 export type ReviewCategory = {
   id: ReviewCategoryKey;

@@ -7,18 +7,16 @@ import { POST } from './route';
 const VALID_CATEGORIES: readonly ReviewCategoryKey[] = [
   'overall',
   'canteen',
-  'gate-shop',
+  'campus-shop',
+  'off-campus-shop',
   'delivery',
-  'tea-coffee',
-  'late-night',
 ];
 
 const NON_AGGREGATE_CATEGORIES: readonly ReviewCategoryKey[] = [
   'canteen',
-  'gate-shop',
+  'campus-shop',
+  'off-campus-shop',
   'delivery',
-  'tea-coffee',
-  'late-night',
 ];
 
 const LATITUDE_MIN = -90;

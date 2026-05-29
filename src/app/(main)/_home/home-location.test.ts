@@ -65,10 +65,9 @@ const NON_FINITE_NUMBERS = [
 const REVIEW_CATEGORY_KEYS_FOR_REDUCER = [
   'overall',
   'canteen',
-  'gate-shop',
+  'campus-shop',
+  'off-campus-shop',
   'delivery',
-  'tea-coffee',
-  'late-night',
 ] as const satisfies readonly ReviewCategoryKey[];
 
 const REQUEST_STATUSES = [
@@ -818,7 +817,7 @@ describe('home page reducer — properties', () => {
         paginationArb,
         (existingToken, actionToken, currentCategory, targetCandidate, pagination) => {
           // 选择下一个分类,保证 target !== current。`REVIEW_CATEGORY_KEYS_FOR_REDUCER`
-          // 在测试顶部已定义为含 7 项的元组,索引始终命中,这里用 `??` 保留类型安全。
+          // 在测试顶部已定义为含 5 项的元组,索引始终命中,这里用 `??` 保留类型安全。
           const fallback: ReviewCategoryKey =
             REVIEW_CATEGORY_KEYS_FOR_REDUCER[
               (REVIEW_CATEGORY_KEYS_FOR_REDUCER.indexOf(currentCategory) + 1) %

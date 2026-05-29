@@ -130,7 +130,7 @@ describe('home API adapter', () => {
             likeCount: 890,
             commentCount: 120,
             keyTags: ['环境不错', '会再来', '价格实惠'],
-            categoryKey: 'gate-shop',
+            categoryKey: 'off-campus-shop',
           },
         ],
         pagination: {

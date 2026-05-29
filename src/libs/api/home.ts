@@ -183,13 +183,10 @@ function mapShopCategoryToFeedCategory(category: string): Exclude<ReviewCategory
   if (category.includes('外卖')) {
     return 'delivery';
   }
-  if (category.includes('奶茶') || category.includes('咖啡')) {
-    return 'tea-coffee';
+  if (category.includes('校内') || category.includes('校园')) {
+    return 'campus-shop';
   }
-  if (category.includes('夜宵') || category.includes('烧烤')) {
-    return 'late-night';
-  }
-  return 'gate-shop';
+  return 'off-campus-shop';
 }
 
 function formatPublishedAt(value: string): string {

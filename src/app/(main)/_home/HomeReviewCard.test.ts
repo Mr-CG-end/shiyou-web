@@ -30,7 +30,7 @@ const reviewItem: ReviewFeedItem = {
   likeCount: 890,
   commentCount: 120,
   keyTags: ['包装精美', '分量足'],
-  categoryKey: 'gate-shop',
+  categoryKey: 'off-campus-shop',
 };
 
 describe('HomeReviewCard', () => {

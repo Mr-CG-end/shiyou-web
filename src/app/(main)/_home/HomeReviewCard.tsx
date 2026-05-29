@@ -1,28 +1,41 @@
 'use client';
 
-import { BadgeCheck, Heart, MessageCircle, Star } from 'lucide-react';
+import { BadgeCheck, MessageCircle, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
 import type { ReviewFeedItem } from '@/content/mock/mobile-home';
 import { useReviewInteractionGuard } from './useReviewInteractionGuard';
 
-export function HomeReviewCard(props: { item: ReviewFeedItem }) {
+type ReviewCardItem = Omit<ReviewFeedItem, 'distanceMeters'> & {
+  distanceMeters?: ReviewFeedItem['distanceMeters'];
+  dislikeCount?: number;
+};
+
+export function HomeReviewCard(props: {
+  item: ReviewCardItem;
+  showDistance?: boolean;
+  showDislikes?: boolean;
+}) {
   const copy = appCopy.homePage.feed;
-  const { item } = props;
+  const { item, showDistance = true, showDislikes = false } = props;
   const { notifyLoginRequired } = useReviewInteractionGuard();
-  const shouldShowDistance = item.distanceMeters > 0;
+  const dislikeCount = typeof item.dislikeCount === 'number' ? item.dislikeCount : null;
+  const distanceText =
+    showDistance && typeof item.distanceMeters === 'number' && item.distanceMeters > 0
+      ? copy.distanceTemplate(item.distanceMeters)
+      : null;
 
   return (
-    <article className="rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
+    <article className="rounded-sy-lg bg-sy-bg-card px-4 pt-4 pb-2 shadow-sy-sm">
       <Link className="block" href={`/review/${item.id}`}>
         <header className="flex items-start gap-3">
-          <div className="relative size-12 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
+          <div className="relative size-16 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
             <Image
               alt={`${item.storeName} 店铺缩略图`}
               className="object-cover"
               fill
-              sizes="48px"
+              sizes="64px"
               src={item.storeThumb}
             />
           </div>
@@ -49,10 +62,10 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
               <span>{item.storeType}</span>
               <span aria-hidden="true">·</span>
               <span>{copy.pricePerPersonTemplate(item.pricePerPerson)}</span>
-              {shouldShowDistance ? (
+              {distanceText ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{copy.distanceTemplate(item.distanceMeters)}</span>
+                  <span>{distanceText}</span>
                 </>
               ) : null}
             </p>
@@ -78,7 +91,7 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
           <ul className="mt-3 grid grid-cols-3 gap-1.5">
             {item.images.map((image, index) => (
               <li
-                className="relative aspect-square overflow-hidden rounded-sy-md bg-sy-primary-light"
+                className="relative aspect-[4/3] overflow-hidden rounded-sy-md bg-sy-primary-light"
                 key={image.src}
               >
                 <Image
@@ -101,17 +114,19 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
 
       <footer className="mt-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="relative size-7 shrink-0 overflow-hidden rounded-sy-full bg-sy-primary-light">
+          <div className="relative size-8 shrink-0 overflow-hidden rounded-sy-full bg-sy-primary-light">
             <Image
               alt={item.author.name}
               className="object-cover"
               fill
-              sizes="28px"
+              sizes="32px"
               src={item.author.avatar}
             />
           </div>
-          <span className="truncate text-[13px] text-sy-text">{item.author.name}</span>
-          <span className="shrink-0 text-xs text-sy-text-placeholder">{item.publishedAt}</span>
+          <div className="flex min-w-0 items-center gap-2 leading-none">
+            <span className="truncate text-[13px] text-sy-text">{item.author.name}</span>
+            <span className="shrink-0 text-xs text-sy-text-placeholder">{item.publishedAt}</span>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-3 text-xs text-sy-text-secondary">
           <button
@@ -120,9 +135,20 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
             onClick={notifyLoginRequired}
             type="button"
           >
-            <Heart aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            <ThumbsUp aria-hidden="true" className="size-4" strokeWidth={1.8} />
             {item.likeCount}
           </button>
+          {showDislikes && dislikeCount !== null ? (
+            <button
+              aria-label={copy.interactions.dislikeAriaLabel(dislikeCount)}
+              className="inline-flex items-center gap-1 transition-colors hover:text-sy-primary"
+              onClick={notifyLoginRequired}
+              type="button"
+            >
+              <ThumbsDown aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              {dislikeCount}
+            </button>
+          ) : null}
           <button
             aria-label={copy.interactions.commentAriaLabel(item.commentCount)}
             className="inline-flex items-center gap-1 transition-colors hover:text-sy-primary"

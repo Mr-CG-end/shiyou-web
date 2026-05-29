@@ -1,6 +1,7 @@
 'use client';
 
 import { Pencil } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { appCopy } from '@/content/copy';
@@ -48,7 +49,14 @@ function FeedEmpty(props: { activeCategory: ReviewCategoryKey }) {
   const copy = appCopy.homePage.feed;
   const message = props.activeCategory === 'overall' ? copy.emptyState : copy.emptyFilteredState;
   return (
-    <div className="flex flex-col items-center justify-center py-16" data-testid="home-feed-empty">
+    <div className="flex flex-col items-center justify-center px-6 py-16 text-center" data-testid="home-feed-empty">
+      <Image
+        alt={copy.emptyIllustrationAlt}
+        className="mb-5 h-auto w-44 select-none"
+        height={160}
+        src="/assets/illustrations/mobile-home/feed-empty.webp"
+        width={240}
+      />
       <p className="text-sm text-sy-text-secondary">{message}</p>
       <Link
         className="mt-4 inline-flex items-center gap-2 rounded-sy-full bg-sy-primary px-6 py-2 text-sm font-medium text-sy-primary-foreground shadow-sy-sm"
@@ -64,7 +72,14 @@ function FeedEmpty(props: { activeCategory: ReviewCategoryKey }) {
 function FeedError(props: { onRetry: () => void }) {
   const copy = appCopy.homePage.feed;
   return (
-    <div className="flex flex-col items-center justify-center py-16" data-testid="home-feed-error">
+    <div className="flex flex-col items-center justify-center px-6 py-16 text-center" data-testid="home-feed-error">
+      <Image
+        alt={copy.emptyIllustrationAlt}
+        className="mb-5 h-auto w-44 select-none"
+        height={160}
+        src="/assets/illustrations/mobile-home/feed-empty.webp"
+        width={240}
+      />
       <p className="text-sm text-sy-text-secondary">{copy.errorState}</p>
       <button
         className="mt-4 inline-flex items-center rounded-sy-full bg-sy-primary px-6 py-2 text-sm font-medium text-sy-primary-foreground shadow-sy-sm"
