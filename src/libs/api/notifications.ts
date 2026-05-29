@@ -56,6 +56,17 @@ export type NotificationsListResponse = {
   pagination: NotificationsPagination;
 };
 
+export function resolveNotificationUnreadCount(params: {
+  list: NotificationsListResponse;
+  tab: NotificationTab;
+  unreadCount: number;
+}): number {
+  if (params.tab === 'all' && params.list.pagination.total === 0) {
+    return 0;
+  }
+  return params.unreadCount;
+}
+
 function makeUnknownError(message = '服务返回格式异常，请稍后重试'): AuthApiResult<never> {
   return { ok: false, error: { code: 'network_error', message } };
 }

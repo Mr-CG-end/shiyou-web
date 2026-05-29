@@ -5,6 +5,7 @@ import {
   getUnreadNotificationCount,
   markNotificationAsRead,
   markNotificationsAsRead,
+  resolveNotificationUnreadCount,
 } from './notifications';
 
 vi.mock('./client', () => ({
@@ -109,6 +110,30 @@ describe('notifications API adapter', () => {
 
     await expect(getUnreadNotificationCount()).resolves.toEqual({ ok: true, data: 12 });
     expect(getBackendJsonMock).toHaveBeenCalledWith('/api/v1/notifications/unread');
+  });
+
+  it('hides stale unread badges when the all-notification list is empty', () => {
+    expect(
+      resolveNotificationUnreadCount({
+        list: {
+          items: [],
+          pagination: { page: 1, pageSize: 10, total: 0, totalPage: 0, hasMore: false },
+        },
+        tab: 'all',
+        unreadCount: 1,
+      }),
+    ).toBe(0);
+
+    expect(
+      resolveNotificationUnreadCount({
+        list: {
+          items: [],
+          pagination: { page: 1, pageSize: 10, total: 3, totalPage: 1, hasMore: false },
+        },
+        tab: 'interaction',
+        unreadCount: 1,
+      }),
+    ).toBe(1);
   });
 
   it('writes read state through single and batch PUT endpoints', async () => {

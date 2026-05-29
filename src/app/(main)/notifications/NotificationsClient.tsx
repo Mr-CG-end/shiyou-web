@@ -8,6 +8,7 @@ import {
   getNotifications,
   getUnreadNotificationCount,
   markNotificationAsRead,
+  resolveNotificationUnreadCount,
 } from '@/libs/api/notifications';
 import { restoreSession } from '@/libs/auth/session';
 import { useNotifications } from '../_notifications/NotificationsContext';
@@ -65,7 +66,13 @@ export function NotificationsClient({ initialTab }: Props) {
         setStatus('error');
         return;
       }
-      setUnreadCount(unreadResult.data);
+      setUnreadCount(
+        resolveNotificationUnreadCount({
+          list: listResult.data,
+          tab: activeTab,
+          unreadCount: unreadResult.data,
+        }),
+      );
       setItems(listResult.data.items);
       setStatus('normal');
     }
