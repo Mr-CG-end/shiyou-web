@@ -1,16 +1,9 @@
-import {
-  ArrowLeft,
-  BadgeCheck,
-  Clock,
-  MapPinned,
-  PencilLine,
-  Search,
-  Utensils,
-} from 'lucide-react';
+import { BadgeCheck, Clock, MapPinned, PencilLine, Search, Utensils } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
+import { PublishStepHeader } from '../../publish/_components/PublishStepHeader';
 import { HideBottomNavOnGuideFeast } from './HideBottomNavOnGuideFeast';
 
 const quickGuideIcons: LucideIcon[] = [MapPinned, BadgeCheck, Clock];
@@ -36,16 +29,7 @@ export default function GuideFeastPage() {
   return (
     <main className="flex min-h-dvh flex-col bg-sy-bg pb-[env(safe-area-inset-bottom)] text-sy-text">
       <HideBottomNavOnGuideFeast />
-
-      <div className="pointer-events-none sticky top-3 z-30 h-0 self-stretch">
-        <Link
-          aria-label={copy.backAriaLabel}
-          className="pointer-events-auto ml-3 inline-flex size-11 items-center justify-center rounded-sy-full bg-sy-bg-card/85 text-sy-text shadow-sy-sm ring-1 ring-sy-text/10 backdrop-blur transition-colors hover:bg-sy-bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sy-primary active:bg-sy-bg-card"
-          href="/"
-        >
-          <ArrowLeft aria-hidden="true" className="size-5" strokeWidth={2.2} />
-        </Link>
-      </div>
+      <PublishStepHeader backHref="/" title={copy.navTitle} />
 
       <section className="px-4 pb-5">
         <div className="relative aspect-330/122 overflow-hidden rounded-sy-lg shadow-sy-sm">
