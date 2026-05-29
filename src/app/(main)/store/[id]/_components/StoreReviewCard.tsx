@@ -45,11 +45,6 @@ export function StoreReviewCard({
               <span className="truncate text-[14px] font-bold text-sy-text">
                 {review.authorName}
               </span>
-              {review.authorTag ? (
-                <span className="shrink-0 rounded-sy-sm bg-sy-tag-bg-junior px-1 text-[10px] text-sy-tag-text-junior">
-                  {review.authorTag}
-                </span>
-              ) : null}
               {review.verified ? (
                 <span className="shrink-0 rounded-sy-sm bg-sy-success-light px-1 text-[10px] text-sy-success">
                   {copy.verifiedLabel}

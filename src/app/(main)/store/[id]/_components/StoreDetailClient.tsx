@@ -7,30 +7,19 @@ import { useEffect, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData } from '@/content/mock/store-detail';
 import { GuestLoginSheet } from '../../../_components/GuestLoginSheet';
-import {
-  applyStoreReviewSortAndFilters,
-  areDefaultStoreReviewFilters,
-  resolveStoreDetailStatus,
-  STORE_DETAIL_DEFAULT_FILTERS,
-  STORE_DETAIL_DEFAULT_SORT,
-} from '../store-detail-state';
+import { resolveStoreDetailStatus } from '../store-detail-state';
 import type {
-  StoreDetailFilters,
   StoreDetailSheet,
-  StoreDetailSort,
   StoreDetailStatus,
   StoreDetailViewerRole,
 } from '../store-detail-state';
 import { StoreDetailEmptyReviews } from './StoreDetailEmptyReviews';
 import { StoreDetailErrorState } from './StoreDetailErrorState';
-import { StoreDetailNoFilterMatches } from './StoreDetailNoFilterMatches';
 import { StoreDetailSkeleton } from './StoreDetailSkeleton';
 import { StoreDetailUnavailable } from './StoreDetailUnavailable';
 import { StoreHeroSummary } from './StoreHeroSummary';
-import { StoreHotTags } from './StoreHotTags';
 import { StoreInfoList } from './StoreInfoList';
 import { StoreReviewCard } from './StoreReviewCard';
-import { StoreReviewFilterSheet } from './StoreReviewFilterSheet';
 import { StoreReviewToolbar } from './StoreReviewToolbar';
 import { StoreScoreOverview } from './StoreScoreOverview';
 
@@ -41,8 +30,6 @@ type StoreDetailClientProps = {
   data: StoreDetailData | undefined;
   initialStatus: StoreDetailStatus;
   initialSheet: StoreDetailSheet | undefined;
-  initialSort: StoreDetailSort;
-  initialFilters: StoreDetailFilters;
   viewerRole: StoreDetailViewerRole;
 };
 
@@ -51,15 +38,11 @@ export function StoreDetailClient({
   data,
   initialStatus,
   initialSheet,
-  initialSort,
-  initialFilters,
   viewerRole,
 }: StoreDetailClientProps) {
   const router = useRouter();
   const [pageStatus, setPageStatus] = useState<StoreDetailStatus>(initialStatus);
   const [sheet, setSheet] = useState<StoreDetailSheet | undefined>(initialSheet);
-  const [sort, setSort] = useState<StoreDetailSort>(initialSort);
-  const [filters, setFilters] = useState<StoreDetailFilters>(initialFilters);
   const publishReturnTo = `/publish?storeId=${storeId}`;
 
   // initialStatus 由服务端 searchParams 与数据可用性共同决定。当父组件因切换 URL 而重新渲染时，
@@ -69,19 +52,8 @@ export function StoreDetailClient({
     setPageStatus(initialStatus);
   }, [initialStatus]);
 
-  useEffect(() => {
-    setSort(initialSort);
-    setFilters(initialFilters);
-  }, [initialFilters, initialSort]);
-
-  const visibleReviews = data ? applyStoreReviewSortAndFilters(data.reviews, sort, filters) : [];
-  const hasNoFilterMatches =
-    pageStatus === 'normal' &&
-    Boolean(data && data.reviews.length > 0) &&
-    visibleReviews.length === 0;
   const showShareAction = pageStatus !== 'unavailable';
   const totalReviewsCount = pageStatus === 'empty_reviews' ? 0 : (data?.reviewsCount ?? 0);
-  const visibleReviewsCount = pageStatus === 'empty_reviews' ? 0 : visibleReviews.length;
 
   const closeSheet = () => {
     setSheet(undefined);
@@ -102,20 +74,6 @@ export function StoreDetailClient({
     router.push(`/login?redirect=${encodeURIComponent(publishReturnTo)}`);
   };
 
-  const handleConfirmFilterSheet = (next: {
-    sort: StoreDetailSort;
-    filters: StoreDetailFilters;
-  }) => {
-    setSort(next.sort);
-    setFilters(next.filters);
-    setSheet(undefined);
-  };
-
-  const handleResetSortAndFilters = () => {
-    setSort(STORE_DETAIL_DEFAULT_SORT);
-    setFilters(STORE_DETAIL_DEFAULT_FILTERS);
-  };
-
   const renderReviews = () => {
     if (!data) {
       return null;
@@ -123,12 +81,9 @@ export function StoreDetailClient({
     if (pageStatus === 'empty_reviews' || data.reviews.length === 0) {
       return <StoreDetailEmptyReviews />;
     }
-    if (hasNoFilterMatches) {
-      return <StoreDetailNoFilterMatches onReset={handleResetSortAndFilters} />;
-    }
     return (
       <ul className="mt-2 divide-y divide-sy-border">
-        {visibleReviews.map((review) => (
+        {data.reviews.map((review) => (
           <StoreReviewCard key={review.id} review={review} storeName={data.name} />
         ))}
       </ul>
@@ -187,28 +142,12 @@ export function StoreDetailClient({
           <StoreHeroSummary onGoReview={handleGoReview} store={data} />
           <StoreScoreOverview scoreOverview={data.scoreOverview} />
           <StoreInfoList info={data.info} />
-          <StoreHotTags tags={data.hotTags} />
           <section className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-4 py-3 shadow-sy-sm">
-            <StoreReviewToolbar
-              onOpenFilterSheet={() => {
-                setSheet('reviewFilter');
-              }}
-              showFilteredCount={!areDefaultStoreReviewFilters(filters)}
-              totalReviewsCount={totalReviewsCount}
-              visibleReviewsCount={visibleReviewsCount}
-            />
+            <StoreReviewToolbar totalReviewsCount={totalReviewsCount} />
             {renderReviews()}
           </section>
         </div>
       ) : null}
-
-      <StoreReviewFilterSheet
-        filters={filters}
-        onClose={closeSheet}
-        onConfirm={handleConfirmFilterSheet}
-        sort={sort}
-        visible={sheet === 'reviewFilter'}
-      />
 
       <GuestLoginSheet
         closeLabel={copy.guestLogin.closeLabel}

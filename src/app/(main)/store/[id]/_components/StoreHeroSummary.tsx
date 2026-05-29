@@ -1,4 +1,3 @@
-import { MapPin, Star } from 'lucide-react';
 import Image from 'next/image';
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData } from '@/content/mock/store-detail';
@@ -35,26 +34,10 @@ export function StoreHeroSummary({ store, onGoReview }: StoreHeroSummaryProps) {
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-sy-text-secondary">
-              <span>{store.category}</span>
-              <span aria-hidden="true">{copy.locationSeparator}</span>
-              <span className="truncate">{store.locationDescription}</span>
-            </p>
-            <p className="mt-1.5 flex items-center gap-1 text-[12px] text-sy-text-placeholder">
-              <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-sy-primary" />
-              {copy.distanceTemplate(store.distanceMeters)}
-            </p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-end pt-1">
-            <div
-              aria-label={copy.ratingAriaLabel(store.rating)}
-              className="flex items-center gap-0.5 text-sy-primary"
-            >
-              <Star aria-hidden="true" className="size-3.5 fill-current" strokeWidth={0} />
-              <span className="text-[20px] leading-none font-bold">{store.rating.toFixed(1)}</span>
-            </div>
-            <p className="mt-1 text-[11px] text-sy-text-placeholder">
+          <div className="flex shrink-0 items-start pt-1">
+            <p className="text-[16px] leading-none font-bold text-sy-primary">
               {copy.priceTemplate(store.pricePerPerson)}
             </p>
           </div>

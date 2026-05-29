@@ -40,13 +40,8 @@ export function StoreInfoList({ info }: { info: StoreDetailData['info'] }) {
 
   return (
     <section className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-4 py-3 shadow-sy-sm">
-      <header className="mb-2 flex items-center justify-between">
+      <header className="mb-2">
         <h2 className="text-[14px] font-bold text-sy-text">{copy.sectionTitle}</h2>
-        {info.updatedAt ? (
-          <span className="text-[11px] text-sy-text-placeholder">
-            {copy.updatedAtTemplate(info.updatedAt)}
-          </span>
-        ) : null}
       </header>
 
       <ul className="space-y-2.5">
