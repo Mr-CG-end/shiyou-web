@@ -34,24 +34,7 @@ export function ShopResultCard(props: { item: SearchShopResult }) {
             <span>{item.reviewCount} 条评价</span>
           </div>
 
-          <p className="mt-1 truncate text-xs text-sy-text-secondary">
-            {item.school} · {item.type}
-          </p>
-
           <p className="mt-1 truncate text-xs text-sy-text-secondary">{item.location}</p>
-
-          {item.keyTags.length > 0 ? (
-            <ul className="mt-1.5 flex flex-wrap gap-1.5">
-              {item.keyTags.slice(0, 2).map((tag) => (
-                <li
-                  className="inline-flex items-center rounded-sy-sm bg-sy-primary-light px-1.5 py-0.5 text-[10px] font-medium text-sy-primary"
-                  key={tag}
-                >
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       </Link>
     </article>

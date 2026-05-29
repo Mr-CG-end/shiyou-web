@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import { searchRecentHistory, searchPostsResult, searchShopsResult } from '@/content/mock/search';
 import type { SearchResultType, SearchStatus } from '@/types/search';
 import { HomeReviewCard } from '../_home/HomeReviewCard';
-import { SearchFilterChips } from './_components/SearchFilterChips';
 import { SearchHeader } from './_components/SearchHeader';
 import { SearchResultNav } from './_components/SearchResultNav';
 import {
@@ -15,7 +14,7 @@ import {
 } from './_components/SearchStates';
 import { SearchSuggestions } from './_components/SearchSuggestions';
 import { ShopResultCard } from './_components/ShopResultCard';
-import { DEFAULT_SEARCH_FILTER, getMockSearchStatus } from './search-state';
+import { getMockSearchStatus } from './search-state';
 
 const SEARCH_PATH = '/search';
 const DEFAULT_RESULT_TYPE: SearchResultType = 'posts';
@@ -29,7 +28,6 @@ export default function SearchPage() {
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<SearchStatus>('suggestions');
   const [resultType, setResultType] = useState<SearchResultType>(DEFAULT_RESULT_TYPE);
-  const [activeFilter, setActiveFilter] = useState(DEFAULT_SEARCH_FILTER);
   const [recentSearches, setRecentSearches] = useState<string[]>(searchRecentHistory);
   const requestIdRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -96,10 +94,6 @@ export default function SearchPage() {
     scheduleMockResult(urlKeyword, 0);
   }, []);
 
-  useEffect(() => {
-    setActiveFilter(DEFAULT_SEARCH_FILTER);
-  }, [resultType]);
-
   useEffect(
     () => () => {
       if (timerRef.current) {
@@ -156,15 +150,6 @@ export default function SearchPage() {
     }
   };
 
-  const handleFilterChange = (filter: string) => {
-    setActiveFilter(filter);
-
-    if (status === 'normal' || status === 'empty') {
-      setStatus('loading');
-      scheduleMockResult(keyword, 300);
-    }
-  };
-
   return (
     <div className="flex flex-1 flex-col bg-sy-bg pb-10">
       <SearchHeader
@@ -185,12 +170,6 @@ export default function SearchPage() {
         <>
           <SearchResultNav onTypeChange={handleTypeChange} resultType={resultType} />
 
-          <SearchFilterChips
-            activeFilter={activeFilter}
-            onFilterChange={handleFilterChange}
-            resultType={resultType}
-          />
-
           <div className="flex-1">
             {status === 'loading' && <SearchLoadingSkeleton resultType={resultType} />}
 
@@ -210,7 +189,7 @@ export default function SearchPage() {
             {status === 'normal' && resultType === 'posts' && (
               <div className="flex flex-col gap-4 px-5 py-3">
                 {searchPostsResult.map((post) => (
-                  <HomeReviewCard item={post} key={post.id} />
+                  <HomeReviewCard item={post} key={post.id} showDislikes showDistance={false} />
                 ))}
               </div>
             )}

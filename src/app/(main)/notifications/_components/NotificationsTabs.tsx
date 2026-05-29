@@ -9,10 +9,10 @@ type Props = {
   onTabChange: (next: NotificationTab) => void;
 };
 
-const TAB_KEYS: NotificationTab[] = ['all', 'system', 'audit', 'interaction'];
+const TAB_KEYS: NotificationTab[] = ['all', 'system', 'interaction'];
 
 function isValidTab(key: string): key is NotificationTab {
-  return key === 'all' || key === 'system' || key === 'audit' || key === 'interaction';
+  return key === 'all' || key === 'system' || key === 'interaction';
 }
 
 export function NotificationsTabs({ activeTab, onTabChange }: Props) {
