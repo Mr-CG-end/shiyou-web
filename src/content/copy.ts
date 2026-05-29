@@ -62,6 +62,8 @@ export const appCopy = {
       emptyIllustrationAlt: '首页评价空态插画',
       publishFirstReview: '发布评价',
       verifiedLabel: '已验证',
+      anonymousAuthor: '匿名食友',
+      fallbackStoreType: '校园美食',
       distanceTemplate: (meters: number) => `距离我${meters}m`,
       pricePerPersonTemplate: (yuan: string) => `¥${yuan}/人`,
       ratingAriaLabel: (rating: number) => `评分 ${rating.toFixed(1)}`,
@@ -174,6 +176,54 @@ export const appCopy = {
     likesAriaLabel: (count: number) => `${count} 次点赞`,
     commentsAriaLabel: (count: number) => `${count} 条评论`,
     viewsAriaLabel: (count: number) => `${count} 次浏览`,
+  },
+  guideFeastPage: {
+    navTitle: '食友指南',
+    heroImageAlt: '食友指南大学城美食地图',
+    kicker: '新乡大学城美食地图',
+    heroTitle: '先看真实评价，再决定今天吃什么',
+    heroDescription:
+      '把店铺位置、人均价格、同学评价和验证信息放在一起看，少踩雷，也更快找到适合这一餐的选择。',
+    searchAction: '开始找店',
+    publishAction: '去发布真实评价',
+    quickGuideTitle: '三步找到靠谱选择',
+    quickGuide: [
+      {
+        title: '先定场景',
+        description: '按食堂档口、校门口小店、外卖和奶茶咖啡缩小范围。',
+      },
+      {
+        title: '再看验证',
+        description: '优先参考已验证评价，结合点赞和评论判断稳定度。',
+      },
+      {
+        title: '最后看成本',
+        description: '把人均、距离和排队时间一起算，别只盯评分。',
+      },
+    ],
+    sceneTitle: '常见吃饭场景',
+    scenes: [
+      {
+        title: '赶早八',
+        description: '优先看近、快、便宜，早餐和食堂档口更稳。',
+      },
+      {
+        title: '下课聚餐',
+        description: '看环境、分量和评论区反馈，适合多人点单。',
+      },
+      {
+        title: '夜宵补给',
+        description: '确认营业时间和配送范围，再看近期评价。',
+      },
+    ],
+    tipsTitle: '看评价时注意',
+    tips: [
+      '同一家店多看几条近期评价，避免被单条体验带偏。',
+      '图片、价格、人均和口味描述一起看，信息越完整越有参考价值。',
+      '发现店铺信息不准时，发布真实评价可以帮后来的同学少走弯路。',
+    ],
+    publishCardTitle: '吃到好店，记得补一条真实评价',
+    publishCardDescription: '一句口味、一张小票或几张照片，都能让榜单和推荐更准确。',
   },
   comingSoon: {
     rankings: {
@@ -301,6 +351,16 @@ export const appCopy = {
       registerSuccess: '账号创建成功，欢迎加入食友',
       codeSent: '验证码已发送，请查收',
     },
+  },
+  accountAlert: {
+    banTitle: '账号已被封禁',
+    changeTitle: '账号信息已变更',
+    banFallbackMessage: '您的账号已被封禁，请重新登录查看状态',
+    changeFallbackMessage: '账号信息已发生变更，请重新登录',
+    reasonLabel: '封禁原因',
+    untilLabel: '封禁至',
+    permanentUntil: '永久',
+    confirm: '去登录',
   },
   profilePage: {
     header: {
@@ -431,11 +491,25 @@ export const appCopy = {
       shops: '店铺',
     },
     empty: {
+      illustrationAlt: '无搜索结果',
       message: '暂未找到相关内容，换个关键词试试',
     },
     error: {
+      illustrationAlt: '搜索出错了',
       message: '搜索服务暂时不可用，请稍后再试',
       retry: '重新搜索',
+    },
+    shopCard: {
+      thumbAltTemplate: (name: string) => `${name} 店铺缩略图`,
+      priceTemplate: (yuan: string) => `¥${yuan}/人`,
+      reviewCountTemplate: (count: number) => `${count} 条评价`,
+    },
+    pagination: {
+      loadMoreAriaLabel: '加载更多搜索结果',
+      loadingMore: '正在加载更多',
+      loadMoreFailed: '加载更多失败，点一下重试',
+      retry: '重试',
+      endOfList: '已经到底了',
     },
   },
   notificationsPage: {
