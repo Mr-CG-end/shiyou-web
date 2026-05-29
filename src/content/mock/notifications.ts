@@ -6,7 +6,7 @@ export type NotificationType =
   | 'account_status'
   | 'interaction_reply';
 
-export type NotificationTab = 'all' | 'system' | 'audit' | 'interaction';
+export type NotificationTab = 'all' | 'system' | 'interaction';
 
 export type Notification = {
   id: string;
@@ -23,10 +23,12 @@ export type Notification = {
 // Mappings (exhaustive Record ensures TS fires on new type additions)
 // ---------------------------------------------------------------------------
 
+// 审核类通知（voucher_audit / review_audit / shop_status）与系统类合并到「系统」Tab，
+// 与后端 type 分类（1-互动 / 2-系统含审核）对齐。
 const TYPE_TAB: Record<NotificationType, Exclude<NotificationTab, 'all'>> = {
-  voucher_audit: 'audit',
-  review_audit: 'audit',
-  shop_status: 'audit',
+  voucher_audit: 'system',
+  review_audit: 'system',
+  shop_status: 'system',
   report_result: 'system',
   account_status: 'system',
   interaction_reply: 'interaction',
@@ -140,7 +142,7 @@ export function formatBadgeDisplay(count: number): string | null {
  */
 export function normalizeTabParam(value: string | string[] | undefined): NotificationTab {
   const raw = Array.isArray(value) ? value[0] : value;
-  if (raw === 'system' || raw === 'audit' || raw === 'interaction') {
+  if (raw === 'system' || raw === 'interaction') {
     return raw;
   }
   return 'all';
@@ -222,16 +224,6 @@ export const MOCK_NOTIFICATIONS: readonly Notification[] = [
     read_status: true,
     created_at: '2026-05-16T09:00:00Z',
     time_display: '5 月 16 日',
-  },
-  {
-    id: 'noti-008',
-    type: 'account_status',
-    title: '账号注销成功',
-    content: '账号注销成功，历史评价将按规则匿名展示。',
-    related_id: 'account-008',
-    read_status: true,
-    created_at: '2026-04-10T08:00:00Z',
-    time_display: '4 月 10 日',
   },
   {
     id: 'noti-009',

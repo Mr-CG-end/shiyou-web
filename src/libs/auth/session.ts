@@ -1,5 +1,5 @@
-import type { AuthSession } from '@/types/auth';
 import { refreshAuthToken } from '@/libs/api/auth';
+import type { AuthSession } from '@/types/auth';
 
 /**
  * Client-side access-token session cache.
@@ -9,23 +9,35 @@ import { refreshAuthToken } from '@/libs/api/auth';
  */
 let currentSession: AuthSession | null = null;
 let restorePromise: Promise<AuthSession | null> | null = null;
+let hasRestoreAttempted = false;
 
-/** Read the current in-memory auth session. */
+/**
+ * Read the current in-memory auth session.
+ * @returns The cached auth session, or null when no access token is held.
+ */
 export function getSession(): AuthSession | null {
   return currentSession;
 }
 
-/** Cache the latest short-lived access token in memory. */
+/**
+ * Cache the latest short-lived access token in memory.
+ * @param session The session returned by a successful login or refresh request.
+ */
 export function setSession(session: AuthSession): void {
   currentSession = session;
+  hasRestoreAttempted = false;
 }
 
 /** Clear the in-memory auth session. HttpOnly Cookie cleanup must be handled by backend logout. */
 export function clearSession(): void {
   currentSession = null;
+  hasRestoreAttempted = false;
 }
 
-/** Restore the access-token session through the backend refresh-token Cookie. */
+/**
+ * Restore the access-token session through the backend refresh-token Cookie.
+ * @returns The restored auth session, or null when refresh is unavailable.
+ */
 export async function restoreSession(): Promise<AuthSession | null> {
   if (currentSession !== null) {
     return currentSession;
@@ -33,8 +45,13 @@ export async function restoreSession(): Promise<AuthSession | null> {
   if (restorePromise !== null) {
     return restorePromise;
   }
+  if (hasRestoreAttempted) {
+    return null;
+  }
 
-  restorePromise = refreshAuthToken({}).then((result) => {
+  hasRestoreAttempted = true;
+  restorePromise = (async () => {
+    const result = await refreshAuthToken({});
     if (!result.ok) {
       currentSession = null;
       return null;
@@ -47,7 +64,7 @@ export async function restoreSession(): Promise<AuthSession | null> {
     };
     currentSession = session;
     return session;
-  });
+  })();
 
   try {
     return await restorePromise;

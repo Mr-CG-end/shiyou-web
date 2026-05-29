@@ -57,7 +57,12 @@ function noopCleanup(): void {
   /* no-op cleanup used when the dialog is closed */
 }
 
-export function CaptchaDialog(props: {
+export function CaptchaDialog({
+  open,
+  scene,
+  onResolve,
+  onCancel,
+}: {
   open: boolean;
   scene: CaptchaScene;
   onResolve: (token?: string) => void;
@@ -84,22 +89,17 @@ export function CaptchaDialog(props: {
     : 0;
   const scaledThumbY = challenge ? scaleCaptchaValue(challenge.thumbY, captchaSize.scale) : 0;
   const maxThumbX = Math.max(0, captchaSize.width - scaledThumbWidth);
-
-  const getInitialThumbX = () => {
-    if (!challenge) {
-      return 0;
-    }
-    return clampCaptchaValue(scaleCaptchaValue(challenge.thumbX, captchaSize.scale), 0, maxThumbX);
-  };
+  const initialThumbX = challenge
+    ? clampCaptchaValue(scaleCaptchaValue(challenge.thumbX, captchaSize.scale), 0, maxThumbX)
+    : 0;
 
   const resetThumbPosition = () => {
-    const initialX = getInitialThumbX();
-    latestThumbXRef.current = initialX;
-    setThumbX(initialX);
+    latestThumbXRef.current = initialThumbX;
+    setThumbX(initialThumbX);
   };
 
   useEffect(() => {
-    if (!props.open) {
+    if (!open) {
       return noopCleanup;
     }
     const updateSize = () => {
@@ -110,19 +110,18 @@ export function CaptchaDialog(props: {
     return () => {
       window.removeEventListener('resize', updateSize);
     };
-  }, [props.open]);
+  }, [open]);
 
   useEffect(() => {
     if (!challenge) {
       return;
     }
-    const initialX = getInitialThumbX();
-    latestThumbXRef.current = initialX;
-    setThumbX(initialX);
-  }, [challenge, captchaSize.scale, maxThumbX]);
+    latestThumbXRef.current = initialThumbX;
+    setThumbX(initialThumbX);
+  }, [challenge, initialThumbX]);
 
   useEffect(() => {
-    if (!props.open) {
+    if (!open) {
       setChallenge(null);
       setIsLoading(false);
       setIsVerifying(false);
@@ -134,13 +133,13 @@ export function CaptchaDialog(props: {
     async function loadChallenge() {
       setIsLoading(true);
       setFailureMessage(null);
-      const result = await requestCaptchaChallenge({ scene: props.scene });
+      const result = await requestCaptchaChallenge({ scene });
       if (ignored) {
         return;
       }
       setIsLoading(false);
       if (!result.ok && result.error.code === 'captcha_not_needed') {
-        props.onResolve();
+        onResolve();
         return;
       }
       if (result.ok) {
@@ -155,16 +154,16 @@ export function CaptchaDialog(props: {
     return () => {
       ignored = true;
     };
-  }, [props.open, props.scene]);
+  }, [open, scene, onResolve]);
 
   const handleRefresh = async () => {
     setIsLoading(true);
     setIsVerifying(false);
     setFailureMessage(null);
-    const result = await requestCaptchaChallenge({ scene: props.scene });
+    const result = await requestCaptchaChallenge({ scene });
     setIsLoading(false);
     if (!result.ok && result.error.code === 'captcha_not_needed') {
-      props.onResolve();
+      onResolve();
       return;
     }
     if (result.ok) {
@@ -189,14 +188,14 @@ export function CaptchaDialog(props: {
     setFailureMessage(null);
     const result = await verifyCaptchaChallenge({
       captchaId: challenge.captchaId,
-      scene: props.scene,
+      scene,
       x: Math.round(point.x / captchaSize.scale),
       y: Math.round(point.y / captchaSize.scale),
     });
     setIsVerifying(false);
 
     if (result.ok) {
-      props.onResolve(result.data.captchaToken);
+      onResolve(result.data.captchaToken);
       return;
     }
 
@@ -249,8 +248,8 @@ export function CaptchaDialog(props: {
   return (
     <SyDialog
       ariaLabel={captchaDialogCopy.title}
-      onClose={props.onCancel}
-      open={props.open}
+      onClose={onCancel}
+      open={open}
       panelStyle={captchaDialogPanelStyle}
     >
       <div className="flex items-start justify-between gap-3">
@@ -273,7 +272,7 @@ export function CaptchaDialog(props: {
           <button
             aria-label={captchaDialogCopy.closeAriaLabel}
             className="grid size-8 place-items-center rounded-sy-full border border-sy-border bg-sy-bg-card text-sy-text-secondary transition-colors hover:border-sy-text-placeholder hover:text-sy-text"
-            onClick={props.onCancel}
+            onClick={onCancel}
             type="button"
           >
             <X aria-hidden="true" className="size-4" strokeWidth={2} />

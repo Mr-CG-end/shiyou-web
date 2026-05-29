@@ -16,6 +16,8 @@ export type PublishExistingStore = {
   campusType?: string;
   address: string;
   locationDescription: string;
+  latitude?: number;
+  longitude?: number;
   distanceMeters: number;
   pricePerPerson: number;
   rating: number;
