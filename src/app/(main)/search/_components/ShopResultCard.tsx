@@ -1,17 +1,19 @@
 import { Star } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { appCopy } from '@/content/copy';
 import type { SearchShopResult } from '@/types/search';
 
 export function ShopResultCard(props: { item: SearchShopResult }) {
   const { item } = props;
+  const copy = appCopy.searchPage.shopCard;
 
   return (
     <article className="rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm">
       <Link className="flex items-start gap-3" href={`/store/${item.id}`}>
         <div className="relative size-20 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
           <Image
-            alt={`${item.name} 店铺缩略图`}
+            alt={copy.thumbAltTemplate(item.name)}
             className="object-cover"
             fill
             sizes="80px"
@@ -29,9 +31,9 @@ export function ShopResultCard(props: { item: SearchShopResult }) {
               {item.rating.toFixed(1)}
             </span>
             <span aria-hidden="true">|</span>
-            <span>¥{item.pricePerPerson}/人</span>
+            <span>{copy.priceTemplate(item.pricePerPerson)}</span>
             <span aria-hidden="true">|</span>
-            <span>{item.reviewCount} 条评价</span>
+            <span>{copy.reviewCountTemplate(item.reviewCount)}</span>
           </div>
 
           <p className="mt-1 truncate text-xs text-sy-text-secondary">{item.location}</p>

@@ -8,9 +8,12 @@ export function SearchEmptyState() {
   const copy = appCopy.searchPage.empty;
 
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
+    <section
+      className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center"
+      data-testid="search-feed-empty"
+    >
       <Image
-        alt="无搜索结果"
+        alt={copy.illustrationAlt}
         className="size-40 object-contain drop-shadow-sm"
         height={160}
         src="/assets/illustrations/search/search-empty.webp"
@@ -25,9 +28,12 @@ export function SearchErrorState({ onRetry }: { onRetry: () => void }) {
   const copy = appCopy.searchPage.error;
 
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
+    <section
+      className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center"
+      data-testid="search-feed-error"
+    >
       <Image
-        alt="搜索出错了"
+        alt={copy.illustrationAlt}
         className="size-40 object-contain drop-shadow-sm"
         height={160}
         src="/assets/illustrations/search/search-error.webp"
@@ -36,6 +42,7 @@ export function SearchErrorState({ onRetry }: { onRetry: () => void }) {
       <p className="text-[14px] text-sy-text-secondary">{copy.message}</p>
       <button
         className="mt-2 inline-flex h-9 items-center rounded-sy-full bg-sy-primary px-6 text-[13px] font-medium text-sy-primary-foreground transition-colors hover:bg-sy-primary-hover active:scale-95"
+        data-testid="search-feed-retry"
         onClick={onRetry}
         type="button"
       >
@@ -48,7 +55,11 @@ export function SearchErrorState({ onRetry }: { onRetry: () => void }) {
 export function SearchLoadingSkeleton({ resultType }: { resultType: SearchResultType }) {
   if (resultType === 'shops') {
     return (
-      <div className="flex flex-col gap-3 px-5 py-3">
+      <div
+        aria-busy="true"
+        className="flex flex-col gap-3 px-5 py-3"
+        data-testid="search-feed-loading"
+      >
         {[1, 2, 3].map((i) => (
           <div
             className="flex animate-pulse items-start gap-3 rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm"
@@ -68,7 +79,11 @@ export function SearchLoadingSkeleton({ resultType }: { resultType: SearchResult
   }
 
   return (
-    <div className="flex flex-col gap-4 px-5 py-3">
+    <div
+      aria-busy="true"
+      className="flex flex-col gap-4 px-5 py-3"
+      data-testid="search-feed-loading"
+    >
       {[1, 2, 3].map((i) => (
         <div className="animate-pulse rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm" key={i}>
           <div className="flex items-start gap-3">
@@ -101,5 +116,65 @@ export function SearchLoadingSkeleton({ resultType }: { resultType: SearchResult
         </div>
       ))}
     </div>
+  );
+}
+
+export function SearchPaginationFooter(props: {
+  hasMore: boolean;
+  hasPaginationError: boolean;
+  isLoadingMore: boolean;
+  onRetry: () => void;
+  sentinelRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const copy = appCopy.searchPage.pagination;
+
+  if (props.hasPaginationError) {
+    return (
+      <div
+        className="flex min-h-12 flex-col items-center justify-center gap-2 px-5 py-4 text-center"
+        data-testid="search-feed-pagination-error"
+      >
+        <p className="text-xs text-sy-text-placeholder">{copy.loadMoreFailed}</p>
+        <button
+          className="inline-flex h-8 items-center rounded-sy-full bg-sy-primary px-5 text-xs font-medium text-sy-primary-foreground shadow-sy-sm"
+          data-testid="search-feed-pagination-retry"
+          onClick={props.onRetry}
+          type="button"
+        >
+          {copy.retry}
+        </button>
+      </div>
+    );
+  }
+
+  if (props.hasMore) {
+    return (
+      <div
+        aria-label={copy.loadMoreAriaLabel}
+        className="flex min-h-12 items-center justify-center py-4"
+        data-testid={
+          props.isLoadingMore
+            ? 'search-feed-pagination-loading-more'
+            : 'search-feed-pagination-sentinel'
+        }
+        ref={props.sentinelRef}
+      >
+        {props.isLoadingMore ? (
+          <span className="inline-flex items-center gap-2 text-xs text-sy-text-placeholder">
+            <span className="inline-block size-3 animate-spin rounded-sy-full border-2 border-sy-primary border-t-transparent" />
+            {copy.loadingMore}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <p
+      className="py-6 text-center text-xs text-sy-text-placeholder"
+      data-testid="search-feed-pagination-end-of-list"
+    >
+      {copy.endOfList}
+    </p>
   );
 }
