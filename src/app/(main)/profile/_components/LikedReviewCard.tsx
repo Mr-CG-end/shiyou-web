@@ -4,9 +4,12 @@ import { Eye, Heart, MessageCircle, Star, ThumbsDown } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
-import type { LikedReviewItem } from '@/content/mock/profile';
+import type { ProfileLikedReviewItem } from '@/types/profile';
 
-export function LikedReviewCard(props: { item: LikedReviewItem; onUnlike: (id: string) => void }) {
+export function LikedReviewCard(props: {
+  item: ProfileLikedReviewItem;
+  onUnlike: (id: string) => void;
+}) {
   const homeCopy = appCopy.homePage.feed;
   const profileLikesCopy = appCopy.profilePage.likesPage;
   const { item } = props;

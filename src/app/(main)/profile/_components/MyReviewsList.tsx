@@ -5,20 +5,35 @@ import { PenLine } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import { profileMockReviews } from '@/content/mock/profile';
+import { deleteMyReview, getMyReviews } from '@/libs/api/profile';
+import type { ProfileReviewItem } from '@/types/profile';
 import { MyReviewCard } from './MyReviewCard';
 
 export function MyReviewsList() {
   const reviewsCopy = appCopy.profilePage.reviewsPage;
-  const [reviews, setReviews] = useState(profileMockReviews);
-  // 标记组件挂载状态，Dialog.confirm 异步等待中若组件卸载则不再 setState。
+  const [reviews, setReviews] = useState<ProfileReviewItem[] | null>(null);
   const mountedRef = useRef(true);
-  useEffect(
-    () => () => {
+
+  useEffect(() => {
+    async function loadReviews() {
+      try {
+        const nextReviews = await getMyReviews();
+        if (mountedRef.current) {
+          setReviews(nextReviews);
+        }
+      } catch {
+        if (mountedRef.current) {
+          setReviews([]);
+        }
+      }
+    }
+
+    void loadReviews();
+
+    return () => {
       mountedRef.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const handleDelete = async (id: string) => {
     try {
@@ -31,12 +46,26 @@ export function MyReviewsList() {
       if (!result || !mountedRef.current) {
         return;
       }
-      setReviews((prev) => prev.filter((review) => review.id !== id));
+      await deleteMyReview(id);
+      if (!mountedRef.current) {
+        return;
+      }
+      setReviews((prev) => prev?.filter((review) => review.id !== id) ?? prev);
       Toast.show({ icon: 'success', content: reviewsCopy.deletedToast });
     } catch {
-      // Dialog 关闭/异常视为放弃删除，保持当前列表
+      // Dialog 关闭、取消或接口异常时，保持当前列表。
     }
   };
+
+  if (reviews === null) {
+    return (
+      <section aria-hidden="true" className="flex flex-col gap-3 px-4 py-4">
+        <div className="h-3 w-20 animate-pulse rounded-sy-full bg-sy-border" />
+        <div className="h-40 animate-pulse rounded-sy-lg bg-sy-bg-card shadow-sy-sm" />
+        <div className="h-40 animate-pulse rounded-sy-lg bg-sy-bg-card shadow-sy-sm" />
+      </section>
+    );
+  }
 
   if (reviews.length === 0) {
     return (
