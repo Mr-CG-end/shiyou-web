@@ -1,4 +1,4 @@
-import { getMockStoreDetailById } from '@/content/mock/store-detail';
+import { getStoreDetail } from '@/libs/api/store-detail';
 import { StoreDetailClient } from './_components/StoreDetailClient';
 import {
   parseStoreDetailSheet,
@@ -6,6 +6,7 @@ import {
   parseStoreDetailViewerRole,
   resolveStoreDetailStatus,
 } from './store-detail-state';
+import type { StoreDetailStatus } from './store-detail-state';
 
 type StoreDetailSearchParams = {
   status?: string | string[];
@@ -24,9 +25,19 @@ export default async function StoreDetailPage(props: {
   const { id } = await props.params;
   const searchParams = await props.searchParams;
 
-  const data = getMockStoreDetailById(id);
-  const queryStatus = parseStoreDetailStatus(firstQueryValue(searchParams.status));
-  const status = resolveStoreDetailStatus(data, queryStatus);
+  const result = await getStoreDetail(id);
+
+  let data;
+  let status: StoreDetailStatus = 'normal';
+
+  if (result.ok) {
+    data = result.data ?? undefined;
+    const queryStatus = parseStoreDetailStatus(firstQueryValue(searchParams.status));
+    status = resolveStoreDetailStatus(data, queryStatus);
+  } else {
+    status = 'error';
+  }
+
   const viewerRole = parseStoreDetailViewerRole(firstQueryValue(searchParams.viewer)) ?? 'user';
   const sheet = parseStoreDetailSheet(firstQueryValue(searchParams.sheet));
 

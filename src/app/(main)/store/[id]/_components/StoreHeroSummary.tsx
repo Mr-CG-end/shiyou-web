@@ -38,7 +38,7 @@ export function StoreHeroSummary({ store, onGoReview }: StoreHeroSummaryProps) {
 
           <div className="flex shrink-0 items-start pt-1">
             <p className="text-[16px] leading-none font-bold text-sy-primary">
-              {copy.priceTemplate(store.pricePerPerson)}
+              {store.pricePerPerson === null ? '暂无' : copy.priceTemplate(store.pricePerPerson)}
             </p>
           </div>
         </div>

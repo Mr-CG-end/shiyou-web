@@ -11,6 +11,7 @@ import type { StoreDetailData } from '@/content/mock/store-detail';
 export type StoreDetailStatus = 'loading' | 'normal' | 'empty_reviews' | 'unavailable' | 'error';
 export type StoreDetailViewerRole = 'guest' | 'user';
 export type StoreDetailSheet = 'login';
+export type StoreReviewPaginationFooterState = 'idle' | 'loading' | 'error' | 'end';
 
 export function parseStoreDetailStatus(value?: string): StoreDetailStatus | undefined {
   if (
@@ -60,8 +61,26 @@ export function resolveStoreDetailStatus(
   if (!data) {
     return 'unavailable';
   }
-  if (data.reviews.length === 0) {
+  if (data.reviewsCount === 0 || (data.reviews && data.reviews.length === 0)) {
     return 'empty_reviews';
   }
   return 'normal';
+}
+
+export function resolveStoreReviewPaginationFooterState(params: {
+  hasMore: boolean;
+  hasPaginationError: boolean;
+  isLoadingMore: boolean;
+  reviewsCount: number;
+}): StoreReviewPaginationFooterState {
+  if (params.isLoadingMore) {
+    return 'loading';
+  }
+  if (params.hasPaginationError) {
+    return 'error';
+  }
+  if (!params.hasMore && params.reviewsCount > 0) {
+    return 'end';
+  }
+  return 'idle';
 }

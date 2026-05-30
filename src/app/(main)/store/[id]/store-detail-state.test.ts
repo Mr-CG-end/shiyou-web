@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_STORE_DETAIL } from '@/content/mock/store-detail';
 import {
+  resolveStoreReviewPaginationFooterState,
   parseStoreDetailSheet,
   parseStoreDetailStatus,
   parseStoreDetailViewerRole,
@@ -48,6 +49,7 @@ describe('parseStoreDetailSheet', () => {
 describe('resolveStoreDetailStatus', () => {
   const baseData = MOCK_STORE_DETAIL;
   const emptyData = { ...MOCK_STORE_DETAIL, reviews: [] };
+  const emptyCountData = { ...MOCK_STORE_DETAIL, reviewsCount: 0, reviews: undefined };
 
   it('honors the explicit query status when provided', () => {
     expect(resolveStoreDetailStatus(baseData, 'loading')).toBe('loading');
@@ -66,7 +68,57 @@ describe('resolveStoreDetailStatus', () => {
     expect(resolveStoreDetailStatus(emptyData)).toBe('empty_reviews');
   });
 
+  it('falls back to empty_reviews when reviewsCount is 0', () => {
+    expect(resolveStoreDetailStatus(emptyCountData)).toBe('empty_reviews');
+  });
+
   it('falls back to normal when reviews exist', () => {
     expect(resolveStoreDetailStatus(baseData)).toBe('normal');
+  });
+});
+
+describe('resolveStoreReviewPaginationFooterState', () => {
+  it('shows only the loading state while fetching more reviews', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: false,
+        hasPaginationError: false,
+        isLoadingMore: true,
+        reviewsCount: 1,
+      }),
+    ).toBe('loading');
+  });
+
+  it('shows the retry state when pagination fails', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: true,
+        hasPaginationError: true,
+        isLoadingMore: false,
+        reviewsCount: 1,
+      }),
+    ).toBe('error');
+  });
+
+  it('shows the end state only when reviews exist and there is no next page', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: false,
+        hasPaginationError: false,
+        isLoadingMore: false,
+        reviewsCount: 1,
+      }),
+    ).toBe('end');
+  });
+
+  it('hides the footer when there is no pagination state to show', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: true,
+        hasPaginationError: false,
+        isLoadingMore: false,
+        reviewsCount: 1,
+      }),
+    ).toBe('idle');
   });
 });

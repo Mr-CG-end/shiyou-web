@@ -23,17 +23,17 @@ export type StoreDetailData = {
   scopeLabel: string;
   locationDescription: string;
   address: string;
-  rating: number;
+  rating: number | null;
   reviewsCount: number;
-  pricePerPerson: number;
+  pricePerPerson: number | null;
   openHours: string;
   verified: boolean;
   primaryImageUrl: string;
   thumbnailUrls: string[];
   scoreOverview: {
-    rating: number;
+    rating: number | null;
     reviewsCount: number;
-    verifiedPercent: number;
+    verifiedPercent: number | null;
   };
   info: {
     address?: string;
@@ -41,7 +41,7 @@ export type StoreDetailData = {
     category?: string;
     locationDescription?: string;
   };
-  reviews: StoreDetailReviewItem[];
+  reviews?: StoreDetailReviewItem[];
 };
 
 const RETAO_STORE_DETAIL: StoreDetailData = {

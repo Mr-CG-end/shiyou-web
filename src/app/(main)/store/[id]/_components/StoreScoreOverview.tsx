@@ -9,14 +9,20 @@ export function StoreScoreOverview({
   scoreOverview: StoreDetailData['scoreOverview'];
 }) {
   const cells: { label: string; value: string }[] = [
-    { label: copy.ratingLabel, value: scoreOverview.rating.toFixed(1) },
+    {
+      label: copy.ratingLabel,
+      value: scoreOverview.rating === null ? '计算中' : scoreOverview.rating.toFixed(1),
+    },
     {
       label: copy.reviewCountLabel,
       value: copy.reviewCountTemplate(scoreOverview.reviewsCount),
     },
     {
       label: copy.verifiedRateLabel,
-      value: copy.verifiedRateTemplate(scoreOverview.verifiedPercent),
+      value:
+        scoreOverview.verifiedPercent === null
+          ? '暂无'
+          : copy.verifiedRateTemplate(scoreOverview.verifiedPercent),
     },
   ];
 
