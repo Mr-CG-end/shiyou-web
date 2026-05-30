@@ -84,3 +84,14 @@ export function resolveStoreReviewPaginationFooterState(params: {
   }
   return 'idle';
 }
+
+export function resolveStoreHeroImageUrl(params: {
+  hasPrimaryImage?: boolean;
+  primaryImageUrl: string;
+  reviewImageUrls: string[];
+}): string {
+  if (params.hasPrimaryImage) {
+    return params.primaryImageUrl;
+  }
+  return params.reviewImageUrls.find((url) => url.length > 0) ?? params.primaryImageUrl;
+}

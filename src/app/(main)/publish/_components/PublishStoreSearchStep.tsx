@@ -219,7 +219,6 @@ export function PublishStoreSearchStep({
             )}
           </section>
         ) : null}
-
       </div>
     </div>
   );

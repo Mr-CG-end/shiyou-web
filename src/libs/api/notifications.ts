@@ -15,6 +15,14 @@ type BackendNotificationListData = {
   total_page?: unknown;
 };
 
+type BackendUnreadCountData =
+  | number
+  | {
+      count?: unknown;
+      un_read_count?: unknown;
+      unread_count?: unknown;
+    };
+
 type BackendNotificationListPayload = {
   list: BackendNotificationItem[];
   total: number;
@@ -25,14 +33,14 @@ type BackendNotificationListPayload = {
 
 type BackendNotificationItem = {
   id: number;
-  receiver_id: number;
-  sender_id: number;
+  receiver_id: number | null;
+  sender_id: number | null;
   type: number;
-  sub_type: string;
+  sub_type: string | null;
   title: string;
   content: string;
   related_type: number;
-  related_id: number;
+  related_id: number | null;
   is_read: boolean;
   created_at: string;
 };
@@ -83,6 +91,26 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function normalizeUnreadCount(value: BackendUnreadCountData | null): number | null {
+  if (isFiniteNumber(value)) {
+    return Math.max(0, Math.trunc(value));
+  }
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const count = value.un_read_count ?? value.unread_count ?? value.count;
+  return isFiniteNumber(count) ? Math.max(0, Math.trunc(count)) : null;
+}
+
+function isNullableNumber(value: unknown): value is number | null {
+  return value === null || typeof value === 'number';
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
+
 function isBackendNotificationItem(value: unknown): value is BackendNotificationItem {
   if (!isRecord(value)) {
     return false;
@@ -90,14 +118,14 @@ function isBackendNotificationItem(value: unknown): value is BackendNotification
 
   return (
     typeof value.id === 'number' &&
-    typeof value.receiver_id === 'number' &&
-    typeof value.sender_id === 'number' &&
+    isNullableNumber(value.receiver_id) &&
+    isNullableNumber(value.sender_id) &&
     typeof value.type === 'number' &&
-    typeof value.sub_type === 'string' &&
+    isNullableString(value.sub_type) &&
     typeof value.title === 'string' &&
     typeof value.content === 'string' &&
     typeof value.related_type === 'number' &&
-    typeof value.related_id === 'number' &&
+    isNullableNumber(value.related_id) &&
     typeof value.is_read === 'boolean' &&
     typeof value.created_at === 'string'
   );
@@ -164,13 +192,17 @@ function formatNotificationTime(value: string): string {
   return datePart ?? value;
 }
 
+function formatRelatedId(value: number | null): string {
+  return value === null ? '0' : String(value);
+}
+
 function mapBackendItem(item: BackendNotificationItem): Notification {
   return {
     id: String(item.id),
     type: mapBackendType(item),
     title: item.title,
     content: item.content,
-    related_id: String(item.related_id),
+    related_id: formatRelatedId(item.related_id),
     read_status: item.is_read,
     created_at: item.created_at,
     time_display: formatNotificationTime(item.created_at),
@@ -210,7 +242,7 @@ export async function getNotifications(
 }
 
 export async function getUnreadNotificationCount(): Promise<AuthApiResult<number>> {
-  const result = await getBackendJson<number>('/api/v1/notifications/unread');
+  const result = await getBackendJson<BackendUnreadCountData>('/api/v1/notifications/unread');
 
   if (!result.ok) {
     return { ok: false, error: result.error };
@@ -218,10 +250,11 @@ export async function getUnreadNotificationCount(): Promise<AuthApiResult<number
   if (result.data.code !== 200) {
     return { ok: false, error: makeBackendError(result.data.message) };
   }
-  if (!isFiniteNumber(result.data.data)) {
+  const unreadCount = normalizeUnreadCount(result.data.data);
+  if (unreadCount === null) {
     return makeUnknownError();
   }
-  return { ok: true, data: result.data.data };
+  return { ok: true, data: unreadCount };
 }
 
 export async function markNotificationAsRead(id: string): Promise<AuthApiResult<null>> {

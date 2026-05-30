@@ -1,9 +1,10 @@
 'use client';
 
-import { ActionSheet, Modal, NavBar, Popup, Toast } from 'antd-mobile';
+import { ActionSheet, Modal, Popup, Toast } from 'antd-mobile';
 import { MoreHorizontal, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type {
   ReviewComment,
@@ -11,6 +12,15 @@ import type {
   ReviewInteractionState,
   ReviewViewerRole,
 } from '@/content/mock/review-detail';
+import {
+  voteReview,
+  publishComment,
+  publishReply,
+  toggleCommentLike,
+  deleteComment,
+  reportReview,
+  deleteReview,
+} from '@/libs/api/review-detail';
 import { GuestLoginSheet } from '../../../_components/GuestLoginSheet';
 import { BottomActionBar } from './BottomActionBar';
 import type { ReplyTarget } from './CommentsSection';
@@ -133,6 +143,9 @@ export function ReviewDetailClient({
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [selectedReportReason, setSelectedReportReason] =
     useState<(typeof REPORT_OPTION_KEYS)[number]>('falseContent');
+  const [reportDetail, setReportDetail] = useState('');
+  const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
+  const [activeCommentDeleteVisible, setActiveCommentDeleteVisible] = useState(false);
 
   const closeSheet = () => {
     setActiveSheet(undefined);
@@ -179,7 +192,7 @@ export function ReviewDetailClient({
     setIsSubmittingComment(false);
   };
 
-  const handleReviewVote = (nextState: Exclude<ReviewInteractionState, 'none'>) => {
+  const handleReviewVote = async (nextState: Exclude<ReviewInteractionState, 'none'>) => {
     if (!ensureAuthenticated() || !data) {
       return;
     }
@@ -213,6 +226,49 @@ export function ReviewDetailClient({
       };
     });
 
+    const action = nextState === 'liked' ? 'like' : 'dislike';
+    const result = await voteReview(reviewId, action);
+
+    if (!result.ok) {
+      setData((current) => {
+        if (!current) {
+          return current;
+        }
+
+        const likes =
+          current.metrics.likes +
+          (updatedState === 'liked' ? -1 : 0) +
+          (currentState === 'liked' ? 1 : 0);
+        const dislikes =
+          current.metrics.dislikes +
+          (updatedState === 'disliked' ? -1 : 0) +
+          (currentState === 'disliked' ? 1 : 0);
+
+        return {
+          ...current,
+          interactionState: currentState,
+          metrics: {
+            ...current.metrics,
+            dislikes: Math.max(0, dislikes),
+            likes: Math.max(0, likes),
+          },
+        };
+      });
+      Toast.show({ content: copy.actionPendingToast });
+      return;
+    }
+
+    const updatedData = result.data;
+    setData((current) => {
+      if (!current) {
+        return current;
+      }
+      return {
+        ...current,
+        interactionState: updatedData.interactionState,
+      };
+    });
+
     if (nextState === 'liked') {
       Toast.show({ content: willCancel ? copy.reviewUnlikedToast : copy.reviewLikedToast });
       return;
@@ -221,7 +277,7 @@ export function ReviewDetailClient({
     Toast.show({ content: willCancel ? copy.reviewUndislikedToast : copy.reviewDislikedToast });
   };
 
-  const handleToggleCommentLike = (commentId: string) => {
+  const handleToggleCommentLike = async (commentId: string) => {
     if (!ensureAuthenticated()) {
       return;
     }
@@ -236,9 +292,24 @@ export function ReviewDetailClient({
         comments: updateCommentLike(current.comments, commentId),
       };
     });
+
+    const result = await toggleCommentLike(commentId);
+
+    if (!result.ok) {
+      setData((current) => {
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          comments: updateCommentLike(current.comments, commentId),
+        };
+      });
+      Toast.show({ content: copy.actionPendingToast });
+    }
   };
 
-  const handleSubmitComment = () => {
+  const handleSubmitComment = async () => {
     if (!composerMode || !data) {
       return;
     }
@@ -255,6 +326,7 @@ export function ReviewDetailClient({
 
     setIsSubmittingComment(true);
 
+    const tempId = `local-${Date.now()}`;
     const newComment: ReviewComment = {
       author: {
         id: 'viewer',
@@ -262,7 +334,7 @@ export function ReviewDetailClient({
         tag: copy.comments.currentUserTag,
       },
       content,
-      id: `local-comment-${Date.now()}`,
+      id: tempId,
       likes: 0,
       timeAgo: copy.comments.justNow,
     };
@@ -277,7 +349,6 @@ export function ReviewDetailClient({
           ...current,
           comments: appendReply(current.comments, composerMode.parentCommentId, {
             ...newComment,
-            id: `local-reply-${Date.now()}`,
             replyTo: composerMode.replyToName,
           }),
           metrics: {
@@ -294,6 +365,73 @@ export function ReviewDetailClient({
           ...current.metrics,
           commentsCount: current.metrics.commentsCount + 1,
         },
+      };
+    });
+
+    const apiResult =
+      composerMode.type === 'reply'
+        ? await publishReply(composerMode.parentCommentId, content)
+        : await publishComment(reviewId, content);
+
+    setIsSubmittingComment(false);
+
+    if (!apiResult.ok) {
+      setData((current) => {
+        if (!current) {
+          return current;
+        }
+        const filterTempComment = (commentsList: ReviewComment[]): ReviewComment[] =>
+          commentsList
+            .filter((c) => c.id !== tempId)
+            .map((c) => {
+              if (c.replies) {
+                return {
+                  ...c,
+                  replies: filterTempComment(c.replies),
+                };
+              }
+              return c;
+            });
+        return {
+          ...current,
+          comments: filterTempComment(current.comments),
+          metrics: {
+            ...current.metrics,
+            commentsCount: Math.max(0, current.metrics.commentsCount - 1),
+          },
+        };
+      });
+      Toast.show({ content: copy.actionPendingToast });
+      return;
+    }
+
+    const realComment = apiResult.data;
+    setData((current) => {
+      if (!current) {
+        return current;
+      }
+      const replaceTempComment = (commentsList: ReviewComment[]): ReviewComment[] =>
+        commentsList.map((c) => {
+          if (c.id === tempId) {
+            return {
+              ...realComment,
+              author: {
+                ...realComment.author,
+                id: 'viewer',
+              },
+            };
+          }
+          if (c.replies) {
+            return {
+              ...c,
+              replies: replaceTempComment(c.replies),
+            };
+          }
+          return c;
+        });
+      return {
+        ...current,
+        comments: replaceTempComment(current.comments),
       };
     });
 
@@ -328,10 +466,108 @@ export function ReviewDetailClient({
     });
   };
 
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
     setActiveSheet(undefined);
-    setPageStatus('empty');
+    const result = await deleteReview(reviewId);
+    if (!result.ok) {
+      Toast.show({ content: copy.actionPendingToast });
+      return;
+    }
     Toast.show({ icon: 'success', content: copy.deletedToast });
+    router.back();
+  };
+
+  const openDeleteCommentConfirm = (commentId: string) => {
+    setCommentToDelete(commentId);
+    setActiveCommentDeleteVisible(true);
+  };
+
+  const handleConfirmDeleteComment = async () => {
+    if (!commentToDelete || !data) {
+      return;
+    }
+
+    const commentId = commentToDelete;
+    setCommentToDelete(null);
+    setActiveCommentDeleteVisible(false);
+
+    let removedCount = 0;
+    const filterComment = (commentsList: ReviewComment[]): ReviewComment[] => {
+      const filtered = commentsList.filter((c) => {
+        if (c.id === commentId) {
+          removedCount += 1;
+          if (c.replies) {
+            removedCount += c.replies.length;
+          }
+          return false;
+        }
+        return true;
+      });
+      return filtered.map((c) => {
+        if (c.replies) {
+          const originalRepliesLength = c.replies.length;
+          const nextReplies = filterComment(c.replies);
+          removedCount += originalRepliesLength - nextReplies.length;
+          return {
+            ...c,
+            replies: nextReplies,
+          };
+        }
+        return c;
+      });
+    };
+
+    let originalComments: ReviewComment[] = [];
+    setData((current) => {
+      if (!current) {
+        return current;
+      }
+      originalComments = current.comments;
+      return {
+        ...current,
+        comments: filterComment(current.comments),
+        metrics: {
+          ...current.metrics,
+          commentsCount: Math.max(0, current.metrics.commentsCount - removedCount),
+        },
+      };
+    });
+
+    const result = await deleteComment(commentId);
+
+    if (!result.ok) {
+      setData((current) => {
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          comments: originalComments,
+          metrics: {
+            ...current.metrics,
+            commentsCount: data.metrics.commentsCount,
+          },
+        };
+      });
+      Toast.show({ content: copy.actionPendingToast });
+      return;
+    }
+
+    Toast.show({ icon: 'success', content: appCopy.profilePage.reviewsPage.deletedToast });
+  };
+
+  const handleSubmitReport = async () => {
+    closeSheet();
+    const reasonIndex = REPORT_OPTION_KEYS.indexOf(selectedReportReason) + 1;
+    const result = await reportReview(reviewId, reasonIndex, reportDetail.trim() || undefined);
+
+    if (!result.ok) {
+      Toast.show({ content: copy.actionPendingToast });
+      return;
+    }
+
+    Toast.show({ icon: 'success', content: copy.modals.report.successToast });
+    setReportDetail('');
   };
 
   const handleLoginConfirm = () => {
@@ -342,36 +578,33 @@ export function ReviewDetailClient({
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg">
-      <div className="sticky top-0 z-50 bg-sy-bg-card/90 backdrop-blur-md">
-        <NavBar
-          className="font-bold text-sy-text"
-          onBack={() => {
-            router.back();
-          }}
-          right={
-            <div className="flex items-center gap-2 text-sy-text">
-              <button
-                aria-label={copy.shareLabel}
-                className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
-                onClick={() => Toast.show({ content: copy.sharePendingToast })}
-                type="button"
-              >
-                <Share2 aria-hidden="true" className="size-5" />
-              </button>
-              <button
-                aria-label={copy.moreActionsLabel}
-                className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
-                onClick={handleMoreActions}
-                type="button"
-              >
-                <MoreHorizontal aria-hidden="true" className="size-5" />
-              </button>
-            </div>
-          }
-        >
-          {copy.navTitle}
-        </NavBar>
-      </div>
+      <MobilePageHeader
+        backLabel={copy.backLabel}
+        onBack={() => {
+          router.back();
+        }}
+        rightSlot={
+          <div className="flex items-center gap-2 text-sy-text">
+            <button
+              aria-label={copy.shareLabel}
+              className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
+              onClick={() => Toast.show({ content: copy.sharePendingToast })}
+              type="button"
+            >
+              <Share2 aria-hidden="true" className="size-5" />
+            </button>
+            <button
+              aria-label={copy.moreActionsLabel}
+              className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
+              onClick={handleMoreActions}
+              type="button"
+            >
+              <MoreHorizontal aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+        }
+        title={copy.navTitle}
+      />
 
       {pageStatus === 'loading' ? <ReviewDetailSkeleton /> : null}
       {pageStatus === 'empty' ? <ErrorState type="empty" /> : null}
@@ -391,6 +624,8 @@ export function ReviewDetailClient({
           <CommentsSection
             comments={data.comments}
             commentsCount={data.metrics.commentsCount}
+            currentUserId={viewerRole === 'guest' ? '' : 'viewer'}
+            onDeleteComment={openDeleteCommentConfirm}
             onReply={openReplyComposer}
             onToggleCommentLike={handleToggleCommentLike}
           />
@@ -399,10 +634,10 @@ export function ReviewDetailClient({
             metrics={data.metrics}
             onComment={openCommentComposer}
             onDislike={() => {
-              handleReviewVote('disliked');
+              void handleReviewVote('disliked');
             }}
             onLike={() => {
-              handleReviewVote('liked');
+              void handleReviewVote('liked');
             }}
           />
         </div>
@@ -436,6 +671,31 @@ export function ReviewDetailClient({
         onClose={closeSheet}
         title={copy.modals.deleteConfirm.title}
         visible={activeSheet === 'delete'}
+      />
+
+      <Modal
+        actions={[
+          {
+            key: 'cancel',
+            text: copy.modals.deleteConfirm.cancel,
+            onClick: () => {
+              setActiveCommentDeleteVisible(false);
+            },
+          },
+          {
+            key: 'confirm',
+            text: copy.modals.deleteConfirm.confirm,
+            danger: true,
+            onClick: handleConfirmDeleteComment,
+          },
+        ]}
+        closeOnMaskClick
+        content={copy.modals.deleteConfirm.description}
+        onClose={() => {
+          setActiveCommentDeleteVisible(false);
+        }}
+        title={copy.modals.deleteConfirm.title}
+        visible={activeCommentDeleteVisible}
       />
 
       <Popup
@@ -491,14 +751,15 @@ export function ReviewDetailClient({
             aria-label={copy.modals.report.supplementTextarea}
             className="mt-4 min-h-20 w-full resize-none rounded-sy-lg border border-sy-border bg-sy-bg-card px-3 py-2 text-[14px] text-sy-text outline-none focus:border-sy-primary"
             maxLength={120}
+            onChange={(e) => {
+              setReportDetail(e.target.value);
+            }}
             placeholder={copy.modals.report.supplementTextarea}
+            value={reportDetail}
           />
           <button
             className="mt-4 h-11 w-full rounded-sy-md bg-sy-primary font-medium text-sy-primary-foreground"
-            onClick={() => {
-              closeSheet();
-              Toast.show({ icon: 'success', content: copy.modals.report.successToast });
-            }}
+            onClick={handleSubmitReport}
             type="button"
           >
             {copy.modals.report.submit}

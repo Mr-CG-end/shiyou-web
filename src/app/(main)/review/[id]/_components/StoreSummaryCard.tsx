@@ -28,7 +28,9 @@ export function StoreSummaryCard({ store }: { store: ReviewDetailData['store'] }
           <h3 className="truncate text-[15px] font-bold text-sy-text">{store.name}</h3>
         </div>
 
-        <p className="mb-1 truncate text-[11px] text-sy-text-secondary">{store.category}</p>
+        {store.category ? (
+          <p className="mb-1 truncate text-[11px] text-sy-text-secondary">{store.category}</p>
+        ) : null}
       </div>
 
       <div className="ml-2 flex shrink-0 flex-col items-end justify-center">

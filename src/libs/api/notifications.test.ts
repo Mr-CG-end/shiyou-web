@@ -102,6 +102,62 @@ describe('notifications API adapter', () => {
     expect(getBackendJsonMock).toHaveBeenCalledWith('/api/v1/notifications?page=1&size=10&type=1');
   });
 
+  it('accepts nullable backend metadata fields that are not rendered by the frontend', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          list: [
+            {
+              id: 10,
+              receiver_id: 3,
+              sender_id: null,
+              type: 2,
+              sub_type: null,
+              title: '系统通知',
+              content: '你的账号状态已更新',
+              related_type: 0,
+              related_id: null,
+              is_read: false,
+              created_at: '2026-05-29T06:43:19+08:00',
+            },
+          ],
+          total: 1,
+          page: 1,
+          size: 10,
+          total_page: 1,
+        },
+      },
+    });
+
+    await expect(getNotifications({ page: 1, pageSize: 10, tab: 'all' })).resolves.toEqual({
+      ok: true,
+      data: {
+        items: [
+          {
+            id: '10',
+            type: 'account_status',
+            title: '系统通知',
+            content: '你的账号状态已更新',
+            related_id: '0',
+            read_status: false,
+            created_at: '2026-05-29T06:43:19+08:00',
+            time_display: '2026-05-29',
+          },
+        ],
+        pagination: {
+          page: 1,
+          pageSize: 10,
+          total: 1,
+          totalPage: 1,
+          hasMore: false,
+        },
+      },
+    });
+  });
+
   it('loads unread notification count from the backend count endpoint', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
@@ -110,6 +166,15 @@ describe('notifications API adapter', () => {
 
     await expect(getUnreadNotificationCount()).resolves.toEqual({ ok: true, data: 12 });
     expect(getBackendJsonMock).toHaveBeenCalledWith('/api/v1/notifications/unread');
+  });
+
+  it('accepts unread count object payloads used by realtime messages', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: { un_read_count: 7 } },
+    });
+
+    await expect(getUnreadNotificationCount()).resolves.toEqual({ ok: true, data: 7 });
   });
 
   it('hides stale unread badges when the all-notification list is empty', () => {
@@ -129,6 +194,40 @@ describe('notifications API adapter', () => {
         list: {
           items: [],
           pagination: { page: 1, pageSize: 10, total: 3, totalPage: 1, hasMore: false },
+        },
+        tab: 'interaction',
+        unreadCount: 1,
+      }),
+    ).toBe(1);
+  });
+
+  it('keeps the badge count as the all-notification unread count even on a filtered tab', () => {
+    expect(
+      resolveNotificationUnreadCount({
+        list: {
+          items: [
+            {
+              id: '8',
+              type: 'interaction_reply',
+              title: '收到新点赞',
+              content: '你的评价收到了一个新的赞',
+              related_id: '1',
+              read_status: false,
+              created_at: '2026-05-29T06:43:19+08:00',
+              time_display: '2026-05-29',
+            },
+            {
+              id: '9',
+              type: 'interaction_reply',
+              title: '收到新评论',
+              content: '你的评价收到了一条新评论',
+              related_id: '1',
+              read_status: false,
+              created_at: '2026-05-29T06:43:19+08:00',
+              time_display: '2026-05-29',
+            },
+          ],
+          pagination: { page: 1, pageSize: 10, total: 7, totalPage: 1, hasMore: false },
         },
         tab: 'interaction',
         unreadCount: 1,

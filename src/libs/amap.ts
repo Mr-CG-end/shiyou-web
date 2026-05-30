@@ -93,16 +93,16 @@ export function getAmapConfig(): AmapConfig {
   });
 }
 
-export function loadAmap(): Promise<AmapNamespace> {
+export async function loadAmap(): Promise<AmapNamespace> {
   const config = getAmapConfig();
   if (!config.ok) {
-    return Promise.reject(new Error(config.reason));
+    throw new Error(config.reason);
   }
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return Promise.reject(new Error('browser_required'));
+    throw new TypeError('browser_required');
   }
   if (window.AMap) {
-    return Promise.resolve(window.AMap);
+    return window.AMap;
   }
   if (window.__shiyouAmapPromise) {
     return window.__shiyouAmapPromise;
@@ -112,7 +112,7 @@ export function loadAmap(): Promise<AmapNamespace> {
   }
 
   window.__shiyouAmapPromise = new Promise<AmapNamespace>((resolve, reject) => {
-    const existing = document.getElementById(AMAP_SCRIPT_ID);
+    const existing = document.querySelector(`#${AMAP_SCRIPT_ID}`);
     if (existing) {
       existing.addEventListener('load', () => {
         if (window.AMap) {
@@ -146,7 +146,7 @@ export function loadAmap(): Promise<AmapNamespace> {
     script.addEventListener('error', () => {
       reject(new Error('amap_load_failed'));
     });
-    document.head.appendChild(script);
+    document.head.append(script);
   });
 
   return window.__shiyouAmapPromise;

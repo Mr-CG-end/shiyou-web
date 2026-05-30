@@ -18,7 +18,7 @@ function createStorage(initial?: Record<string, string>): Storage {
       entries.clear();
     },
     getItem: (key: string) => entries.get(key) ?? null,
-    key: (index: number) => Array.from(entries.keys())[index] ?? null,
+    key: (index: number) => [...entries.keys()][index] ?? null,
     removeItem: (key: string) => {
       entries.delete(key);
     },
@@ -67,7 +67,9 @@ describe('pending store draft storage', () => {
   });
 
   it('returns null for malformed or coordinate-invalid stored draft', () => {
-    expect(readPublishPendingStoreDraft(createStorage({ publishPendingStoreDraft: '{' }))).toBeNull();
+    expect(
+      readPublishPendingStoreDraft(createStorage({ publishPendingStoreDraft: '{' })),
+    ).toBeNull();
     expect(
       readPublishPendingStoreDraft(
         createStorage({
@@ -97,11 +99,17 @@ describe('applyPublishLocationSelection', () => {
 
 describe('formatPublishLocationSummary', () => {
   it('shows address text without leaking latitude or longitude', () => {
-    const summary = formatPublishLocationSummary(applyPublishLocationSelection(baseDraft, selectedLocation));
+    const summary = formatPublishLocationSummary(
+      applyPublishLocationSelection(baseDraft, selectedLocation),
+    );
 
     expect(summary.title).toBe(selectedLocation.name);
     expect(summary.description).toContain(selectedLocation.address);
-    expect(`${summary.title} ${summary.description}`).not.toContain(String(selectedLocation.latitude));
-    expect(`${summary.title} ${summary.description}`).not.toContain(String(selectedLocation.longitude));
+    expect(`${summary.title} ${summary.description}`).not.toContain(
+      String(selectedLocation.latitude),
+    );
+    expect(`${summary.title} ${summary.description}`).not.toContain(
+      String(selectedLocation.longitude),
+    );
   });
 });

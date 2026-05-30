@@ -2,12 +2,12 @@
 
 import { useId, useMemo, useState } from 'react';
 import { appCopy } from '@/content/copy';
+import { formatPublishLocationSummary } from '../publish-location-state';
+import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   PUBLISH_PENDING_STORE_NAME_MAX,
   PUBLISH_PENDING_STORE_NAME_MIN,
 } from '../publish-review-state';
-import { formatPublishLocationSummary } from '../publish-location-state';
-import type { PublishPendingStoreDraft } from '../publish-location-state';
 import { PublishStepHeader } from './PublishStepHeader';
 
 const copy = appCopy.publishReviewPage;
@@ -97,7 +97,9 @@ export function PublishPendingStoreStep({
 
   const universityOptions = useMemo(() => copy.universityOptions, []);
   const hasSelectedLocation =
-    draft.latitude !== undefined && draft.longitude !== undefined && draft.address.trim().length > 0;
+    draft.latitude !== undefined &&
+    draft.longitude !== undefined &&
+    draft.address.trim().length > 0;
   const locationSummary = hasSelectedLocation ? formatPublishLocationSummary(draft) : null;
 
   return (
@@ -258,7 +260,6 @@ export function PublishPendingStoreStep({
             value={draft.locationDescription}
           />
         </FieldGroup>
-
       </section>
 
       <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-sy-border bg-sy-bg-card/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur">

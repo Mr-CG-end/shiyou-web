@@ -1,5 +1,6 @@
 'use client';
 
+import { ImageViewer } from 'antd-mobile';
 import { Eye, Heart, MessageCircle, Star, ThumbsDown } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -33,13 +34,28 @@ export function LikedReviewCard(props: {
         <div className="mt-2 flex gap-3">
           {item.thumb ? (
             <div className="relative size-16 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
-              <Image
-                alt={`${item.storeName} 评价配图`}
-                className="object-cover"
-                fill
-                sizes="64px"
-                src={item.thumb}
-              />
+              <button
+                aria-label={`${item.storeName} 评价配图`}
+                className="absolute inset-0 block h-full w-full text-left active:opacity-90"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (item.thumb) {
+                    ImageViewer.show({
+                      image: item.thumb,
+                    });
+                  }
+                }}
+                type="button"
+              >
+                <Image
+                  alt={`${item.storeName} 评价配图`}
+                  className="object-cover"
+                  fill
+                  sizes="64px"
+                  src={item.thumb}
+                />
+              </button>
             </div>
           ) : null}
           <p className="line-clamp-2 flex-1 text-[13px] leading-6 text-sy-text">{item.summary}</p>

@@ -7,17 +7,18 @@ type ErrorStateType = 'empty' | 'deleted' | 'error';
 export function ErrorState({ onRetry, type }: { onRetry?: () => void; type: ErrorStateType }) {
   const router = useRouter();
   const copy = appCopy.reviewDetailPage;
-  const current = type === 'error' ? copy.modals.errorState : copy.modals.deletedState;
-  const illustration =
-    type === 'error'
-      ? '/assets/illustrations/search/search-error.webp'
-      : '/assets/illustrations/search/search-empty.webp';
-  const illustrationAlt =
-    type === 'error' ? copy.states.errorIllustrationAlt : copy.states.emptyIllustrationAlt;
+  const isError = type === 'error';
+  const current = isError ? copy.modals.errorState : copy.modals.deletedState;
+  const illustration = isError
+    ? '/assets/illustrations/search/search-error.webp'
+    : '/assets/illustrations/search/search-empty.webp';
+  const illustrationAlt = isError
+    ? copy.states.errorIllustrationAlt
+    : copy.states.emptyIllustrationAlt;
 
   return (
     <div className="flex min-h-[calc(100dvh-45px)] flex-col items-center justify-center bg-sy-bg px-6 py-12 text-center">
-      <div className="relative mb-6 size-56">
+      <div className={`${isError ? 'mb-6' : 'mb-2'} relative size-56`}>
         <Image
           alt={illustrationAlt}
           className="object-contain opacity-90"
@@ -26,12 +27,18 @@ export function ErrorState({ onRetry, type }: { onRetry?: () => void; type: Erro
           src={illustration}
         />
       </div>
-      <h2 className="mb-2 text-xl font-bold text-sy-text">{current.title}</h2>
-      <p className="mb-8 text-[15px] text-sy-text-secondary">{current.description}</p>
+      <h2 className={`${isError ? 'mb-2' : 'mb-8'} text-xl font-bold text-sy-text`}>
+        {current.title}
+      </h2>
+      {isError ? (
+        <p className="mb-8 text-[15px] text-sy-text-secondary">
+          {copy.modals.errorState.description}
+        </p>
+      ) : null}
       <button
         className="h-11 w-full max-w-[200px] rounded-sy-full border border-sy-primary bg-sy-bg-card px-8 font-bold text-sy-primary"
         onClick={() => {
-          if (type === 'error') {
+          if (isError) {
             onRetry?.();
             return;
           }
@@ -39,12 +46,10 @@ export function ErrorState({ onRetry, type }: { onRetry?: () => void; type: Erro
         }}
         type="button"
       >
-        {type === 'error'
-          ? copy.modals.errorState.retryButton
-          : copy.modals.deletedState.backButton}
+        {isError ? copy.modals.errorState.retryButton : copy.modals.deletedState.backButton}
       </button>
 
-      {type === 'error' ? null : (
+      {isError ? null : (
         <div className="mt-16 text-[13px] text-sy-text-placeholder">
           {copy.states.deletedFooterHint}
         </div>

@@ -363,6 +363,7 @@ export const appCopy = {
     confirm: '去登录',
   },
   profilePage: {
+    backLabel: '返回',
     header: {
       brandLogoAlt: '食友 ShiYou',
       headerImageAlt: '校园美食生活插画',
@@ -552,7 +553,7 @@ export const appCopy = {
       coverAltTemplate: (name: string) => `${name} 店铺头图`,
       thumbAltTemplate: (name: string, index: number) => `${name} 店铺缩略图 ${index}`,
       verifiedLabel: '已确认',
-      priceTemplate: (yuan: string | number) => `约 ¥${yuan}/人`,
+      priceTemplate: (yuan: string | number) => `¥${yuan}/人`,
       goReviewAction: '去评价',
       goReviewAriaLabel: (name: string) => `去评价店铺 ${name}`,
     },
@@ -574,6 +575,9 @@ export const appCopy = {
     reviewSection: {
       sectionTitle: '真实评价',
       countTemplate: (count: number) => `共 ${count} 条`,
+      loadingMore: '正在加载更多评价',
+      endOfList: '已经到底了',
+      loadMoreFailed: '加载更多失败，点一下重试',
     },
     reviewCard: {
       authorAvatarAltTemplate: (name: string) => `${name} 头像`,
@@ -619,6 +623,7 @@ export const appCopy = {
   },
   reviewDetailPage: {
     navTitle: '评价详情',
+    backLabel: '返回',
     shareLabel: '分享',
     moreActionsLabel: '更多操作',
     deleteReviewLabel: '删除评价',
@@ -640,6 +645,7 @@ export const appCopy = {
     author: {
       verifiedLabel: '已验证消费',
       avatarAltTemplate: (name: string) => `${name} 头像`,
+      anonymousName: '已注销用户',
     },
     subRatings: {
       title: '评分明细',
@@ -719,7 +725,6 @@ export const appCopy = {
       },
       deletedState: {
         title: '这条评价暂时无法查看',
-        description: '可能已被删除或不再公开展示',
         backButton: '返回上一页',
       },
       errorState: {
@@ -864,6 +869,7 @@ export const appCopy = {
       imagesAddLabel: '上传图片',
       imagesCountTemplate: (current: number, max: number) => `${current}/${max}`,
       imageDeleteLabel: '删除图片',
+      imagePreviewLabel: '预览图片',
       imageRetryLabel: '重新上传',
       imageUploadingLabel: '上传中',
       imageFailedLabel: '上传失败',

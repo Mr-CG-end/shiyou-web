@@ -1,3 +1,6 @@
+'use client';
+
+import { ImageViewer } from 'antd-mobile';
 import { Star, Store, Timer, Utensils, Wallet } from 'lucide-react';
 import Image from 'next/image';
 import { appCopy } from '@/content/copy';
@@ -100,11 +103,18 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
           })()}`}
         >
           {images.map((src, index) => (
-            <div
-              className={`relative overflow-hidden rounded-sy-lg bg-sy-border ${
+            <button
+              className={`relative block overflow-hidden rounded-sy-lg bg-sy-border text-left ${
                 images.length === 1 ? 'aspect-[4/3]' : 'aspect-square'
-              }`}
+              } active:opacity-90`}
               key={src}
+              onClick={() => {
+                ImageViewer.Multi.show({
+                  images,
+                  defaultIndex: index,
+                });
+              }}
+              type="button"
             >
               <Image
                 alt={copy.reviewImageAltTemplate(store.name, index + 1)}
@@ -113,7 +123,7 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
                 sizes="(max-width: 448px) 30vw, 136px"
                 src={src}
               />
-            </div>
+            </button>
           ))}
         </div>
       ) : null}

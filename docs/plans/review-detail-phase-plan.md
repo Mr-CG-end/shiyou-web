@@ -1,160 +1,214 @@
 ---
 title: 评价详情模块阶段计划
-status: draft
+status: active
 owner: frontend
 scope: plans
-updated: 2026-05-16
+updated: 2026-05-30
 ---
 
 # 评价详情模块阶段计划
 
-本文记录前台评价详情模块的当前状态、需求边界、阶段任务和验收方式。评价详情是首页评价卡、搜索帖子结果、帖子热度榜、我的评价和我的点赞等入口的共同落点。
+本文记录前台评价详情模块的当前状态、真实接口契约、字段对齐结论和后续联调阶段。评价详情是首页评价卡、搜索帖子结果、帖子热度榜、我的评价和我的点赞等入口的共同落点。
+
+> 2026-05-30 更新：Phase 0–3（设计规格、静态详情页、互动栏、评论/回复区）已基于 mock 落地，本轮聚焦从 mock 过渡到真实 API 联调。接口契约以联调后端 `http://192.168.10.7:9090`（`NEXT_PUBLIC_API_BASE_URL`，即 Apifox 同源环境）2026-05-30 实测为准；Apifox 文档若与实测不一致，以实测为准并知会后端更新文档。
+>
+> 2026-05-30 二次更新（已实测后端）：Phase A（适配层 `src/libs/api/review-detail.ts`）、Phase B（详情主体只读）、Phase C（评论列表只读）已接真实接口落地。**已彻底过渡真实接口，移除 mock 数据回退**（`src/content/mock/review-detail.ts` 仅保留类型，删除 `getMockReviewDetailById` 等数据导出）。两处对旧结论的修正：① 评论**支持二级回复，且读列表已直接嵌套返回**——每条一级评论带 `replies: []`、回复带 `reply_to: {id, nickname}`；前端两级 UI（`CommentsSection`）已对接，适配层已递归解析，**无需后端再补字段**（早先"扁平单层不支持二级 / 读列表未返回回复"均为实测样本无回复导致的误判，已作废）；② 评价图片为远程对象存储绝对地址（`http://192.168.10.7:9000/...`），已在 `next.config.ts` 配 `images.remotePatterns` 放行，生产换 CDN 时需更新。
 
 ## 当前状态
 
 已具备的基础：
 
-- 路由已存在：`src/app/(main)/review/[id]/page.tsx`。
-- 当前实现为 `ComingSoonScreen` 占位，仅展示“评价详情敬请期待”和当前评价 id。
-- 首页评价卡已跳转到 `/review/${item.id}`。
-- 首页热门评价榜、我的评价、我的点赞等卡片已使用 `/review/<id>` 作为详情入口。
-- `src/content/mock/mobile-home.ts` 已有首页评价 mock 数据，可作为静态详情页第一版的数据来源。
-- `src/content/copy.ts` 已有 `comingSoon.reviewDetail` 文案入口。
+- 路由与页面主体已实现：`src/app/(main)/review/[id]/page.tsx`、`ReviewDetailClient.tsx` 及 `_components/`（`StoreSummaryCard`、`ReviewBody`、`CommentsSection`、`BottomActionBar`、`ErrorState`）。
+- 详情页已支持：店铺卡、作者、正文、图片、关键标签、四项子评分、点赞/踩/评论计数、两级评论回复、评论点赞、举报弹层、删除确认、游客登录引导与回跳、loading/empty/error 状态切换（由 `?status=` / `?viewer=` / `?sheet=` 驱动）。
+- 数据源为 `src/content/mock/review-detail.ts`（`ReviewDetailData` 类型 + `getMockReviewDetailById`），页面 server component 直接读 mock，**尚无 `src/libs/api/review-detail.ts` 适配层**。
+- 文案集中在 `src/content/copy.ts` 的 `reviewDetailPage`。
 
 主要缺口：
 
-- 没有 `docs/design/review-detail/ui-spec.md` 或模块级视觉参考图。
-- 详情页主体 UI 尚未实现，缺评价正文、图片、作者、店铺、评分、标签和互动区。
-- 评论 / 回复列表尚未实现，缺两级回复、评论点赞状态、删除自己回复等前端状态。
-- 点赞、踩、评论、回复、举报等互动仍未在详情页落地。
-- 游客触发互动后的登录引导、登录后回跳详情页尚未形成完整流程。
-- 详情页数据加载、空 / 错误 / 删除 / 下架 / 隐藏等状态尚未定义。
+- 没有评价详情 / 评论的 API 适配层与类型守卫（参照 `src/libs/api/home.ts`、`notifications.ts` 的 envelope + `isRecord` 守卫模式）。
+- 详情主体、评论列表均未接真实接口；点赞、踩、评论发布、回复、评论点赞、举报、删除等写接口未接入。
+- 真实数据下店铺卡、作者、评论结构存在字段缺口（见下）。
 
-不属于本仓库直接实现的能力：
+## 实测接口契约（2026-05-30）
 
-- 浏览量去重、热度计算、点赞 / 踩 / 评论幂等、防刷和权限校验。
-- 评论 / 回复持久化、删除级联、举报处理、内容审核和系统通知发送。
-- 消费凭证展示；凭证图片不应在前台详情页公开。
-- 商家官方回复，v1.0 不支持。
+统一信封：`{ code: number, message: string, data: T | null }`，成功码 `200`，鉴权过期 `code 10002` / HTTP 401（`client.ts` 已处理 refresh 重放）。
 
-## 需求边界
+| 用途 | 方法 / 路径 | 备注 |
+|---|---|---|
+| 评价详情主体 | `GET /api/v1/reviews/{id}` | `id` 必须为数字，非数字返回 `400 评价ID不合法` |
+| 评论列表 | `GET /api/v1/review/{id}/comments` | 注意是单数 `review`，与详情复数 `reviews` 不一致；空列表返回 `data.comments: null` |
+| 点赞 / 踩 / 评论发布 / 回复 / 评论点赞 / 举报 / 删除 | 待确认 | GET 全 404，应为写接口（POST/DELETE），路径与请求体待在 Apifox / 与后端确认 |
 
-评价详情页需要支撑这些前台用户行为：
+### 详情主体 `data` 字段（`GET /api/v1/reviews/{id}`）
 
-- 游客可浏览公开评价详情。
-- 普通用户可对评价点赞、取消点赞、踩、取消踩；点赞与踩互斥。
-- 普通用户可评论评价，也可回复他人回复，最多两层结构。
-- 评论 / 回复可点赞和取消点赞，不支持踩。
-- 评论 / 回复点赞状态只在评价详情评论区展示，不进入“我的点赞”列表。
-- 用户只能删除自己发布的回复；删除父回复后，其子回复同步不再展示。
-- 未登录用户触发点赞、踩、评论、回复、举报时，引导登录，登录成功后回到当前详情页。
-- 被删除、隐藏、举报成立、待审核的评价不应作为公开详情展示。
-- 用户注销后，历史评价可继续展示，但作者昵称应匿名化为“已注销用户”。
+```jsonc
+{
+  "id": 1, "user": null,
+  "shop": { "id": 1, "name": "学苑食堂一楼", "address": "武汉大学信息学部学苑食堂" },
+  "content": "…", "overall_score": 4.5,
+  "taste_score": 4.8, "price_score": 4.5, "environment_score": 4.2, "service_score": 4,
+  "avg_price": 12,
+  "images": [{ "id": 1, "url": "…", "sort_order": 1 }],
+  "cover_image": "…",
+  "tags": [{ "id": 1, "name": "香辣过瘾" }],
+  "verified_status": 2,
+  "like_count": 46, "dislike_count": 2, "comment_count": 9,
+  "created_at": "1天前", "user_reaction": null
+}
+```
+
+**✅ 可直接映射：** `content`、`overall_score`、`taste_score/price_score/environment_score/service_score`→`subRatings.taste/value/environment/service`（四项齐全）、`avg_price`、`like_count/dislike_count/comment_count`→`metrics`、`created_at`（相对串透传）、`tags[].name`、`images[].url`（按 `sort_order` 排序）、`shop.{id,name,address}`。
+
+**🔴 少字段（UI 需要、详情接口未返回）：**
+
+| 前端字段 | UI 位置 | 处理（决策：前端降级，不卡后端） |
+|---|---|---|
+| `store.coverUrl` | 店铺卡缩略图 | 走默认占位图（参照 `home.ts` 的 `DEFAULT_STORE_THUMB`） |
+| `store.category` | 店铺卡品类行 | 详情 `shop` 无 category，缺失则隐藏该行 |
+| `store.rating` | 店铺卡评分 | 复用评价级 `overall_score`（语义近似，标注） |
+| `store.pricePerPerson` | 店铺卡人均 | 复用评价级 `avg_price` |
+| `store.openHours` / `verifiedInfo` | 类型有、UI 未渲染 | 暂置空，不渲染 |
+| `author.avatarUrl` | 作者头像 | 缺失走首字母兜底（UI 已支持） |
+| `author.tag`（年级） | 类型有、UI 未渲染 | 暂置空 |
+| `interactionState` | 底部栏高亮 | 由 `user_reaction` 映射：`null`→none、`1`→liked、`2`→disliked（已确认） |
+| `viewerRole` | 举报/删除入口 | 纯前端态，由登录 session + `author.id===当前用户` 推导，非本接口 |
+
+**🟡 多字段（返回但前端不用）：** `cover_image`、`images[].id`、`images[].sort_order`、`tags[].id`。
+
+**⚠️ 类型/边界：** `id` number→string；`images` 对象数组→URL 数组；`tags` 对象数组→名称数组；`user` 可为 `null`（注销用户 → 昵称匿名化为「已注销用户」，头像走兜底）。
+
+### 评论 `data.comments[]` 字段（`GET /api/v1/review/{id}/comments`）
+
+读列表实测为**嵌套两级**：一级评论带 `replies: []`，回复带 `reply_to: {id, nickname}`。
+
+```jsonc
+{ "comments": [
+  { "id": 2, "user": { "id": 1, "nickname": "用户小明" }, "content": "好吃！",
+    "like_count": 2, "is_liked": false, "created_at": "13天前",
+    "replies": [
+      { "id": 3, "user": { "id": 1, "nickname": "用户小明" }, "content": "真的吗？",
+        "like_count": 1, "is_liked": false, "created_at": "13天前",
+        "reply_to": { "id": 1, "nickname": "用户小明" } }
+    ] },
+  { "id": 4, "user": { "id": 1, "nickname": "用户小明" }, "content": "好吃！",
+    "like_count": 0, "is_liked": false, "created_at": "11天前" }
+] }
+```
+
+**✅ 可映射（含二级）：** `id`、`user.nickname`→`author.name`、`content`、`like_count`→`likes`、`is_liked`→`isLiked`、`created_at`→`timeAgo`、`replies[]`→递归映射 `replies`、`reply_to.nickname`→`replyTo`。**后端读列表已直接嵌套返回回复关系，前端两级 UI（`CommentsSection`）已对接，无需后端再补字段。**
+
+> 结论修正记录：早先因实测样本（`review_id=1`）恰好只有一条无回复的评论，误判为"读列表未返回回复关系、只能渲染一级"；后用有回复的样本实测确认读列表本就嵌套 `replies` + `reply_to`（方案 B），该误判及"待后端补 `root_id/parent_id`"的待办均作废。
+
+**🔴 少字段 / 结构差异：**
+
+- `location`（如「河南师范大学」）：无。
+- **无分页元数据**：仅返回 `{comments}`，无 `total/page/size`，无法翻页 / 触底加载。
+- 空列表为 `data.comments: null`（非 `[]`），适配层已强制兜底为 `[]`。
+- 作者 `avatarUrl`、`tag`：无，走兜底。
+
+## 决策结论（2026-05-30，已与负责人确认）
+
+1. **店铺 / 作者缺失字段：前端降级，不卡后端。** 封面走占位图、店铺评分/人均复用评价级 `overall_score`/`avg_price`、缺失项隐藏；不阻塞联调上线。同步给后端开一份字段缺口清单，后续补齐再去降级。
+2. **评论二级回复：读列表已嵌套返回，前端两级已对接。** 「查看评论详情」每条一级评论带 `replies: []`、回复带 `reply_to: {id, nickname}`，适配层已递归解析为 `ReviewComment.replies` / `replyTo`，`CommentsSection` 两级 UI 正常工作，无需后端再补字段。**仅剩分页缺口**：读列表只返回 `{comments}`，无 `total/page/size`，评论多时无法翻页 / 触底加载，待后端补分页字段（一级评论分页、回复随父返回）。
+3. **接入范围：读写一起。** 本轮同时接详情读、评论读与互动写接口。写接口路径与枚举已确认（`user_reaction` 1赞/2踩/null、点赞踩同接口 toggle 取消、举报 `reason_type` 1–5）；仅错误码待后端补。
 
 ## 阶段计划
 
-### Phase 0：补齐设计规格
+### Phase A：API 适配层与类型
 
-目标：先把评价详情的 UI 和状态规则写清楚，避免直接从需求散点开工。
+目标：建立 `review-detail` 的真实数据边界，UI 仍可回退 mock。
 
-- 新增 `docs/design/review-detail/ui-spec.md`。
-- 明确页面结构：顶部返回 / 店铺入口、评价主体、图片区、评分与标签、互动栏、评论区、底部评论输入。
-- 明确状态：normal、loading、empty / not_found、error、deleted / hidden、interaction_pending、login_required。
-- 明确评论区规则：一级评论、二级回复、回复目标展示、删除态、点赞态、字数限制和空评论提示。
-- 明确负向约束：不展示消费凭证、不展示后台审核信息、不展示商家官方回复。
+- 新增 `src/libs/api/review-detail.ts`：定义 `BackendReviewDetail` / `BackendReviewComment` 类型与 `isRecord` 风格守卫，复用 `getBackendJson` 信封校验。
+- 实现 `getReviewDetail(id)`、`getReviewComments(id)` 两个只读 adapter，输出现有 `ReviewDetailData` / `ReviewComment`。
+- 落实降级映射：占位图、`overall_score`/`avg_price` 复用、`user===null` 匿名化、`images` 排序、`tags`/`comments` 取名与 null 兜底。
+- `user_reaction`→`interactionState` 与 `verified_status` 阈值集中常量定义，不在 UI 用魔法数字。
 
-验收：
+验收：`pnpm run check:types`、`pnpm run lint`；adapter 单测覆盖正常、`user=null`、`comments=null`、字段缺失降级、非法 envelope。
 
-- UI spec 覆盖需求中的评价详情、互动、评论 / 回复、隐私和异常处理要求。
-- 设计文档进入 `docs/design/README.md` 索引。
+### Phase B：详情主体只读联调
 
-### Phase 1：静态详情页骨架
+目标：`/review/[id]` 主体改读真实接口，保留 loading/empty/error。
 
-目标：用 mock 数据替换当前占位页，让 `/review/[id]` 具备可浏览的详情页主体。
+- `page.tsx` 用数字 `id` 调 `getReviewDetail`；非数字 id 或 `data=null` → empty/not_found；网络/格式异常 → error。
+- 保留 `?status=` 等调试开关用于本地验证状态切换。
+- 店铺卡、作者、正文、图片、标签、子评分、互动计数按真实数据渲染并验证降级表现。
 
-- 基于 `src/content/mock/mobile-home.ts` 或新增模块级 mock，按 id 查找评价详情数据。
-- 实现详情页主体：店铺名、店铺类型、评分、人均、作者、发布时间、验证标识、正文、图片、关键标签。
-- 处理 id 找不到时的 not_found / empty 状态。
-- 保持移动 H5 单列布局，复用 `sy-*` token 和 `lucide-react` 图标。
-- 用户可从详情页返回上一页或进入店铺详情占位页。
+验收：`reviews/1` 等真实 id 可打开；非法 id、空数据、断网各自呈现正确状态；`pnpm run check:types`。
 
-验收：
+### Phase C：评论列表只读联调
 
-- `/review/review-retao` 等首页 mock id 可打开详情页。
-- `/review/unknown` 展示明确的不可用状态。
-- `pnpm run check:types` 通过。
+目标：评论区改读 `GET /api/v1/review/{id}/comments`。
 
-### Phase 2：评价互动栏
+- 适配 `data.comments: null` → 空态；单层渲染，回复 UI 暂按降级（无 parent 时不展示二级容器）。
+- 评论计数以详情 `comment_count` 为准，列表与计数不一致时以详情为准并标注。
+- 标注分页缺口：当前一次性取回，待后端补 `total/page/size` 再接触底加载。
 
-目标：实现点赞、踩、评论入口、举报入口的前端状态流转。
+验收：有评论 / 空评论（`comments:null`）两种均正确；评论点赞态 `is_liked` 正确反映；`pnpm run test`。
 
-- 增加点赞 / 踩互斥状态，操作后本地计数即时变化。
-- 未登录时触发互动，提示登录并带 `redirect=/review/<id>`。
-- 评论按钮滚动或聚焦到底部评论输入区。
-- 举报入口展示确认或占位弹层，真实举报提交由后续 API 契约接入。
-- 所有互动文案集中到 `src/content/copy.ts`。
+### Phase D：互动写接口联调（读写一起）
 
-验收：
+目标：点赞、踩、评论发布、回复、评论点赞、删除评论、举报、删除评价接真实写接口。
 
-- 点赞与踩不能同时选中。
-- 已点赞再次点击取消点赞；已踩再次点击取消踩。
-- 未登录互动会引导登录并保留回跳地址。
-- 交互按钮有可访问名称。
+**已确认接口契约（2026-05-30）：**
 
-### Phase 3：评论 / 回复区
+| 操作 | 方法 / 路径 | 请求体 | 返回关键 |
+|---|---|---|---|
+| 评价点赞 | `POST /review/{id}/like` | — | `{ like_count, dislike_count, user_reaction }` |
+| 评价踩 | `POST /review/{id}/dislike` | — | 同上（对称） |
+| 发评论 | `POST /review/{id}/comment` | `{ content }` | 新评论对象（含 `id/created_at`） |
+| 回复评论 | `POST /review/review-comment/{id}/reply` | `{ content }` | 新回复对象（含 `reply_to`） |
+| 评论点赞 | `POST /review/review-comment/{id}/like` | — | `{ liked }` |
+| 删除评论 | `DELETE /review/review-comment/{id}` | — | — |
+| 举报评价 | `POST /review/{id}/report` | `{ reason_type, reason_detail? }` | — |
+| 删除评价 | `DELETE /reviews/{id}` | — | — |
 
-目标：补齐评价详情页的核心互动内容区。
+**已确认枚举 / 语义：**
 
-- 展示评论列表和最多两层回复。
-- 支持发布 1-200 字评论 / 回复，提交后本地刷新列表。
-- 支持评论 / 回复点赞和取消点赞，并展示当前用户点赞状态。
-- 支持删除自己发布的回复；删除后从列表移除或展示删除态。
-- 空评论时展示轻量空态，不误导为加载失败。
+- `user_reaction`：`1`=赞、`2`=踩、`null`=无。
+- **点赞 / 踩取消 = 同一接口再调一次切换**（已赞再调 `like` 即取消；赞→踩调 `dislike`，互斥由后端处理）。前端**以返回的 `{ like_count, dislike_count, user_reaction }` 为准覆盖本地**，不自行算互斥。
+- **举报原因 `reason_type` 按 `REPORT_OPTION_KEYS` 顺序 1–5**：`1`=内容不实(`falseContent`)、`2`=广告营销(`spam`)、`3`=辱骂攻击(`abuse`)、`4`=图片不适(`inappropriateImg`)、`5`=其他(`other`)。`reason_detail` 为补充说明（选填）。
+- **错误码：后端暂未提供。** 本轮各写接口失败统一走通用 Toast 文案，待后端补错误码后再细化映射（鉴权过期 401/10002 已由 `client.ts` 处理）。
 
-验收：
+**交互 / UI：**
 
-- 评论 / 回复输入校验覆盖空内容和超过 200 字。
-- 二级回复不继续嵌套。
-- 评论 / 回复点赞不进入“我的点赞”语义。
-- 评论列表 loading、empty、error 状态可被本地验证。
+- **举报评价 + 删除评价收口到右上角省略号（`MoreHorizontal`）的 `ActionSheet`**（常见项目样式）：自己的评价显示「删除评价」（danger 红字），他人的评价显示「举报评价」。现有 `handleMoreActions` 已是此结构，本轮接真实接口并对齐常见样式即可。
+- **删除自己的评论：评论项加删除图标入口。** 当评论 `author.id === 当前用户 id`（来自 session）时，在该评论 / 回复右侧渲染删除图标（lucide `Trash2`），点击 → 二次确认 `Modal` → 调删除评论接口；删除父评论后其 `replies` 同步移除，`commentsCount` 减。图标按钮带 `aria-label`，文案集中到 `copy.comments`。
+- 点赞 / 踩：乐观更新 + 以接口返回覆盖；失败回滚 + Toast。
+- 评论 / 回复：提交成功用返回的真实对象（`id/created_at/reply_to`）替换本地临时项；失败保留草稿不清空。
+- 鉴权过期跳登录回跳 `/review/<id>`；游客互动走登录引导（已有 `ensureAuthenticated`）。
 
-### Phase 4：API 契约与异常状态
+**基础设施：**
 
-目标：从静态 mock 过渡到可联调的数据边界。
+- `client.ts` 补 `deleteBackendJson`（删评论 / 删评价是 `DELETE`，现有无 DELETE 方法），复用 401 refresh 重放。
+- 适配层 `review-detail.ts` 加写函数；`reason_type` / `user_reaction` 用集中常量。
 
-- 定义评价详情查询、评价互动、评论列表、发布评论 / 回复、删除回复、评论点赞、举报的前端 API 调用点。
-- 与后端确认错误码：未登录、无权限、评价不存在、已删除、已隐藏、请求超时、操作过频。
-- 处理登录 Token 过期：跳转登录页并返回当前详情页。
-- 接口失败时保留用户已输入内容，不清空评论草稿。
+验收：点赞/踩 toggle 与互斥、评论/回复发布、评论点赞、删除自己评论、举报、删除评价全链路；`pnpm run lint`、`pnpm run check:types`、`pnpm run test`。
 
-验收：
+### Phase E：异常状态与移动 H5 验收
 
-- `pnpm run lint`
-- `pnpm run check:types`
-- `pnpm run test`
-- 联调环境完成浏览详情、点赞 / 踩、评论、回复、评论点赞和失败重试验证。
+目标：确保真实数据下各异常态与 H5 体验可用。
 
-### Phase 5：移动 H5 验收
+- 校验 deleted/hidden/not_found/超时/操作过频等后端错误码到前端状态的映射。
+- iPhone / Android 常见视口（360–430px）检查详情、评论区、底部输入栏、安全区不遮挡；检查长正文、长评论、空/错误态、console 无运行时错误。
 
-目标：确保评价详情在微信 H5 和移动浏览器中可用。
+验收：记录截图或验收结论；关键路径无横向滚动 / 遮挡 / 文本溢出。
 
-- 使用 iPhone 与 Android 常见视口检查详情页、评论区和底部输入栏。
-- 检查底部导航、安全区和评论输入栏不遮挡内容。
-- 检查图片展示、长正文、长评论、二级回复和空 / 错误状态。
-- 检查 console 是否有运行时错误。
+## 待与后端确认清单
 
-验收：
+- 写接口**错误码**（已删除 / 操作过频 / 无权限等）→ 前端文案映射（路径、请求体、枚举均已确认，仅缺错误码）。
+- `verified_status` 枚举语义与「已验证消费」阈值。
+- 评论读列表分页字段 `total/page/size`（二级回复已嵌套返回、无需再补；仅缺分页）；是否补 `location`。
+- 详情 `shop` 是否补 `cover_image`(店铺封面)/`category`/店铺级评分/营业时间；作者是否补 `avatar`/`年级`。
+- 端点命名不一致：详情 `reviews`（复数）vs 评论 `review`（单数），是否统一。
+- 评价图片对象存储域名：联调 `192.168.10.7:9000` 已在 `next.config.ts` 放行，生产正式 CDN 域名确定后更新 `images.remotePatterns`。
 
-- 记录截图或验收结论。
-- 所有关键路径在 360px-430px 宽度下无横向滚动、遮挡或文本溢出。
+## 风险与降级
 
-## 推荐优先级
-
-- P0：先补 `review-detail` UI spec，避免实现与需求散点脱节。
-- P1：实现静态详情页主体，替换 `ComingSoonScreen`。
-- P2：实现评价互动栏和登录引导回跳。
-- P3：实现评论 / 回复区。
-- P4：接真实 API 和异常状态。
-- P5：移动 H5 截图与 console 验收。
-
-当前最适合先推进 Phase 0 和 Phase 1。评价详情入口已经从多个模块暴露，继续停留在占位页会影响首页、搜索、榜单和个人页的完整闭环。
+| 编号 | 风险 | 影响 | 处置 |
+|---|---|---|---|
+| R1 | 店铺卡缺封面/品类/店铺级评分 | 店铺卡信息不全 | 占位图 + 复用评价级 `overall_score`/`avg_price` + 隐藏缺失行（决策 1）；后端补齐再去降级 |
+| R2 | 评论读列表无分页（二级回复已嵌套返回） | 评论多时无法翻页 | 当前一次性取回；待后端补 `total/page/size`（一级评论分页、回复随父返回）后接触底加载 |
+| R3 | 评论无分页、空列表为 null | 无法翻页、空态误判 | null 兜底为空态；分页待后端补字段 |
+| R4 | 写接口错误码未定（路径/枚举已确认） | 失败态文案不精确 | 本轮失败走通用 Toast，待后端补错误码再细化映射 |
+| R5 | `user=null`（注销用户） | 作者展示异常 | 昵称匿名化「已注销用户」+ 头像兜底 |
+| R6 | 端点单复数不一致 | 易混淆维护 | 适配层按实测固定，知会后端统一 |

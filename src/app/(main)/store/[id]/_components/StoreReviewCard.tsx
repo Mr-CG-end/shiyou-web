@@ -1,3 +1,6 @@
+'use client';
+
+import { ImageViewer } from 'antd-mobile';
 import { MessageCircle, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -74,17 +77,31 @@ export function StoreReviewCard({
                 className="relative aspect-square overflow-hidden rounded-sy-md bg-sy-primary-light"
                 key={src}
               >
-                <Image
-                  alt={copy.imageAltTemplate(storeName, index + 1)}
-                  className="object-cover"
-                  fill
-                  sizes="(max-width: 448px) 30vw, 130px"
-                  src={src}
-                />
+                <button
+                  aria-label={copy.imageAltTemplate(storeName, index + 1)}
+                  className="absolute inset-0 block h-full w-full text-left active:opacity-90"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ImageViewer.Multi.show({
+                      images: review.images,
+                      defaultIndex: index,
+                    });
+                  }}
+                  type="button"
+                >
+                  <Image
+                    alt={copy.imageAltTemplate(storeName, index + 1)}
+                    className="object-cover"
+                    fill
+                    sizes="(max-width: 448px) 30vw, 130px"
+                    src={src}
+                  />
+                </button>
                 {index === visibleImages.length - 1 && overflowCount > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-0 flex items-center justify-center bg-sy-text/40 text-[14px] font-medium text-sy-primary-foreground"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center bg-sy-text/40 text-[14px] font-medium text-sy-primary-foreground"
                   >
                     {copy.moreImagesTemplate(overflowCount)}
                   </span>
