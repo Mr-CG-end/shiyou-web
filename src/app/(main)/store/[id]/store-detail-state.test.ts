@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_STORE_DETAIL } from '@/content/mock/store-detail';
 import {
+  resolveStoreHeroImageUrl,
   resolveStoreReviewPaginationFooterState,
   parseStoreDetailSheet,
   parseStoreDetailStatus,
@@ -120,5 +121,37 @@ describe('resolveStoreReviewPaginationFooterState', () => {
         reviewsCount: 1,
       }),
     ).toBe('idle');
+  });
+});
+
+describe('resolveStoreHeroImageUrl', () => {
+  it('keeps the shop image when the shop detail has one', () => {
+    expect(
+      resolveStoreHeroImageUrl({
+        hasPrimaryImage: true,
+        primaryImageUrl: 'http://img/shop.webp',
+        reviewImageUrls: ['http://img/review.webp'],
+      }),
+    ).toBe('http://img/shop.webp');
+  });
+
+  it('falls back to the first review image when the shop detail has no image', () => {
+    expect(
+      resolveStoreHeroImageUrl({
+        hasPrimaryImage: false,
+        primaryImageUrl: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
+        reviewImageUrls: ['', 'http://img/review.webp'],
+      }),
+    ).toBe('http://img/review.webp');
+  });
+
+  it('keeps the original fallback when there is no usable review image', () => {
+    expect(
+      resolveStoreHeroImageUrl({
+        hasPrimaryImage: false,
+        primaryImageUrl: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
+        reviewImageUrls: [],
+      }),
+    ).toBe('/assets/mock/mobile-home/stores/store-retao-canteen.webp');
   });
 });

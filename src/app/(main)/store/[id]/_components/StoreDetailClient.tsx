@@ -1,9 +1,10 @@
 'use client';
 
-import { NavBar, Toast, DotLoading } from 'antd-mobile';
-import { ChevronLeft, Share2 } from 'lucide-react';
+import { Toast, DotLoading } from 'antd-mobile';
+import { Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
 import { getStoreReviews } from '@/libs/api/store-detail';
@@ -13,7 +14,10 @@ import type {
   StoreDetailStatus,
   StoreDetailViewerRole,
 } from '../store-detail-state';
-import { resolveStoreReviewPaginationFooterState } from '../store-detail-state';
+import {
+  resolveStoreHeroImageUrl,
+  resolveStoreReviewPaginationFooterState,
+} from '../store-detail-state';
 import { StoreDetailEmptyReviews } from './StoreDetailEmptyReviews';
 import { StoreDetailErrorState } from './StoreDetailErrorState';
 import { StoreDetailSkeleton } from './StoreDetailSkeleton';
@@ -130,6 +134,16 @@ export function StoreDetailClient({
 
   const showShareAction = pageStatus !== 'unavailable';
   const totalReviewsCount = pageStatus === 'empty_reviews' ? 0 : (data?.reviewsCount ?? 0);
+  const heroStore = data
+    ? {
+        ...data,
+        primaryImageUrl: resolveStoreHeroImageUrl({
+          hasPrimaryImage: data.hasPrimaryImage,
+          primaryImageUrl: data.primaryImageUrl,
+          reviewImageUrls: reviews.flatMap((review) => review.images),
+        }),
+      }
+    : undefined;
 
   const closeSheet = () => {
     setSheet(undefined);
@@ -212,36 +226,27 @@ export function StoreDetailClient({
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg">
-      <div className="sticky top-0 z-50 bg-sy-bg-card/90 backdrop-blur-md">
-        <NavBar
-          back=""
-          backIcon={
-            <span aria-label={copy.backLabel} className="inline-flex" role="img">
-              <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={1.9} />
-            </span>
-          }
-          className="font-bold text-sy-text"
-          onBack={() => {
-            router.back();
-          }}
-          right={
-            showShareAction ? (
-              <button
-                aria-label={copy.shareLabel}
-                className="inline-flex size-9 items-center justify-center rounded-sy-full text-sy-text transition-colors active:bg-sy-primary-light"
-                onClick={() => {
-                  Toast.show({ content: copy.sharePendingToast });
-                }}
-                type="button"
-              >
-                <Share2 aria-hidden="true" className="size-5" strokeWidth={1.8} />
-              </button>
-            ) : null
-          }
-        >
-          {copy.navTitle}
-        </NavBar>
-      </div>
+      <MobilePageHeader
+        backLabel={copy.backLabel}
+        onBack={() => {
+          router.back();
+        }}
+        rightSlot={
+          showShareAction ? (
+            <button
+              aria-label={copy.shareLabel}
+              className="inline-flex size-9 items-center justify-center rounded-sy-full text-sy-text transition-colors active:bg-sy-primary-light"
+              onClick={() => {
+                Toast.show({ content: copy.sharePendingToast });
+              }}
+              type="button"
+            >
+              <Share2 aria-hidden="true" className="size-5" strokeWidth={1.8} />
+            </button>
+          ) : null
+        }
+        title={copy.navTitle}
+      />
 
       {pageStatus === 'loading' ? <StoreDetailSkeleton /> : null}
 
@@ -251,7 +256,7 @@ export function StoreDetailClient({
 
       {showStoreContent && data ? (
         <div className="pb-3">
-          <StoreHeroSummary onGoReview={handleGoReview} store={data} />
+          <StoreHeroSummary onGoReview={handleGoReview} store={heroStore ?? data} />
           <StoreScoreOverview scoreOverview={data.scoreOverview} />
           <StoreInfoList info={data.info} />
           <section className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-4 py-3 shadow-sy-sm">

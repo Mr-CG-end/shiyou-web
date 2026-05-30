@@ -2,11 +2,7 @@ import { appCopy } from '@/content/copy';
 
 const copy = appCopy.storeDetailPage.states;
 
-const SKELETON_SCORE_KEYS = [
-  'score-rating',
-  'score-review',
-  'score-verified',
-] as const;
+const SKELETON_SCORE_KEYS = ['score-rating', 'score-review', 'score-verified'] as const;
 const SKELETON_INFO_ROW_KEYS = ['info-address', 'info-hours', 'info-category'] as const;
 const SKELETON_REVIEW_KEYS = ['skeleton-review-1', 'skeleton-review-2'] as const;
 const SKELETON_IMAGE_KEYS = ['image-1', 'image-2', 'image-3'] as const;

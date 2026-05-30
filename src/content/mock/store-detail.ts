@@ -29,6 +29,7 @@ export type StoreDetailData = {
   openHours: string;
   verified: boolean;
   primaryImageUrl: string;
+  hasPrimaryImage?: boolean;
   thumbnailUrls: string[];
   scoreOverview: {
     rating: number | null;
