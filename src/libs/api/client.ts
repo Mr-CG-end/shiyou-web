@@ -95,7 +95,7 @@ async function requestBackendJson<TData>(
   init: {
     body?: string;
     contentType?: string;
-    method: 'GET' | 'PUT';
+    method: 'GET' | 'PUT' | 'POST' | 'DELETE';
   },
   token?: string | null,
 ): Promise<{ envelope: BackendApiEnvelope<TData> | null; response: Response } | null> {
@@ -166,30 +166,42 @@ export async function postBackendJson<TData>(
   url: string,
   body: Record<string, unknown>,
 ): Promise<AuthApiResult<BackendApiEnvelope<TData>>> {
-  let response: Response;
-  try {
-    response = await fetch(resolveApiUrl(url), {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch {
+  const serializedBody = JSON.stringify(body);
+  const first = await requestBackendJson<TData>(url, {
+    method: 'POST',
+    contentType: 'application/json',
+    body: serializedBody,
+  });
+  if (first === null) {
     return makeNetworkError('网络异常，请检查网络后重试');
   }
-
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    return makeNetworkError('服务返回内容异常，请稍后重试');
-  }
-
-  if (!isValidBackendEnvelope<TData>(payload)) {
+  if (first.envelope === null) {
     return makeNetworkError('服务返回格式异常，请稍后重试');
   }
 
-  return { ok: true, data: payload };
+  if (isAuthExpiredEnvelope(first.envelope, first.response)) {
+    const refreshedToken = await restoreAccessToken();
+    if (refreshedToken) {
+      const retry = await requestBackendJson<TData>(
+        url,
+        {
+          method: 'POST',
+          contentType: 'application/json',
+          body: serializedBody,
+        },
+        refreshedToken,
+      );
+      if (retry === null) {
+        return makeNetworkError('网络异常，请检查网络后重试');
+      }
+      if (retry.envelope === null) {
+        return makeNetworkError('服务返回格式异常，请稍后重试');
+      }
+      return { ok: true, data: retry.envelope };
+    }
+  }
+
+  return { ok: true, data: first.envelope };
 }
 
 export async function getBackendJson<TData>(
@@ -246,6 +258,42 @@ export async function putBackendJson<TData>(
           method: 'PUT',
           contentType: 'application/json',
           body: serializedBody,
+        },
+        refreshedToken,
+      );
+      if (retry === null) {
+        return makeNetworkError('网络异常，请检查网络后重试');
+      }
+      if (retry.envelope === null) {
+        return makeNetworkError('服务返回格式异常，请稍后重试');
+      }
+      return { ok: true, data: retry.envelope };
+    }
+  }
+
+  return { ok: true, data: first.envelope };
+}
+
+export async function deleteBackendJson<TData>(
+  url: string,
+): Promise<AuthApiResult<BackendApiEnvelope<TData>>> {
+  const first = await requestBackendJson<TData>(url, {
+    method: 'DELETE',
+  });
+  if (first === null) {
+    return makeNetworkError('网络异常，请检查网络后重试');
+  }
+  if (first.envelope === null) {
+    return makeNetworkError('服务返回格式异常，请稍后重试');
+  }
+
+  if (isAuthExpiredEnvelope(first.envelope, first.response)) {
+    const refreshedToken = await restoreAccessToken();
+    if (refreshedToken) {
+      const retry = await requestBackendJson<TData>(
+        url,
+        {
+          method: 'DELETE',
         },
         refreshedToken,
       );

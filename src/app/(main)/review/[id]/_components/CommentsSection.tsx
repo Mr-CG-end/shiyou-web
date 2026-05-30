@@ -1,6 +1,6 @@
 'use client';
 
-import { ThumbsUp } from 'lucide-react';
+import { ThumbsUp, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
 import { appCopy } from '@/content/copy';
@@ -13,13 +13,17 @@ type ReplyTarget = {
 
 function CommentItem({
   comment,
+  currentUserId,
   isReply = false,
+  onDelete,
   onReply,
   onToggleLike,
   parentCommentId,
 }: {
   comment: ReviewComment;
+  currentUserId: string;
   isReply?: boolean;
+  onDelete: (commentId: string) => void;
   onReply: (target: ReplyTarget) => void;
   onToggleLike: (commentId: string) => void;
   parentCommentId: string;
@@ -60,23 +64,38 @@ function CommentItem({
             </span>
             <span className="shrink-0 text-[10px] text-sy-text-placeholder">{comment.timeAgo}</span>
           </div>
-          <button
-            aria-label={copy.likeAriaLabel(comment.author.name)}
-            aria-pressed={comment.isLiked ?? false}
-            className={`flex shrink-0 items-center gap-1 text-xs ${
-              comment.isLiked ? 'text-sy-primary' : 'text-sy-text-placeholder'
-            }`}
-            onClick={() => {
-              onToggleLike(comment.id);
-            }}
-            type="button"
-          >
-            <ThumbsUp
-              aria-hidden="true"
-              className={`size-3.5 ${comment.isLiked ? 'fill-current' : ''}`}
-            />
-            <span>{comment.likes}</span>
-          </button>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            {comment.author.id === currentUserId && currentUserId.length > 0 && (
+              <button
+                aria-label={appCopy.profilePage.reviewsPage.deleteAction}
+                className="p-1 text-sy-text-placeholder transition-opacity hover:text-sy-error active:opacity-75"
+                onClick={() => {
+                  onDelete(comment.id);
+                }}
+                type="button"
+              >
+                <Trash2 aria-hidden="true" className="size-3.5" />
+              </button>
+            )}
+            <button
+              aria-label={copy.likeAriaLabel(comment.author.name)}
+              aria-pressed={comment.isLiked ?? false}
+              className={`flex items-center gap-1 text-xs ${
+                comment.isLiked ? 'text-sy-primary' : 'text-sy-text-placeholder'
+              }`}
+              onClick={() => {
+                onToggleLike(comment.id);
+              }}
+              type="button"
+            >
+              <ThumbsUp
+                aria-hidden="true"
+                className={`size-3.5 ${comment.isLiked ? 'fill-current' : ''}`}
+              />
+              <span>{comment.likes}</span>
+            </button>
+          </div>
         </div>
 
         <div className={`leading-relaxed text-sy-text ${isReply ? 'text-xs' : 'text-[14px]'}`}>
@@ -102,8 +121,10 @@ function CommentItem({
             {visibleReplies.map((reply) => (
               <CommentItem
                 comment={reply}
+                currentUserId={currentUserId}
                 isReply={true}
                 key={reply.id}
+                onDelete={onDelete}
                 onReply={onReply}
                 onToggleLike={onToggleLike}
                 parentCommentId={comment.id}
@@ -130,11 +151,15 @@ function CommentItem({
 export function CommentsSection({
   comments,
   commentsCount,
+  currentUserId,
+  onDeleteComment,
   onReply,
   onToggleCommentLike,
 }: {
   comments: ReviewComment[];
   commentsCount: number;
+  currentUserId: string;
+  onDeleteComment: (commentId: string) => void;
   onReply: (target: ReplyTarget) => void;
   onToggleCommentLike: (commentId: string) => void;
 }) {
@@ -150,7 +175,9 @@ export function CommentsSection({
         {comments.map((comment) => (
           <CommentItem
             comment={comment}
+            currentUserId={currentUserId}
             key={comment.id}
+            onDelete={onDeleteComment}
             onReply={onReply}
             onToggleLike={onToggleCommentLike}
             parentCommentId={comment.id}
