@@ -33,15 +33,21 @@ function LoginPageInner() {
 
     async function syncLoginRoute() {
       const session = getSession() ?? (await restoreSession());
-      if (ignored) {
-        return;
-      }
+
+      // 已登录访客跳转到目标页；导航受 ignored 守卫，避免重复跳转。
       if (session !== null) {
-        router.replace(redirect);
+        if (!ignored) {
+          router.replace(redirect);
+        }
         return;
       }
+
+      // 未登录时无条件展示登录表单：会话检查可能因 Suspense / searchParams
+      // 在 await 期间触发 effect 重挂载（ignored=true）。若让 ignored 拦住这里，
+      // 游客（refresh 必然失败）会被永久卡在空白页，等于无法进入登录页。
       setIsSessionChecked(true);
-      if (tabParam === null) {
+
+      if (!ignored && tabParam === null) {
         const params = new URLSearchParams(searchParams.toString());
         params.set('tab', 'code');
         router.replace(`/login?${params.toString()}`);
