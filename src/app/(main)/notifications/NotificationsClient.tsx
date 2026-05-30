@@ -8,7 +8,6 @@ import {
   getNotifications,
   getUnreadNotificationCount,
   markNotificationAsRead,
-  resolveNotificationUnreadCount,
 } from '@/libs/api/notifications';
 import { restoreSession } from '@/libs/auth/session';
 import { useNotifications } from '../_notifications/NotificationsContext';
@@ -16,6 +15,7 @@ import { NotificationsHeader } from './_components/NotificationsHeader';
 import { NotificationsList } from './_components/NotificationsList';
 import type { NotificationsStatus } from './_components/NotificationsList';
 import { NotificationsTabs } from './_components/NotificationsTabs';
+import { resolveNotificationsLoadResult } from './notifications-load-state';
 
 type Props = {
   initialTab: NotificationTab;
@@ -55,25 +55,31 @@ export function NotificationsClient({ initialTab }: Props) {
 
     async function loadNotifications() {
       setStatus('loading');
-      const [unreadResult, listResult] = await Promise.all([
-        getUnreadNotificationCount(),
-        getNotifications({ page: 1, pageSize: 10, tab: activeTab }),
-      ]);
+      const unreadResult = await getUnreadNotificationCount();
       if (!active) {
         return;
       }
-      if (!unreadResult.ok || !listResult.ok) {
+      if (unreadResult.ok) {
+        setUnreadCount(unreadResult.data);
+      }
+
+      const listResult = await getNotifications({ page: 1, pageSize: 10, tab: activeTab });
+      if (!active) {
+        return;
+      }
+      const loadResult = resolveNotificationsLoadResult({
+        listResult,
+        tab: activeTab,
+        unreadResult,
+      });
+      if (!loadResult.ok) {
         setStatus('error');
         return;
       }
-      setUnreadCount(
-        resolveNotificationUnreadCount({
-          list: listResult.data,
-          tab: activeTab,
-          unreadCount: unreadResult.data,
-        }),
-      );
-      setItems(listResult.data.items);
+      if (loadResult.unreadCount !== null) {
+        setUnreadCount(loadResult.unreadCount);
+      }
+      setItems(loadResult.list.items);
       setStatus('normal');
     }
 

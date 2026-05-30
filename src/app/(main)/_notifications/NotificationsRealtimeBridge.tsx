@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SyDialog } from '@/components/ui/SyDialog';
 import { appCopy } from '@/content/copy';
@@ -24,44 +24,82 @@ type AccountAlert =
     };
 
 export function NotificationsRealtimeBridge() {
+  const pathname = usePathname() ?? '/';
   const router = useRouter();
-  const { setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount } = useNotifications();
+  const {
+    hasAuthChecked,
+    isAuthenticated,
+    setHasAuthChecked,
+    setIsAuthenticated,
+    setItems,
+    setUnreadCount,
+  } = useNotifications();
   const [accountAlert, setAccountAlert] = useState<AccountAlert | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let disposed = false;
-    let shouldReconnect = true;
 
-    async function refreshUnreadBaseline() {
-      const result = await getUnreadNotificationCount();
-      if (!disposed && result.ok) {
-        setUnreadCount(result.data);
-      }
-    }
-
-    async function connect() {
+    async function restoreAuthState() {
       const session = await restoreSession();
       if (disposed || session === null) {
         if (!disposed) {
           setHasAuthChecked(true);
           setIsAuthenticated(false);
           setItems([]);
+          setSessionToken(null);
           setUnreadCount(0);
         }
         return;
       }
       setHasAuthChecked(true);
       setIsAuthenticated(true);
+      setSessionToken(session.token);
+    }
 
-      await refreshUnreadBaseline();
-      if (disposed) {
+    void restoreAuthState();
+
+    return () => {
+      disposed = true;
+    };
+  }, [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function refreshUnreadBaseline() {
+      const result = await getUnreadNotificationCount();
+      if (active && result.ok) {
+        setUnreadCount(result.data);
+      }
+    }
+
+    if (
+      hasAuthChecked &&
+      isAuthenticated &&
+      (pathname === '/' || pathname.startsWith('/notifications'))
+    ) {
+      void refreshUnreadBaseline();
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [hasAuthChecked, isAuthenticated, pathname, setUnreadCount]);
+
+  useEffect(() => {
+    let disposed = false;
+    let shouldReconnect = true;
+
+    function connect() {
+      if (sessionToken === null) {
         return;
       }
 
       const url = buildNotificationsWsUrl({
-        token: session.token,
+        token: sessionToken,
         locationOrigin: window.location.origin,
       });
       if (url === null) {
@@ -115,12 +153,12 @@ export function NotificationsRealtimeBridge() {
           return;
         }
         reconnectTimerRef.current = setTimeout(() => {
-          void connect();
+          connect();
         }, RECONNECT_DELAY_MS);
       });
     }
 
-    void connect();
+    connect();
 
     return () => {
       disposed = true;
@@ -130,7 +168,7 @@ export function NotificationsRealtimeBridge() {
       }
       socketRef.current?.close();
     };
-  }, [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
+  }, [sessionToken, setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
 
   function handleConfirm() {
     setAccountAlert(null);

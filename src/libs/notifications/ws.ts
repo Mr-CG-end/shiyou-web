@@ -20,6 +20,11 @@ export function buildNotificationsWsUrl(params: {
   apiBaseUrl?: string;
   locationOrigin?: string;
 }): string | null {
+  const token = params.token.trim();
+  if (!token) {
+    return null;
+  }
+
   const baseUrl = params.apiBaseUrl ?? Env.NEXT_PUBLIC_API_BASE_URL ?? params.locationOrigin;
   if (!baseUrl) {
     return null;
@@ -33,7 +38,7 @@ export function buildNotificationsWsUrl(params: {
   }
 
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  url.searchParams.set('token', params.token);
+  url.searchParams.set('token', token);
   return url.toString();
 }
 

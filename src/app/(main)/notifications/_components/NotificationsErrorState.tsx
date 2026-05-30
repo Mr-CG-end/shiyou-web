@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from 'antd-mobile';
 import Image from 'next/image';
 import { appCopy } from '@/content/copy';
 
@@ -23,9 +22,13 @@ export function NotificationsErrorState({ onRetry }: Props) {
       />
       <h2 className="text-base font-medium text-sy-text">{copy.title}</h2>
       <p className="mt-2 max-w-[240px] text-sm text-sy-text-secondary">{copy.description}</p>
-      <Button className="mt-6" color="primary" onClick={onRetry} shape="rounded" size="middle">
+      <button
+        className="mt-5 inline-flex h-10 min-w-28 items-center justify-center rounded-sy-full bg-sy-primary px-7 text-sm font-medium text-sy-primary-foreground shadow-sy-sm transition-colors active:bg-sy-primary-hover"
+        onClick={onRetry}
+        type="button"
+      >
         {copy.action}
-      </Button>
+      </button>
     </div>
   );
 }

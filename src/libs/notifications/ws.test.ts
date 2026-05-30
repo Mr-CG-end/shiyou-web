@@ -11,6 +11,15 @@ describe('notifications websocket helpers', () => {
     ).toBe('wss://api.example.com/api/v1/ws?token=access-token-1');
   });
 
+  it('does not build a websocket url without an access token', () => {
+    expect(
+      buildNotificationsWsUrl({
+        token: '',
+        apiBaseUrl: 'https://api.example.com',
+      }),
+    ).toBeNull();
+  });
+
   it('parses unread count messages by payload shape', () => {
     expect(
       parseNotificationWsMessage(
