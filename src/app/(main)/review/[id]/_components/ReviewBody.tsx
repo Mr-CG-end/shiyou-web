@@ -1,6 +1,5 @@
-import { Clock, MapPin, Star, Store, Timer, Utensils, Wallet } from 'lucide-react';
+import { Star, Store, Timer, Utensils, Wallet } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { appCopy } from '@/content/copy';
 import type { ReviewDetailData } from '@/content/mock/review-detail';
 
@@ -74,17 +73,12 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-[15px] font-bold text-sy-text">{author.name}</span>
-              {author.tag ? (
-                <span className="rounded-sy-sm bg-sy-primary-light px-1 py-[1px] text-[10px] text-sy-primary">
-                  {author.tag}
-                </span>
-              ) : null}
             </div>
             <div className="mt-0.5 text-[11px] text-sy-text-placeholder">
               {data.timeAgo}
               <span aria-hidden="true"> · </span>
-              <span className="rounded-sy-sm bg-sy-primary-light px-1 text-sy-primary">
-                {copy.author.publishedLabel}
+              <span className="rounded-sy-sm bg-sy-success-light px-1 text-sy-success">
+                {copy.author.verifiedLabel}
               </span>
             </div>
           </div>
@@ -145,28 +139,6 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
         <StarRating label="value" value={subRatings.value} />
         <StarRating label="environment" value={subRatings.environment} />
         <StarRating label="service" value={subRatings.service} />
-      </div>
-
-      <div className="flex items-center justify-between rounded-sy-lg border border-sy-border bg-sy-bg p-3">
-        <div className="min-w-0 flex-1 pr-3">
-          <div className="mb-1 flex items-center gap-1.5 truncate text-sm font-bold text-sy-text">
-            <MapPin aria-hidden="true" className="size-4 shrink-0 text-sy-primary" />
-            {store.name}
-          </div>
-          <div className="flex min-w-0 items-center gap-1 truncate pl-5 text-[11px] text-sy-text-secondary">
-            <span className="truncate">{store.address}</span>
-            <span aria-hidden="true">·</span>
-            <Clock aria-hidden="true" className="size-3 shrink-0" />
-            <span className="truncate">{copy.storeCard.openHoursTemplate(store.openHours)}</span>
-          </div>
-        </div>
-        <Link
-          aria-label={copy.storeCard.goStoreAriaLabel(store.name)}
-          className="shrink-0 rounded-sy-full border border-sy-primary bg-sy-bg-card px-3 py-1.5 text-xs font-medium text-sy-primary"
-          href={`/store/${store.id}`}
-        >
-          {copy.storeCard.goStoreLabel}
-        </Link>
       </div>
     </div>
   );

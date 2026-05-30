@@ -29,7 +29,6 @@ export type ReviewDetailData = {
     coverUrl: string;
     category: string;
     verifiedInfo: string;
-    distanceMeters: number;
     rating: number;
     pricePerPerson: number;
     address: string;
@@ -70,7 +69,6 @@ const RETAO_REVIEW_DETAIL: ReviewDetailData = {
     coverUrl: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
     category: '风味档口',
     verifiedInfo: '已验证消费',
-    distanceMeters: 380,
     rating: 4.8,
     pricePerPerson: 22,
     address: '西区食堂二楼右侧',

@@ -138,16 +138,16 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
     }
     const missingItems: string[] = [];
     if (contentValidation.length < 10) {
-      missingItems.push('写满 10 字');
+      missingItems.push(copy.submitBar.missingContent);
     }
     if (ratingsCount === 0) {
-      missingItems.push('至少填写一个评分项');
+      missingItems.push(copy.submitBar.missingRating);
     }
     if (!perCapitaValidation.ok) {
-      missingItems.push('填写合法的人均消费');
+      missingItems.push(copy.submitBar.missingPerCapita);
     }
     if (missingItems.length > 0) {
-      return `请先${missingItems.join('、')}`;
+      return copy.submitBar.disabledHintTemplate(missingItems);
     }
     return copy.submitBar.disabledHint;
   }, [ready, contentValidation.length, ratingsCount, perCapitaValidation.ok]);
@@ -409,7 +409,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
         )}
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-sy-border bg-sy-bg-card/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-sy-border bg-sy-bg-card/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur">
         {submitStatus === 'error' && (
           <p className="mb-2 text-center text-[12px] font-medium text-sy-error">
             {copy.errors.submitFailedDescription}

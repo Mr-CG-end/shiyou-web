@@ -30,10 +30,9 @@ type ConcreteReviewCategoryKey = Exclude<ReviewCategoryKey, 'overall'>;
 
 const REVIEW_CATEGORY_KEYS: readonly ConcreteReviewCategoryKey[] = [
   'canteen',
-  'gate-shop',
+  'campus-shop',
+  'off-campus-shop',
   'delivery',
-  'tea-coffee',
-  'late-night',
 ];
 
 const LATITUDE_MIN = -90;

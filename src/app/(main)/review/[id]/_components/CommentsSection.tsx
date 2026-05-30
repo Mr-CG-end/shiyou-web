@@ -58,11 +58,6 @@ function CommentItem({
             <span className={`font-bold text-sy-text ${isReply ? 'text-xs' : 'text-[13px]'}`}>
               {comment.author.name}
             </span>
-            {comment.author.tag ? (
-              <span className="rounded-sy-sm bg-sy-brand-bg px-1 py-[1px] text-[9px] font-medium text-sy-warning">
-                {comment.author.tag}
-              </span>
-            ) : null}
             <span className="shrink-0 text-[10px] text-sy-text-placeholder">{comment.timeAgo}</span>
           </div>
           <button
@@ -144,40 +139,15 @@ export function CommentsSection({
   onToggleCommentLike: (commentId: string) => void;
 }) {
   const copy = appCopy.reviewDetailPage.comments;
-  const [sort, setSort] = useState<'hot' | 'new'>('hot');
-  const visibleComments =
-    sort === 'hot'
-      ? comments.toSorted((left, right) => right.likes - left.likes)
-      : comments.toReversed();
 
   return (
     <div className="m-3 mt-0 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
-      <div className="mb-5 flex items-center justify-between border-b border-sy-border pb-3">
+      <div className="mb-5 border-b border-sy-border pb-3">
         <h3 className="text-[15px] font-bold text-sy-text">{copy.titleTemplate(commentsCount)}</h3>
-        <div className="flex items-center gap-3 text-xs">
-          <button
-            className={sort === 'hot' ? 'font-bold text-sy-primary' : 'text-sy-text-placeholder'}
-            onClick={() => {
-              setSort('hot');
-            }}
-            type="button"
-          >
-            {copy.tabHot}
-          </button>
-          <button
-            className={sort === 'new' ? 'font-bold text-sy-primary' : 'text-sy-text-placeholder'}
-            onClick={() => {
-              setSort('new');
-            }}
-            type="button"
-          >
-            {copy.tabNew}
-          </button>
-        </div>
       </div>
 
       <div className="flex flex-col">
-        {visibleComments.map((comment) => (
+        {comments.map((comment) => (
           <CommentItem
             comment={comment}
             key={comment.id}

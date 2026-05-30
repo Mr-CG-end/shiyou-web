@@ -14,8 +14,12 @@ function buildBackendUrl(path: string[], requestUrl: string, apiBaseUrl: string)
 
 function buildRequestHeaders(request: Request): Headers {
   const headers = new Headers();
+  const authorization = request.headers.get('authorization');
   const contentType = request.headers.get('content-type');
   const cookie = request.headers.get('cookie');
+  if (authorization) {
+    headers.set('authorization', authorization);
+  }
   if (contentType) {
     headers.set('content-type', contentType);
   }
@@ -49,7 +53,7 @@ function backendProxyUnavailable(): Response {
 async function proxyBackendRequest(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
 ): Promise<Response> {
   if (!Env.NEXT_PUBLIC_API_BASE_URL) {
     return backendProxyUnavailable();
@@ -62,7 +66,7 @@ async function proxyBackendRequest(
     const response = await fetch(target, {
       method,
       headers: buildRequestHeaders(request),
-      ...(method === 'POST' ? { body: await request.text() } : {}),
+      ...(method === 'POST' || method === 'PUT' ? { body: await request.text() } : {}),
       cache: 'no-store',
     });
 
@@ -95,5 +99,13 @@ export async function GET(
   context: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
   const response = await proxyBackendRequest(request, context, 'GET');
+  return response;
+}
+
+export async function PUT(
+  request: Request,
+  context: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  const response = await proxyBackendRequest(request, context, 'PUT');
   return response;
 }

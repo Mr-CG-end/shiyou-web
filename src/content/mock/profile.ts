@@ -1,17 +1,6 @@
-import type { ReviewFeedItem } from './mobile-home';
+import type { ProfileLikedReviewItem, ProfileReviewItem, ProfileUser } from '@/types/profile';
 
-type ProfileMockUser = {
-  nickname: string;
-  bio: string;
-  city: string;
-  joinDate: string;
-  avatar: string;
-  reviewsCount: number;
-  likesReceived: number;
-  likesGiven: number;
-};
-
-export const profileMockUser: ProfileMockUser = {
+export const profileMockUser: ProfileUser = {
   nickname: '惠琳',
   bio: '美食治愈一切，认真记录校园里的好味道',
   city: '新乡',
@@ -35,7 +24,7 @@ export const profileMockAvatarOptions: readonly string[] = [
  * 我的评价 mock 数据，复用首页评价卡类型；
  * 本人视角下作者一律为 profileMockUser 自己。
  */
-export const profileMockReviews: ReviewFeedItem[] = [
+export const profileMockReviews: ProfileReviewItem[] = [
   {
     id: 'review-retao',
     storeName: '热涛食堂二楼',
@@ -87,7 +76,7 @@ export const profileMockReviews: ReviewFeedItem[] = [
     likeCount: 28,
     commentCount: 3,
     keyTags: ['奶茶推荐'],
-    categoryKey: 'tea-coffee',
+    categoryKey: 'off-campus-shop',
   },
   {
     id: 'review-late-night-noodle',
@@ -109,35 +98,16 @@ export const profileMockReviews: ReviewFeedItem[] = [
     likeCount: 15,
     commentCount: 2,
     keyTags: ['深夜营业', '便宜'],
-    categoryKey: 'late-night',
+    categoryKey: 'off-campus-shop',
   },
 ];
-
-export type LikedReviewItem = {
-  /** 列表项稳定 key */
-  id: string;
-  /** 跳转评价详情用的评价 id */
-  reviewId: string;
-  storeName: string;
-  authorName: string;
-  /** 评价摘要，列表 line-clamp-2 */
-  summary: string;
-  rating: number;
-  /** 缩略图，可选；为空时不展示首图区域（需求 32：如有） */
-  thumb?: string;
-  likedAt: string;
-  likeCount: number;
-  dislikeCount: number;
-  commentCount: number;
-  viewCount: number;
-};
 
 /**
  * 我的点赞 mock 数据。按需求 31 倒序展示，并涵盖：
  * - 注销作者（authorName 显示为「已注销用户」）
  * - 无图条目（thumb 缺省）
  */
-export const profileMockLikedReviews: LikedReviewItem[] = [
+export const profileMockLikedReviews: ProfileLikedReviewItem[] = [
   {
     id: 'liked-1',
     reviewId: 'review-retao',

@@ -130,7 +130,7 @@ describe('home API adapter', () => {
             likeCount: 890,
             commentCount: 120,
             keyTags: ['环境不错', '会再来', '价格实惠'],
-            categoryKey: 'gate-shop',
+            categoryKey: 'off-campus-shop',
           },
         ],
         pagination: {
@@ -212,6 +212,52 @@ describe('home API adapter', () => {
     expect(result.data.feedItems[0]).toMatchObject({
       distanceMeters: 0,
       keyTags: [],
+    });
+  });
+
+  it('accepts current backend reviews when user and shop category are omitted', async () => {
+    const {
+      dislike_count: _dislike_count,
+      environment_score: _environment_score,
+      price_score: _price_score,
+      service_score: _service_score,
+      taste_score: _taste_score,
+      view_count: _view_count,
+      ...reviewWithoutRemovedFields
+    } = backendReview;
+    const {
+      category: _category,
+      distance: _distance,
+      ...shopWithoutRemovedFields
+    } = backendReview.shop;
+    const currentBackendReview = {
+      ...reviewWithoutRemovedFields,
+      user: null,
+      shop: shopWithoutRemovedFields,
+    };
+    fetchMock.mockResolvedValueOnce(
+      backendReviewsResponse({
+        list: [currentBackendReview],
+        total: 1,
+        page: 1,
+        size: 20,
+        total_page: 1,
+      }),
+    );
+
+    const result = await getHomeSnapshot({});
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.feedItems).toHaveLength(1);
+    expect(result.data.feedItems[0]).toMatchObject({
+      author: {
+        name: '匿名食友',
+      },
+      categoryKey: 'off-campus-shop',
+      storeType: '校园美食',
     });
   });
 

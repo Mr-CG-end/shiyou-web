@@ -49,7 +49,7 @@ export function PublishVoucherSheet({
       <section
         aria-describedby={descriptionId}
         aria-labelledby={titleId}
-        className="flex flex-col gap-4 bg-sy-bg-card px-5 pt-6 pb-[calc(20px+env(safe-area-inset-bottom))]"
+        className="mx-auto flex w-full max-w-md flex-col gap-4 bg-sy-bg-card px-5 pt-6 pb-[calc(20px+env(safe-area-inset-bottom))]"
       >
         <header>
           <h2 className="text-[17px] font-bold text-sy-text" id={titleId}>

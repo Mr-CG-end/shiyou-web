@@ -1,11 +1,17 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { filterByTab, getNotificationHref } from '@/content/mock/notifications';
+import { useEffect, useState } from 'react';
+import { getNotificationHref } from '@/content/mock/notifications';
 import type { Notification, NotificationTab } from '@/content/mock/notifications';
+import {
+  getNotifications,
+  getUnreadNotificationCount,
+  markNotificationAsRead,
+  resolveNotificationUnreadCount,
+} from '@/libs/api/notifications';
+import { restoreSession } from '@/libs/auth/session';
 import { useNotifications } from '../_notifications/NotificationsContext';
-// TODO: 等真实登录态接入后再启用 import { getSession } from '@/libs/auth/session';
 import { NotificationsHeader } from './_components/NotificationsHeader';
 import { NotificationsList } from './_components/NotificationsList';
 import type { NotificationsStatus } from './_components/NotificationsList';
@@ -17,51 +23,85 @@ type Props = {
 
 export function NotificationsClient({ initialTab }: Props) {
   const router = useRouter();
-  const { items, markAsRead, reset } = useNotifications();
+  const { items, markAsRead, setItems, setUnreadCount } = useNotifications();
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeTab, setActiveTab] = useState<NotificationTab>(initialTab);
   const [status, setStatus] = useState<NotificationsStatus>('loading');
-  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
-  // Auth gate: client-side only.
-  // TODO: 等真实登录态接入后再启用；当前 mock 数据下游客也允许进入。
   useEffect(() => {
-    // if (getSession() === null) {
-    //   router.replace('/login?redirect=/notifications');
-    //   return;
-    // }
-    setIsAuthChecked(true);
-  }, [router]);
+    let active = true;
 
-  // Simulate initial load after auth check
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    if (isAuthChecked) {
-      timer = setTimeout(() => {
-        setStatus(items.length > 0 ? 'normal' : 'empty');
-      }, 600);
+    async function checkAuth() {
+      const session = await restoreSession();
+      if (!active) {
+        return;
+      }
+      if (session === null) {
+        router.replace('/login?redirect=/notifications');
+        return;
+      }
+      setIsAuthChecked(true);
     }
 
+    void checkAuth();
     return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
+      active = false;
     };
-  }, [isAuthChecked, items.length]);
+  }, [router]);
 
-  useEffect(
-    () => () => {
-      if (retryTimerRef.current !== null) {
-        clearTimeout(retryTimerRef.current);
+  useEffect(() => {
+    let active = true;
+
+    async function loadNotifications() {
+      setStatus('loading');
+      const [unreadResult, listResult] = await Promise.all([
+        getUnreadNotificationCount(),
+        getNotifications({ page: 1, pageSize: 10, tab: activeTab }),
+      ]);
+      if (!active) {
+        return;
       }
-    },
-    [],
-  );
+      if (!unreadResult.ok || !listResult.ok) {
+        setStatus('error');
+        return;
+      }
+      setUnreadCount(
+        resolveNotificationUnreadCount({
+          list: listResult.data,
+          tab: activeTab,
+          unreadCount: unreadResult.data,
+        }),
+      );
+      setItems(listResult.data.items);
+      setStatus('normal');
+    }
+
+    if (isAuthChecked) {
+      void loadNotifications();
+    }
+    return () => {
+      active = false;
+    };
+  }, [activeTab, isAuthChecked, retryKey, setItems, setUnreadCount]);
 
   function handleTabChange(next: NotificationTab) {
     setActiveTab(next);
     router.replace(`/notifications?tab=${next}`);
+  }
+
+  async function writeReadStatus(notification: Notification) {
+    const result = await markNotificationAsRead(notification.id);
+    if (!result.ok) {
+      setItems((currentItems) =>
+        currentItems.map((item) =>
+          item.id === notification.id ? { ...item, read_status: notification.read_status } : item,
+        ),
+      );
+      if (!notification.read_status) {
+        setUnreadCount((prev) => prev + 1);
+      }
+    }
   }
 
   function handleCardClick(notification: Notification) {
@@ -70,24 +110,18 @@ export function NotificationsClient({ initialTab }: Props) {
       return;
     }
     markAsRead(notification.id);
+    void writeReadStatus(notification);
     router.push(href);
   }
 
   function handleRetry() {
     setStatus('loading');
-    reset();
-    if (retryTimerRef.current !== null) {
-      clearTimeout(retryTimerRef.current);
-    }
-    retryTimerRef.current = setTimeout(() => {
-      setStatus('normal');
-      retryTimerRef.current = null;
-    }, 600);
+    setRetryKey((current) => current + 1);
   }
 
-  const filteredItems = filterByTab(items, activeTab);
-  const isGlobalEmpty = status === 'normal' && items.length === 0;
-  const isTabEmpty = status === 'normal' && items.length > 0 && filteredItems.length === 0;
+  const filteredItems = [...items];
+  const isGlobalEmpty = status === 'normal' && activeTab === 'all' && filteredItems.length === 0;
+  const isTabEmpty = status === 'normal' && activeTab !== 'all' && filteredItems.length === 0;
 
   return (
     <>

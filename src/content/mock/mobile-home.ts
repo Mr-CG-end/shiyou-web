@@ -62,10 +62,9 @@ export const homeRankedReviews: RankedReview[] = [
 export const homeReviewCategories: ReviewCategory[] = [
   { id: 'overall', label: '综合' },
   { id: 'canteen', label: '食堂档口' },
-  { id: 'gate-shop', label: '校门口小店' },
+  { id: 'campus-shop', label: '校内商铺' },
+  { id: 'off-campus-shop', label: '校外商铺' },
   { id: 'delivery', label: '外卖' },
-  { id: 'tea-coffee', label: '奶茶咖啡' },
-  { id: 'late-night', label: '夜宵' },
 ];
 
 export const homeReviewFeed: ReviewFeedItem[] = [
@@ -137,7 +136,7 @@ export const homeReviewFeed: ReviewFeedItem[] = [
     likeCount: 96,
     commentCount: 18,
     keyTags: ['香辣过瘾', '夜宵首选'],
-    categoryKey: 'gate-shop',
+    categoryKey: 'off-campus-shop',
   },
   {
     id: 'review-hushangayi',
@@ -164,7 +163,7 @@ export const homeReviewFeed: ReviewFeedItem[] = [
     likeCount: 64,
     commentCount: 12,
     keyTags: ['甜而不腻', '上餐快'],
-    categoryKey: 'tea-coffee',
+    categoryKey: 'off-campus-shop',
   },
   {
     id: 'review-late-night-stew',
@@ -195,7 +194,7 @@ export const homeReviewFeed: ReviewFeedItem[] = [
     likeCount: 142,
     commentCount: 27,
     keyTags: ['夜宵首选', '现做现卖'],
-    categoryKey: 'late-night',
+    categoryKey: 'off-campus-shop',
   },
   {
     id: 'review-delivery-rice',
@@ -288,7 +287,7 @@ export const homeReviewFeed: ReviewFeedItem[] = [
     likeCount: 132,
     commentCount: 38,
     keyTags: ['香辣过瘾', '服务热情'],
-    categoryKey: 'gate-shop',
+    categoryKey: 'off-campus-shop',
   },
   {
     id: 'review-coffee-study',
@@ -315,7 +314,7 @@ export const homeReviewFeed: ReviewFeedItem[] = [
     likeCount: 47,
     commentCount: 14,
     keyTags: ['性价比高', '环境整洁'],
-    categoryKey: 'tea-coffee',
+    categoryKey: 'campus-shop',
   },
   {
     id: 'review-delivery-cold-noodle',
@@ -373,6 +372,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
     likeCount: 188,
     commentCount: 43,
     keyTags: ['超值划算', '现做现卖'],
-    categoryKey: 'late-night',
+    categoryKey: 'off-campus-shop',
   },
 ];

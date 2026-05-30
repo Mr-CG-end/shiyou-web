@@ -26,20 +26,9 @@ export function StoreSummaryCard({ store }: { store: ReviewDetailData['store'] }
       <div className="ml-3 min-w-0 flex-1">
         <div className="mb-1.5 flex items-center gap-1.5">
           <h3 className="truncate text-[15px] font-bold text-sy-text">{store.name}</h3>
-          <span className="shrink-0 rounded-sy-sm bg-sy-primary-light px-1 text-[10px] font-medium text-sy-primary">
-            {store.category}
-          </span>
         </div>
 
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] text-sy-text-secondary">
-          <span className="rounded-sy-sm bg-emerald-50 px-1 text-sy-success">
-            {copy.verifiedLabel}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{store.category}</span>
-          <span aria-hidden="true">·</span>
-          <span>{copy.distanceTemplate(store.distanceMeters)}</span>
-        </div>
+        <p className="mb-1 truncate text-[11px] text-sy-text-secondary">{store.category}</p>
       </div>
 
       <div className="ml-2 flex shrink-0 flex-col items-end justify-center">

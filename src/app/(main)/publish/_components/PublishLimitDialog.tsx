@@ -25,7 +25,7 @@ export function PublishLimitDialog({ visible, onClose }: PublishLimitDialogProps
         <div
           aria-describedby={descriptionId}
           aria-labelledby={titleId}
-          className="w-full max-w-sm rounded-sy-xl bg-sy-bg-card p-5 text-center shadow-sy-md"
+          className="w-full max-w-sm rounded-sy-xl bg-sy-bg-card p-5 text-center shadow-sy-lg ring-1 ring-sy-border"
           role="alertdialog"
         >
           <h2 className="text-[16px] font-bold text-sy-text" id={titleId}>

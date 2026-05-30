@@ -9,18 +9,20 @@ export function StoreScoreOverview({
   scoreOverview: StoreDetailData['scoreOverview'];
 }) {
   const cells: { label: string; value: string }[] = [
-    { label: copy.ratingLabel, value: scoreOverview.rating.toFixed(1) },
+    {
+      label: copy.ratingLabel,
+      value: scoreOverview.rating === null ? '计算中' : scoreOverview.rating.toFixed(1),
+    },
     {
       label: copy.reviewCountLabel,
       value: copy.reviewCountTemplate(scoreOverview.reviewsCount),
     },
     {
       label: copy.verifiedRateLabel,
-      value: copy.verifiedRateTemplate(scoreOverview.verifiedPercent),
-    },
-    {
-      label: copy.recentReviewsLabel,
-      value: copy.recentReviewsTemplate(scoreOverview.recentReviewsCount),
+      value:
+        scoreOverview.verifiedPercent === null
+          ? '暂无'
+          : copy.verifiedRateTemplate(scoreOverview.verifiedPercent),
     },
   ];
 
@@ -29,7 +31,7 @@ export function StoreScoreOverview({
       aria-label={copy.ariaLabel}
       className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-3 py-4 shadow-sy-sm"
     >
-      <ul className="grid grid-cols-4 divide-x divide-sy-border">
+      <ul className="grid grid-cols-3 divide-x divide-sy-border">
         {cells.map((cell) => (
           <li className="flex flex-col items-center justify-center gap-1" key={cell.label}>
             <span className="text-[18px] font-bold text-sy-primary">{cell.value}</span>

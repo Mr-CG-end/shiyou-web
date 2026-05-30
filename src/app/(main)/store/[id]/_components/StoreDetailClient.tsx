@@ -1,36 +1,26 @@
 'use client';
 
-import { NavBar, Toast } from 'antd-mobile';
+import { NavBar, Toast, DotLoading } from 'antd-mobile';
 import { ChevronLeft, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { appCopy } from '@/content/copy';
-import type { StoreDetailData } from '@/content/mock/store-detail';
+import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
+import { getStoreReviews } from '@/libs/api/store-detail';
 import { GuestLoginSheet } from '../../../_components/GuestLoginSheet';
-import {
-  applyStoreReviewSortAndFilters,
-  areDefaultStoreReviewFilters,
-  resolveStoreDetailStatus,
-  STORE_DETAIL_DEFAULT_FILTERS,
-  STORE_DETAIL_DEFAULT_SORT,
-} from '../store-detail-state';
 import type {
-  StoreDetailFilters,
   StoreDetailSheet,
-  StoreDetailSort,
   StoreDetailStatus,
   StoreDetailViewerRole,
 } from '../store-detail-state';
+import { resolveStoreReviewPaginationFooterState } from '../store-detail-state';
 import { StoreDetailEmptyReviews } from './StoreDetailEmptyReviews';
 import { StoreDetailErrorState } from './StoreDetailErrorState';
-import { StoreDetailNoFilterMatches } from './StoreDetailNoFilterMatches';
 import { StoreDetailSkeleton } from './StoreDetailSkeleton';
 import { StoreDetailUnavailable } from './StoreDetailUnavailable';
 import { StoreHeroSummary } from './StoreHeroSummary';
-import { StoreHotTags } from './StoreHotTags';
 import { StoreInfoList } from './StoreInfoList';
 import { StoreReviewCard } from './StoreReviewCard';
-import { StoreReviewFilterSheet } from './StoreReviewFilterSheet';
 import { StoreReviewToolbar } from './StoreReviewToolbar';
 import { StoreScoreOverview } from './StoreScoreOverview';
 
@@ -41,8 +31,6 @@ type StoreDetailClientProps = {
   data: StoreDetailData | undefined;
   initialStatus: StoreDetailStatus;
   initialSheet: StoreDetailSheet | undefined;
-  initialSort: StoreDetailSort;
-  initialFilters: StoreDetailFilters;
   viewerRole: StoreDetailViewerRole;
 };
 
@@ -51,37 +39,97 @@ export function StoreDetailClient({
   data,
   initialStatus,
   initialSheet,
-  initialSort,
-  initialFilters,
   viewerRole,
 }: StoreDetailClientProps) {
   const router = useRouter();
   const [pageStatus, setPageStatus] = useState<StoreDetailStatus>(initialStatus);
   const [sheet, setSheet] = useState<StoreDetailSheet | undefined>(initialSheet);
-  const [sort, setSort] = useState<StoreDetailSort>(initialSort);
-  const [filters, setFilters] = useState<StoreDetailFilters>(initialFilters);
+
+  // 评价列表与分页相关状态
+  const [reviews, setReviews] = useState<StoreDetailReviewItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasPaginationError, setHasPaginationError] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const isLoadingReviewsRef = useRef(false);
+
+  const PAGE_SIZE = 10;
   const publishReturnTo = `/publish?storeId=${storeId}`;
+
+  const loadReviews = useCallback(
+    async (targetPage: number, isInitial = false) => {
+      if (isLoadingReviewsRef.current) {
+        return;
+      }
+      isLoadingReviewsRef.current = true;
+      setIsLoadingMore(true);
+      setHasPaginationError(false);
+
+      const result = await getStoreReviews(storeId, { page: targetPage, size: PAGE_SIZE }).finally(
+        () => {
+          isLoadingReviewsRef.current = false;
+          setIsLoadingMore(false);
+        },
+      );
+
+      if (!result.ok) {
+        setHasPaginationError(true);
+        if (isInitial) {
+          setPageStatus('error');
+        }
+        return;
+      }
+
+      const { list, hasMore: nextHasMore } = result.data;
+      setReviews((prev) => (isInitial ? list : [...prev, ...list]));
+      setHasMore(nextHasMore);
+      setPage(targetPage);
+
+      if (isInitial) {
+        if (list.length === 0) {
+          setPageStatus('empty_reviews');
+        } else {
+          setPageStatus('normal');
+        }
+      }
+    },
+    [storeId],
+  );
 
   // initialStatus 由服务端 searchParams 与数据可用性共同决定。当父组件因切换 URL 而重新渲染时，
   // 这里的 useEffect 把状态对齐回服务端意图，避免客户端旧状态盖住新意图。
-  // retry 等客户端推进状态也会被新的服务端意图覆盖；SSR 不应把已恢复页面回退到 error。
   useEffect(() => {
     setPageStatus(initialStatus);
-  }, [initialStatus]);
+    if (initialStatus !== 'unavailable' && initialStatus !== 'loading') {
+      void loadReviews(1, true);
+    }
+  }, [initialStatus, storeId, loadReviews]);
 
+  // 触底加载 IntersectionObserver 监听
   useEffect(() => {
-    setSort(initialSort);
-    setFilters(initialFilters);
-  }, [initialFilters, initialSort]);
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !hasMore || isLoadingMore || pageStatus !== 'normal' || hasPaginationError) {
+      return;
+    }
 
-  const visibleReviews = data ? applyStoreReviewSortAndFilters(data.reviews, sort, filters) : [];
-  const hasNoFilterMatches =
-    pageStatus === 'normal' &&
-    Boolean(data && data.reviews.length > 0) &&
-    visibleReviews.length === 0;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadReviews(page + 1, false);
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+    observer.observe(sentinel);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasMore, isLoadingMore, pageStatus, hasPaginationError, page, loadReviews]);
+
   const showShareAction = pageStatus !== 'unavailable';
   const totalReviewsCount = pageStatus === 'empty_reviews' ? 0 : (data?.reviewsCount ?? 0);
-  const visibleReviewsCount = pageStatus === 'empty_reviews' ? 0 : visibleReviews.length;
 
   const closeSheet = () => {
     setSheet(undefined);
@@ -102,36 +150,61 @@ export function StoreDetailClient({
     router.push(`/login?redirect=${encodeURIComponent(publishReturnTo)}`);
   };
 
-  const handleConfirmFilterSheet = (next: {
-    sort: StoreDetailSort;
-    filters: StoreDetailFilters;
-  }) => {
-    setSort(next.sort);
-    setFilters(next.filters);
-    setSheet(undefined);
-  };
-
-  const handleResetSortAndFilters = () => {
-    setSort(STORE_DETAIL_DEFAULT_SORT);
-    setFilters(STORE_DETAIL_DEFAULT_FILTERS);
+  const handleRetry = () => {
+    if (!data) {
+      window.location.reload();
+      return;
+    }
+    void loadReviews(1, true);
   };
 
   const renderReviews = () => {
     if (!data) {
       return null;
     }
-    if (pageStatus === 'empty_reviews' || data.reviews.length === 0) {
+    const reviewSectionCopy = copy.reviewSection;
+    if (pageStatus === 'empty_reviews' || (pageStatus !== 'loading' && reviews.length === 0)) {
       return <StoreDetailEmptyReviews />;
     }
-    if (hasNoFilterMatches) {
-      return <StoreDetailNoFilterMatches onReset={handleResetSortAndFilters} />;
-    }
+    const paginationFooterState = resolveStoreReviewPaginationFooterState({
+      hasMore,
+      hasPaginationError,
+      isLoadingMore,
+      reviewsCount: reviews.length,
+    });
     return (
-      <ul className="mt-2 divide-y divide-sy-border">
-        {visibleReviews.map((review) => (
-          <StoreReviewCard key={review.id} review={review} storeName={data.name} />
-        ))}
-      </ul>
+      <>
+        <ul className="mt-2 divide-y divide-sy-border">
+          {reviews.map((review) => (
+            <StoreReviewCard key={review.id} review={review} storeName={data.name} />
+          ))}
+        </ul>
+
+        {/* 分页加载指示器 */}
+        <div
+          className="mt-4 flex justify-center py-2 text-[12px] text-sy-text-placeholder"
+          ref={sentinelRef}
+        >
+          {paginationFooterState === 'loading' ? (
+            <div className="flex items-center gap-1.5" aria-live="polite">
+              <DotLoading color="primary" />
+              <span>{reviewSectionCopy.loadingMore}</span>
+            </div>
+          ) : null}
+
+          {paginationFooterState === 'error' ? (
+            <button
+              className="font-medium text-sy-primary transition-opacity active:opacity-70"
+              onClick={() => void loadReviews(page + 1, false)}
+              type="button"
+            >
+              {reviewSectionCopy.loadMoreFailed}
+            </button>
+          ) : null}
+
+          {paginationFooterState === 'end' ? <span>{reviewSectionCopy.endOfList}</span> : null}
+        </div>
+      </>
     );
   };
 
@@ -172,13 +245,7 @@ export function StoreDetailClient({
 
       {pageStatus === 'loading' ? <StoreDetailSkeleton /> : null}
 
-      {pageStatus === 'error' ? (
-        <StoreDetailErrorState
-          onRetry={() => {
-            setPageStatus(resolveStoreDetailStatus(data));
-          }}
-        />
-      ) : null}
+      {pageStatus === 'error' ? <StoreDetailErrorState onRetry={handleRetry} /> : null}
 
       {pageStatus === 'unavailable' ? <StoreDetailUnavailable /> : null}
 
@@ -187,28 +254,12 @@ export function StoreDetailClient({
           <StoreHeroSummary onGoReview={handleGoReview} store={data} />
           <StoreScoreOverview scoreOverview={data.scoreOverview} />
           <StoreInfoList info={data.info} />
-          <StoreHotTags tags={data.hotTags} />
           <section className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-4 py-3 shadow-sy-sm">
-            <StoreReviewToolbar
-              onOpenFilterSheet={() => {
-                setSheet('reviewFilter');
-              }}
-              showFilteredCount={!areDefaultStoreReviewFilters(filters)}
-              totalReviewsCount={totalReviewsCount}
-              visibleReviewsCount={visibleReviewsCount}
-            />
+            <StoreReviewToolbar totalReviewsCount={totalReviewsCount} />
             {renderReviews()}
           </section>
         </div>
       ) : null}
-
-      <StoreReviewFilterSheet
-        filters={filters}
-        onClose={closeSheet}
-        onConfirm={handleConfirmFilterSheet}
-        sort={sort}
-        visible={sheet === 'reviewFilter'}
-      />
 
       <GuestLoginSheet
         closeLabel={copy.guestLogin.closeLabel}

@@ -4,9 +4,9 @@ import { BadgeCheck, Heart, MessageCircle, Star, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
-import type { ReviewFeedItem } from '@/content/mock/mobile-home';
+import type { ProfileReviewItem } from '@/types/profile';
 
-export function MyReviewCard(props: { item: ReviewFeedItem; onDelete: (id: string) => void }) {
+export function MyReviewCard(props: { item: ProfileReviewItem; onDelete: (id: string) => void }) {
   const copy = appCopy.homePage.feed;
   const reviewsCopy = appCopy.profilePage.reviewsPage;
   const { item } = props;

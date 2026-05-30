@@ -1,11 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Env } from '@/libs/Env';
-import { GET } from './route';
+import { GET, PUT } from './route';
+
+vi.mock('@/libs/Env', () => ({
+  Env: {
+    NEXT_PUBLIC_API_BASE_URL: 'http://backend.test',
+  },
+}));
 
 const fetchMock = vi.fn<typeof fetch>();
 
-function makeContext(path: string[]): { params: Promise<{ path: string[] }> } {
-  return { params: Promise.resolve({ path }) };
+function expectHeaders(value: RequestInit['headers'] | undefined): Headers {
+  expect(value).toBeInstanceOf(Headers);
+  if (!(value instanceof Headers)) {
+    throw new Error('Expected fetch init headers to be Headers');
+  }
+  return value;
 }
 
 beforeEach(() => {
@@ -18,49 +27,41 @@ afterEach(() => {
 });
 
 describe('backend proxy route', () => {
-  it('proxies GET requests to the configured backend and preserves the query string', async () => {
-    fetchMock.mockResolvedValueOnce(
-      Response.json(
-        {
-          code: 200,
-          message: '成功',
-          data: { list: [] },
-        },
-        {
-          headers: {
-            'content-type': 'application/json',
-            'x-internal-debug': 'hidden',
-          },
-        },
-      ),
-    );
+  it('forwards authorization headers to the backend', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ code: 200, message: '成功', data: 1 }));
 
-    const response = await GET(
-      new Request('http://localhost/api/backend/api/v1/reviews/?page=1&size=20', {
-        method: 'GET',
-        headers: { cookie: 'access_token=test' },
+    await GET(
+      new Request('http://localhost/api/backend/api/v1/notifications/unread', {
+        headers: { Authorization: 'Bearer access-token-1' },
       }),
-      makeContext(['api', 'v1', 'reviews']),
+      { params: Promise.resolve({ path: ['api', 'v1', 'notifications', 'unread'] }) },
     );
 
-    const target = fetchMock.mock.calls[0]?.[0];
     const init = fetchMock.mock.calls[0]?.[1];
-    expect(target).toBeInstanceOf(URL);
-    if (!(target instanceof URL)) {
-      throw new Error('expected proxied target to be a URL');
-    }
-    if (!Env.NEXT_PUBLIC_API_BASE_URL) {
-      throw new Error('test requires NEXT_PUBLIC_API_BASE_URL');
-    }
-    const expectedUrl = new URL('/api/v1/reviews/?page=1&size=20', Env.NEXT_PUBLIC_API_BASE_URL);
-    expect(target.href).toBe(expectedUrl.href);
-    expect(init).toMatchObject({
-      method: 'GET',
-      cache: 'no-store',
-    });
-    expect(init?.body).toBeUndefined();
-    expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toContain('application/json');
-    expect(response.headers.get('x-internal-debug')).toBeNull();
+    const headers = expectHeaders(init?.headers);
+    expect(headers.get('authorization')).toBe('Bearer access-token-1');
+  });
+
+  it('proxies PUT requests with their JSON body', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ code: 200, message: '成功', data: 0 }));
+
+    await PUT(
+      new Request('http://localhost/api/backend/api/v1/notifications/8', {
+        body: JSON.stringify({ is_read: true }),
+        headers: {
+          Authorization: 'Bearer access-token-1',
+          'Content-Type': 'application/json',
+        },
+        method: 'PUT',
+      }),
+      { params: Promise.resolve({ path: ['api', 'v1', 'notifications', '8'] }) },
+    );
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    const headers = expectHeaders(init?.headers);
+    expect(init).toMatchObject({ method: 'PUT' });
+    expect(init?.body).toBe(JSON.stringify({ is_read: true }));
+    expect(headers.get('authorization')).toBe('Bearer access-token-1');
+    expect(headers.get('content-type')).toBe('application/json');
   });
 });

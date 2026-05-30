@@ -50,7 +50,7 @@ export function PublishConfirmDialog({
         <div
           aria-describedby={descriptionId}
           aria-labelledby={titleId}
-          className="w-full max-w-sm rounded-sy-xl bg-sy-bg-card p-5 text-center shadow-sy-md"
+          className="w-full max-w-sm rounded-sy-xl bg-sy-bg-card p-5 text-center shadow-sy-lg ring-1 ring-sy-border"
           role="dialog"
         >
           <div className="mx-auto mb-3 size-14">
@@ -70,7 +70,7 @@ export function PublishConfirmDialog({
             {copy.description}
           </p>
 
-          <dl className="mt-4 grid grid-cols-1 gap-2 rounded-sy-md bg-sy-bg p-3 text-left text-[12px] text-sy-text-secondary">
+          <dl className="mt-4 grid grid-cols-1 gap-2 rounded-sy-lg bg-sy-bg p-3 text-left text-[12px] text-sy-text-secondary ring-1 ring-sy-border">
             <SummaryRow label={copy.summaryStoreLabel} value={storeName} />
             <SummaryRow
               label={copy.summaryRatingLabel}

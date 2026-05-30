@@ -8,6 +8,17 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   reactStrictMode: true,
+  images: {
+    // 联调期对象存储域名（评价图片）。生产换正式 CDN 时需更新此处。
+    remotePatterns: [
+      {
+        protocol: 'http',
+        hostname: '192.168.10.7',
+        port: '9000',
+        pathname: '/**',
+      },
+    ],
+  },
   reactCompiler: process.env.NODE_ENV === 'production',
   logging: {
     browserToTerminal: process.env.BROWSER_TO_TERMINAL_DISABLED !== 'true',

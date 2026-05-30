@@ -1,30 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_STORE_DETAIL } from '@/content/mock/store-detail';
 import {
-  applyStoreReviewSortAndFilters,
-  areDefaultStoreReviewFilters,
-  parseStoreDetailFilters,
+  resolveStoreReviewPaginationFooterState,
   parseStoreDetailSheet,
-  parseStoreDetailSort,
   parseStoreDetailStatus,
   parseStoreDetailViewerRole,
   resolveStoreDetailStatus,
-  STORE_DETAIL_DEFAULT_FILTERS,
 } from './store-detail-state';
-import type { StoreDetailFilters } from './store-detail-state';
-
-type SampleReview = {
-  id: string;
-  verified: boolean;
-  images: string[];
-  isLatest?: boolean;
-};
-
-const sampleReviews: SampleReview[] = [
-  { id: 'r1', verified: true, images: ['a'], isLatest: true },
-  { id: 'r2', verified: false, images: ['b', 'c'] },
-  { id: 'r3', verified: true, images: [] },
-];
 
 describe('parseStoreDetailStatus', () => {
   it('returns the value when it matches a known status', () => {
@@ -54,9 +36,8 @@ describe('parseStoreDetailViewerRole', () => {
 });
 
 describe('parseStoreDetailSheet', () => {
-  it('keeps login and reviewFilter sheets', () => {
+  it('keeps login sheet', () => {
     expect(parseStoreDetailSheet('login')).toBe('login');
-    expect(parseStoreDetailSheet('reviewFilter')).toBe('reviewFilter');
   });
 
   it('rejects unknown sheet keys', () => {
@@ -65,37 +46,10 @@ describe('parseStoreDetailSheet', () => {
   });
 });
 
-describe('parseStoreDetailSort', () => {
-  it('keeps supported sort values', () => {
-    expect(parseStoreDetailSort('综合')).toBe('综合');
-    expect(parseStoreDetailSort('最新')).toBe('最新');
-  });
-
-  it('rejects unsupported sort values', () => {
-    expect(parseStoreDetailSort('热度')).toBeUndefined();
-    expect(parseStoreDetailSort()).toBeUndefined();
-  });
-});
-
-describe('parseStoreDetailFilters', () => {
-  it('enables filters only for accepted truthy query values', () => {
-    expect(parseStoreDetailFilters({ hasImage: '1', verifiedOnly: 'true' })).toEqual({
-      hasImage: true,
-      verifiedOnly: true,
-    });
-  });
-
-  it('treats other query values as disabled filters', () => {
-    expect(parseStoreDetailFilters({ hasImage: '0', verifiedOnly: 'false' })).toEqual(
-      STORE_DETAIL_DEFAULT_FILTERS,
-    );
-    expect(parseStoreDetailFilters({})).toEqual(STORE_DETAIL_DEFAULT_FILTERS);
-  });
-});
-
 describe('resolveStoreDetailStatus', () => {
   const baseData = MOCK_STORE_DETAIL;
   const emptyData = { ...MOCK_STORE_DETAIL, reviews: [] };
+  const emptyCountData = { ...MOCK_STORE_DETAIL, reviewsCount: 0, reviews: undefined };
 
   it('honors the explicit query status when provided', () => {
     expect(resolveStoreDetailStatus(baseData, 'loading')).toBe('loading');
@@ -114,56 +68,57 @@ describe('resolveStoreDetailStatus', () => {
     expect(resolveStoreDetailStatus(emptyData)).toBe('empty_reviews');
   });
 
+  it('falls back to empty_reviews when reviewsCount is 0', () => {
+    expect(resolveStoreDetailStatus(emptyCountData)).toBe('empty_reviews');
+  });
+
   it('falls back to normal when reviews exist', () => {
     expect(resolveStoreDetailStatus(baseData)).toBe('normal');
   });
 });
 
-describe('applyStoreReviewSortAndFilters', () => {
-  it('returns the original order with default filters and 综合 sort', () => {
-    const result = applyStoreReviewSortAndFilters(
-      sampleReviews,
-      '综合',
-      STORE_DETAIL_DEFAULT_FILTERS,
-    );
-    expect(result.map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
+describe('resolveStoreReviewPaginationFooterState', () => {
+  it('shows only the loading state while fetching more reviews', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: false,
+        hasPaginationError: false,
+        isLoadingMore: true,
+        reviewsCount: 1,
+      }),
+    ).toBe('loading');
   });
 
-  it('moves the latest review to the front when sorting by 最新', () => {
-    const result = applyStoreReviewSortAndFilters(
-      sampleReviews,
-      '最新',
-      STORE_DETAIL_DEFAULT_FILTERS,
-    );
-    expect(result[0]?.id).toBe('r1');
+  it('shows the retry state when pagination fails', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: true,
+        hasPaginationError: true,
+        isLoadingMore: false,
+        reviewsCount: 1,
+      }),
+    ).toBe('error');
   });
 
-  it('drops reviews without images when hasImage filter is on', () => {
-    const filters: StoreDetailFilters = { hasImage: true, verifiedOnly: false };
-    const result = applyStoreReviewSortAndFilters(sampleReviews, '综合', filters);
-    expect(result.map((r) => r.id)).toEqual(['r1', 'r2']);
+  it('shows the end state only when reviews exist and there is no next page', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: false,
+        hasPaginationError: false,
+        isLoadingMore: false,
+        reviewsCount: 1,
+      }),
+    ).toBe('end');
   });
 
-  it('drops unverified reviews when verifiedOnly filter is on', () => {
-    const filters: StoreDetailFilters = { hasImage: false, verifiedOnly: true };
-    const result = applyStoreReviewSortAndFilters(sampleReviews, '综合', filters);
-    expect(result.map((r) => r.id)).toEqual(['r1', 'r3']);
-  });
-
-  it('combines hasImage and verifiedOnly filters orthogonally', () => {
-    const filters: StoreDetailFilters = { hasImage: true, verifiedOnly: true };
-    const result = applyStoreReviewSortAndFilters(sampleReviews, '综合', filters);
-    expect(result.map((r) => r.id)).toEqual(['r1']);
-  });
-});
-
-describe('areDefaultStoreReviewFilters', () => {
-  it('detects the default filter snapshot', () => {
-    expect(areDefaultStoreReviewFilters(STORE_DETAIL_DEFAULT_FILTERS)).toBe(true);
-  });
-
-  it('flags a non-default filter snapshot', () => {
-    expect(areDefaultStoreReviewFilters({ hasImage: true, verifiedOnly: false })).toBe(false);
-    expect(areDefaultStoreReviewFilters({ hasImage: false, verifiedOnly: true })).toBe(false);
+  it('hides the footer when there is no pagination state to show', () => {
+    expect(
+      resolveStoreReviewPaginationFooterState({
+        hasMore: true,
+        hasPaginationError: false,
+        isLoadingMore: false,
+        reviewsCount: 1,
+      }),
+    ).toBe('idle');
   });
 });

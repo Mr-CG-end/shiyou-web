@@ -3,7 +3,7 @@ title: 登录注册模块阶段计划
 status: in_progress
 owner: frontend
 scope: plans
-updated: 2026-05-25
+updated: 2026-05-26
 ---
 
 > 登录注册旧 mock route 已在真实接口接入后清理；当前联调以 `.env.local` / `NEXT_PUBLIC_API_BASE_URL` 指向的测试环境和 `/api/backend` 同源代理为准。
@@ -31,15 +31,15 @@ updated: 2026-05-25
 - 真实认证基础链路已接入：`src/libs/api/auth.ts` 使用 `/api/v1/graph_captcha`、`/api/v1/graph_captcha/validator`、`/api/v1/sms_captcha`、`/api/v1/auth/login_sms`、`/api/v1/auth/login_password`、`/api/v1/auth/refresh`；`src/libs/auth/device.ts` 负责生成并持久化前端 `device_id`。
 - `CaptchaDialog` 已从点击式 mock 验证切换为前端自控的滑块 / 拼图验证；验证码登录场景下，每次点击「获取验证码」都会先打开人机验证，验证通过后才请求短信验证码。
 - 本地开发已新增同源后端代理 `src/app/api/backend/[...path]/route.ts`，用于把浏览器请求转发到 `NEXT_PUBLIC_API_BASE_URL`，避免测试环境 CORS 并保留 Cookie 刷新 token 通道。
+- 移动 H5 真机验收已完成：iPhone 视口下 `/login?tab=code`、`/login?tab=password` 与带 `redirect` 的入口 UI 与交互符合 spec，键盘弹起不遮挡输入与主按钮，自控滑块 / 拼图手势可用，封禁与人机验证弹窗层级正常，console 无关键运行时错误。
 
 ## 待完成项
 
 需要后续补齐的前端工作：
 
 - 登录态已从 localStorage 临时实现切换为内存 session；当前登录接口只保存 `AccessToken` / `AccessTokenExpire`，用户资料后续由个人中心接口单独获取。后续仍需接入后端登出接口，用于清理 HttpOnly refresh token Cookie。
-- 获取测试短信验证码方式，补齐真实验证码登录成功态和登录后回跳验收；密码登录成功态已可用测试账号覆盖。
+- 补齐登出流程：后端需提供清理 `refresh_token` HttpOnly Cookie 的登出接口，前端再把 `clearSession()` 与真实登出请求串起来。
 - `/api/v1/auth/refresh` 已按 Cookie 通道验通：登录响应会写入 `refresh_token` Cookie，使用 `localhost` 域名调用刷新接口可返回新的 `AccessToken`。注意当前后端 Cookie 为 `Domain=localhost`，用 `127.0.0.1` 访问时浏览器不会保存该 Cookie。
-- 补充移动 H5 验收记录：iPhone 视口截图、console 检查、tab 切换、倒计时、人机验证、封禁弹窗和登录后回跳。
 
 明确不属于本仓库实现范围：
 
@@ -89,7 +89,7 @@ updated: 2026-05-25
 - 扩展 `src/libs/api/auth.test.ts`，覆盖 2107、2108、2109、2110 后端错误码到前端错误码的映射。
 - 旧 route 契约测试随 mock-only route 清理移除，真实接口路径、请求字段和错误映射由 `src/libs/api/auth.test.ts` 覆盖。
 
-### Phase 3：真实认证契约对接（进行中，2026-05-23）
+### Phase 3：真实认证契约对接（核心完成，2026-05-25）
 
 目标：把当前前端联调用 mock 接口替换为真实后端契约。
 
@@ -115,7 +115,7 @@ updated: 2026-05-25
 - `POST /api/v1/auth/login_password` 路径存在。请求 `{ phone, password, device_id }`；当前测试账号 `17656192728 + 123456` 返回 `{"code":200,"message":"成功"}`，并返回 `data.AccessToken` / `data.AccessTokenExpire=900`。错误密码仍返回 `{"code":2102,"message":"手机号或密码错误"}`。
 - `POST /api/v1/auth/refresh` 是真实刷新 token 路径；Apifox 文档显示从 Cookie 参数 `refresh_token` 读取，而非前端 body `{ token, device_id }`。当前用 `localhost:3001` 登录后同一会话调用 refresh 返回 `{"code":200,"message":"成功"}` 并带新的 `AccessToken`；用 `127.0.0.1:3001` 会因 Cookie `Domain=localhost` 不匹配而无法保存 Cookie，refresh 返回 `401` 与 `{"code":10004,"message":"登录身份已过期"}`。
 - 当前测试环境错误码包括 `2001` 图形验证码校验失败、`2007` 需要人机验证、`2005` 短信验证码错误或过期、`2102` 手机号或密码错误、`10004` 登录身份过期，和前端 adapter 现有 `2101-2110` 映射不完全一致。`2002` 为 `CodeGraphCaptchaDeviceIDNotNeed`，含义是图形化验证身份凭证存在、不需要人机验证；前端将其映射为 `captcha_not_needed` 后直接继续当前登录流程。
-- 结论：真实 API 基础适配已经开始落地，不能只改 base URL。已改 `src/libs/api/auth.ts` 的路径、成功码、错误码、字段映射，已替换 `CaptchaDialog` 为滑块 / 拼图式图形验证码，并将 refresh 改为 Cookie 模式。完整成功链路仍需要后端提供可成功登录的测试手机号 / 密码或短信验证码方式。
+- 结论：真实 API 基础适配已经落地，不能只改 base URL。已改 `src/libs/api/auth.ts` 的路径、成功码、错误码、字段映射，已替换 `CaptchaDialog` 为滑块 / 拼图式图形验证码，并将 refresh 改为 Cookie 模式。验证码登录、密码登录和 refresh Cookie 成功链路已有测试样例；登出清理 Cookie 仍需后端接口配套。
 
 执行记录（2026-05-23）：
 
@@ -136,7 +136,24 @@ updated: 2026-05-25
 - `pnpm run check:types`
 - 浏览器验收：在 `http://127.0.0.1:3000/login?tab=code` 输入 `13800000000` 后点击「获取验证码」，先弹出「人机验证」对话框；通过本地代理成功加载真实测试环境返回的滑块 / 拼图题目。为避免触发真实短信发送，本轮未代替用户完成滑块验证。
 
-### Phase 4：移动 H5 真机验收
+执行记录（2026-05-25）：
+
+- 密码登录成功样例确认：`17656192728 + 123456` 返回 `{"code":200,"message":"成功"}`，并返回 `AccessToken` / `AccessTokenExpire=900`。
+- Refresh Token Cookie 链路确认：使用 `localhost:3001` 登录后，同一会话调用 `/api/v1/auth/refresh` 返回 `{"code":200,"message":"成功"}` 和新的 `AccessToken`；使用 `127.0.0.1:3001` 会因后端 Cookie `Domain=localhost` 不匹配而失败。
+- `src/libs/auth/session.ts` 从 token-only localStorage 临时实现切换为内存 access-token session，并通过 `restoreSession()` 使用 refresh-token Cookie 恢复短期 token。
+- `CaptchaDialog` 改为前端自控滑块 / 拼图，移除 `go-captcha-react` 依赖；按钮与拼图块使用同一坐标，避免滑动速度不一致。
+- `2002 CodeGraphCaptchaDeviceIDNotNeed` 映射为 `captcha_not_needed`，不再误触发重复人机验证。
+- 新增跨 tab 共用手机号状态，验证码登录与密码登录之间切换时保留手机号输入。
+- 已提交并推送登录模块相关改动：`cac1905 feat(登录): 接入真实认证与 Cookie 会话` -> `origin/feat/chenhao`。
+
+验证记录（2026-05-25）：
+
+- `pnpm run test -- src/libs/auth/session.test.ts src/libs/api/auth.test.ts src/libs/auth/redirect.test.ts "src/app/(auth)/login/_components/auth-error-actions.test.ts" "src/app/(auth)/login/_components/auth-tabs.test.ts" "src/app/(auth)/login/_components/auth-phone.test.ts"`：6 files passed，30 tests passed。
+- `pnpm run check:types`
+- `git diff --cached --check`
+- 浏览器验收：`http://127.0.0.1:3001/login?tab=code` 可正常渲染；验证码弹窗按钮与拼图块 DOM 坐标已对齐；登录页异步恢复 session 后不会空白。
+
+### Phase 4：移动 H5 真机验收（已完成，2026-05-26）
 
 目标：确认登录注册页面在移动 H5 真机或真机视口下可用，仅保留桌面 dev 和 Vitest 无法验证的项。
 
@@ -154,6 +171,14 @@ updated: 2026-05-25
 - 保留截图或记录验收结论。
 - 记录所有影响用户完成登录 / 注册的阻塞问题，并进入后续修复任务。
 
+执行记录（2026-05-26）：
+
+- iPhone 视口下逐项核对 `/login?tab=code`、`/login?tab=password` 与带 `redirect` 的入口；UI spec 关键视觉（背景、圆角面板、tab、输入框、主按钮、协议区、游客入口、安全提示）符合 `docs/design/auth-login-register/ui-spec.md`。
+- 键盘弹起场景：输入框、主按钮、协议勾选区均未被遮挡。
+- antd-mobile 封禁弹窗与人机验证滑块 / 拼图弹窗在小屏的层级、可关闭性与拖动手势可用。
+- 浏览器 console 无关键运行时错误，仅有 antd-mobile `@use-gesture` 关于 `touch-action` 的开发期建议（不影响真机手势）。
+- 未发现影响用户完成登录 / 注册的阻塞问题。
+
 ## 当前优先级
 
-Phase 1 和 Phase 2 已完成，Phase 3 已进入真实接口适配和浏览器联调。当前已具备密码登录成功样例，并已用 `localhost` 验通 refresh token Cookie 成功链路；前端已把登录态从 token-only localStorage 临时方案切换为内存 session + refresh Cookie 恢复。仍需要后端补充短信验证码成功验证方式和登出清理 Cookie 接口，旧 mock route 已清理，仅保留文档历史记录和单元测试中的 fetch mock。
+Phase 1 至 Phase 4 已全部完成，Phase 3 真实认证核心接入已推送到 `origin/feat/chenhao`，Phase 4 移动 H5 真机验收已通过。当前验证码登录、密码登录、refresh Cookie、错误码映射、图形验证码、内存 session 与移动端 UX 均已具备实现、测试覆盖与真机记录。仅剩等待后端提供登出清理 `refresh_token` Cookie 的接口，再把 `clearSession()` 与真实登出请求串起来。

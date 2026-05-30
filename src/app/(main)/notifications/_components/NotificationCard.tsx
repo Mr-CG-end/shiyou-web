@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react';
 import { appCopy } from '@/content/copy';
-import { isClickableType } from '@/content/mock/notifications';
+import { getNotificationHref } from '@/content/mock/notifications';
 import type { Notification } from '@/content/mock/notifications';
 import { NotificationTypeIcon } from './NotificationTypeIcon';
 
@@ -12,7 +12,7 @@ type Props = {
 };
 
 export function NotificationCard({ notification, onClick }: Props) {
-  const clickable = isClickableType(notification.type);
+  const clickable = getNotificationHref(notification.type, notification.related_id) !== null;
   const ariaLabel = clickable
     ? appCopy.notificationsPage.cardEnterAriaLabel(notification.title)
     : notification.title;
