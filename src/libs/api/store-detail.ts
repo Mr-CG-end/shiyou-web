@@ -14,7 +14,7 @@ export type BackendShopDetail = {
   name: string;
   shopScope: number; // 1-校内，2-校外
   schoolId: number | null;
-  internalShopType: number; // 1食堂 2商业店铺 3摊位 4其他
+  internalShopType: number | null; // 1食堂 2商业店铺 3摊位 4其他；校外店铺可为空
   categories: string[] | null;
   address: string;
   locationNote: string | null;
@@ -89,7 +89,7 @@ function isBackendShopDetail(value: unknown): value is BackendShopDetail {
     typeof value.id === 'number' &&
     typeof value.name === 'string' &&
     typeof value.shopScope === 'number' &&
-    typeof value.internalShopType === 'number' &&
+    (typeof value.internalShopType === 'number' || value.internalShopType === null) &&
     typeof value.address === 'string' &&
     typeof value.effectiveReviewCount === 'number' &&
     typeof value.status === 'number' &&
@@ -113,7 +113,7 @@ function isBackendShopReviewItem(value: unknown): value is BackendShopReviewItem
   );
 }
 
-function resolveScopeLabel(scope: number, type: number): string {
+function resolveScopeLabel(scope: number, type: number | null): string {
   const scopePrefix = scope === 1 ? '校内' : '校外';
   if (scope !== 1) {
     return scopePrefix;
@@ -124,7 +124,7 @@ function resolveScopeLabel(scope: number, type: number): string {
     3: '摊位',
     4: '其他',
   };
-  const typeText = typeMap[type] ?? '店铺';
+  const typeText = type === null ? '店铺' : (typeMap[type] ?? '店铺');
   return `${scopePrefix} · ${typeText}`;
 }
 
@@ -150,6 +150,7 @@ function mapBackendShopDetail(detail: BackendShopDetail): StoreDetailData {
     openHours: detail.businessHours ?? '',
     verified: detail.confirmStatus === 1,
     primaryImageUrl,
+    hasPrimaryImage: imageUrls.length > 0,
     thumbnailUrls,
     scoreOverview: {
       rating: detail.avgScore,

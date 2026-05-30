@@ -1,5 +1,6 @@
 'use client';
 
+import { ImageViewer } from 'antd-mobile';
 import { BadgeCheck, Heart, MessageCircle, Star, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -63,13 +64,27 @@ export function MyReviewCard(props: { item: ProfileReviewItem; onDelete: (id: st
                 className="relative aspect-square overflow-hidden rounded-sy-md bg-sy-primary-light"
                 key={image.src}
               >
-                <Image
-                  alt={copy.imageAltTemplate(item.storeName, index + 1)}
-                  className="object-cover"
-                  fill
-                  sizes="(max-width: 448px) 30vw, 130px"
-                  src={image.src}
-                />
+                <button
+                  aria-label={copy.imageAltTemplate(item.storeName, index + 1)}
+                  className="absolute inset-0 block h-full w-full text-left active:opacity-90"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ImageViewer.Multi.show({
+                      images: item.images.map((img) => img.src),
+                      defaultIndex: index,
+                    });
+                  }}
+                  type="button"
+                >
+                  <Image
+                    alt={copy.imageAltTemplate(item.storeName, index + 1)}
+                    className="object-cover"
+                    fill
+                    sizes="(max-width: 448px) 30vw, 130px"
+                    src={image.src}
+                  />
+                </button>
               </li>
             ))}
           </ul>

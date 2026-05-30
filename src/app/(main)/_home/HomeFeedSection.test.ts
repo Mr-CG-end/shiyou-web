@@ -59,6 +59,15 @@ vi.mock('./useReviewInteractionGuard', () => ({
   }),
 }));
 
+vi.mock('antd-mobile', () => ({
+  ImageViewer: {
+    Multi: {
+      show: vi.fn(),
+    },
+    show: vi.fn(),
+  },
+}));
+
 describe('HomeFeedSection', () => {
   it('renders the homepage empty-feed illustration when there are no reviews', () => {
     const html = renderToStaticMarkup(createElement(HomeFeedSection));

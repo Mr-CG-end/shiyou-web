@@ -10,6 +10,15 @@ vi.mock('./useReviewInteractionGuard', () => ({
   }),
 }));
 
+vi.mock('antd-mobile', () => ({
+  ImageViewer: {
+    Multi: {
+      show: vi.fn(),
+    },
+    show: vi.fn(),
+  },
+}));
+
 const reviewItem: ReviewFeedItem = {
   id: 'review-1',
   storeName: '紫荆园川菜馆',

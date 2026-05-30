@@ -1,5 +1,6 @@
 'use client';
 
+import { ImageViewer } from 'antd-mobile';
 import { BadgeCheck, MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -88,15 +89,29 @@ export function HomeReviewCard(props: { item: ReviewCardItem; showDistance?: boo
                 className="relative aspect-[4/3] overflow-hidden rounded-sy-md bg-sy-primary-light"
                 key={image.src}
               >
-                <Image
-                  alt={copy.imageAltTemplate(item.storeName, index + 1)}
-                  className="object-cover"
-                  fill
-                  sizes="(max-width: 448px) 30vw, 130px"
-                  src={image.src}
-                />
+                <button
+                  aria-label={copy.imageAltTemplate(item.storeName, index + 1)}
+                  className="absolute inset-0 block h-full w-full text-left active:opacity-90"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ImageViewer.Multi.show({
+                      images: item.images.map((img) => img.src),
+                      defaultIndex: index,
+                    });
+                  }}
+                  type="button"
+                >
+                  <Image
+                    alt={copy.imageAltTemplate(item.storeName, index + 1)}
+                    className="object-cover"
+                    fill
+                    sizes="(max-width: 448px) 30vw, 130px"
+                    src={image.src}
+                  />
+                </button>
                 {image.badge ? (
-                  <span className="absolute bottom-1 left-1 inline-flex items-center rounded-sy-full bg-sy-primary px-1.5 py-0.5 text-[10px] font-medium text-sy-primary-foreground">
+                  <span className="pointer-events-none absolute bottom-1 left-1 inline-flex items-center rounded-sy-full bg-sy-primary px-1.5 py-0.5 text-[10px] font-medium text-sy-primary-foreground">
                     {image.badge}
                   </span>
                 ) : null}
