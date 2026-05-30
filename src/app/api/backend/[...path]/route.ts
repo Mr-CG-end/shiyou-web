@@ -80,6 +80,9 @@ async function proxyBackendRequest(
   const { path } = await context.params;
   const target = buildBackendUrl(path, request.url, Env.NEXT_PUBLIC_API_BASE_URL);
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
   try {
     const forwardBody = await readForwardBody(request, method);
     const response = await fetch(target, {
@@ -87,13 +90,18 @@ async function proxyBackendRequest(
       headers: buildRequestHeaders(request),
       ...(forwardBody === undefined ? {} : { body: forwardBody }),
       cache: 'no-store',
+      signal: controller.signal,
     });
 
-    return new Response(await response.arrayBuffer(), {
+    const buffer = await response.arrayBuffer();
+    clearTimeout(timeoutId);
+
+    return new Response(buffer, {
       status: response.status,
       headers: buildResponseHeaders(response),
     });
   } catch {
+    clearTimeout(timeoutId);
     return Response.json(
       {
         code: 500,
