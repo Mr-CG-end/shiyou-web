@@ -50,6 +50,24 @@ function backendProxyUnavailable(): Response {
   );
 }
 
+function readForwardBody(
+  request: Request,
+  method: 'GET' | 'POST' | 'PUT',
+): Promise<BodyInit> | undefined {
+  if (method === 'POST') {
+    const contentType = request.headers.get('content-type') ?? '';
+    if (contentType.includes('multipart/form-data')) {
+      // POST 可能携带 multipart/form-data 二进制（如评价图片上传），按字节透传避免被当文本破坏。
+      return request.arrayBuffer();
+    }
+    return request.text();
+  }
+  if (method === 'PUT') {
+    return request.text();
+  }
+  return undefined;
+}
+
 async function proxyBackendRequest(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
@@ -63,10 +81,11 @@ async function proxyBackendRequest(
   const target = buildBackendUrl(path, request.url, Env.NEXT_PUBLIC_API_BASE_URL);
 
   try {
+    const forwardBody = await readForwardBody(request, method);
     const response = await fetch(target, {
       method,
       headers: buildRequestHeaders(request),
-      ...(method === 'POST' || method === 'PUT' ? { body: await request.text() } : {}),
+      ...(forwardBody === undefined ? {} : { body: forwardBody }),
       cache: 'no-store',
     });
 

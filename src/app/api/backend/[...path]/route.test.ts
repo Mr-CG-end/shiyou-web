@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET, PUT } from './route';
+import { GET, PUT, POST } from './route';
 
 vi.mock('@/libs/Env', () => ({
   Env: {
@@ -63,5 +63,54 @@ describe('backend proxy route', () => {
     expect(init?.body).toBe(JSON.stringify({ is_read: true }));
     expect(headers.get('authorization')).toBe('Bearer access-token-1');
     expect(headers.get('content-type')).toBe('application/json');
+  });
+
+  it('proxies standard JSON POST requests with their text body', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ code: 200, message: '成功', data: { token: 'new-token' } }),
+    );
+
+    await POST(
+      new Request('http://localhost/api/backend/api/v1/auth/refresh', {
+        body: JSON.stringify({}),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ path: ['api', 'v1', 'auth', 'refresh'] }) },
+    );
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    const headers = expectHeaders(init?.headers);
+    expect(init).toMatchObject({ method: 'POST' });
+    expect(init?.body).toBe(JSON.stringify({}));
+    expect(headers.get('content-type')).toBe('application/json');
+  });
+
+  it('proxies multipart/form-data POST requests with their arrayBuffer body', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ code: 200, message: '成功', data: { url: 'img-url' } }),
+    );
+
+    const boundary = '----WebKitFormBoundarytest';
+    const bodyContent = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="test.png"\r\nContent-Type: image/png\r\n\r\ndata\r\n--${boundary}--`;
+
+    await POST(
+      new Request('http://localhost/api/backend/api/v1/reviews/image', {
+        body: bodyContent,
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        },
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ path: ['api', 'v1', 'reviews', 'image'] }) },
+    );
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    const headers = expectHeaders(init?.headers);
+    expect(init).toMatchObject({ method: 'POST' });
+    expect(init?.body).toBeInstanceOf(ArrayBuffer);
+    expect(headers.get('content-type')).toContain('multipart/form-data');
   });
 });
