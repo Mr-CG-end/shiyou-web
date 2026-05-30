@@ -23,6 +23,7 @@ import {
   canAutoLoadSearchMore,
   getNextSearchPage,
 } from './search-pagination';
+import { shouldShowSearchSuggestions } from './search-visibility';
 
 const SEARCH_PATH = '/search';
 const DEFAULT_RESULT_TYPE: SearchResultType = 'posts';
@@ -292,7 +293,7 @@ export default function SearchPage() {
         onSearch={handleSearch}
       />
 
-      {status === 'suggestions' && (
+      {shouldShowSearchSuggestions(status) && (
         <SearchSuggestions
           onClear={handleClearHistory}
           onSelect={handleSearch}
@@ -307,17 +308,7 @@ export default function SearchPage() {
           <div className="flex-1">
             {status === 'loading' && <SearchLoadingSkeleton resultType={resultType} />}
 
-            {status === 'empty' && (
-              <>
-                <SearchEmptyState />
-                <SearchSuggestions
-                  onClear={handleClearHistory}
-                  onSelect={handleSearch}
-                  recentSearches={recentSearches}
-                  showIllustration={false}
-                />
-              </>
-            )}
+            {status === 'empty' && <SearchEmptyState />}
 
             {status === 'error' && <SearchErrorState onRetry={handleRetry} />}
 

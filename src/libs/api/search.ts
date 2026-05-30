@@ -154,12 +154,14 @@ export async function getSearchResults(query: SearchQuery): Promise<AuthApiResul
   }
 
   if (query.tab === 'shop') {
-    return isBackendSearchShopTab(data.shop_tab)
-      ? { ok: true, data: mapShopTab(data.shop_tab) }
-      : makeUnknownError();
+    if (isBackendSearchShopTab(data.shop_tab)) {
+      return { ok: true, data: mapShopTab(data.shop_tab) };
+    }
+    return makeUnknownError();
   }
 
-  return isBackendReviewListData(data.review_tab)
-    ? { ok: true, data: mapReviewTab(data.review_tab) }
-    : makeUnknownError();
+  if (isBackendReviewListData(data.review_tab)) {
+    return { ok: true, data: mapReviewTab(data.review_tab) };
+  }
+  return makeUnknownError();
 }
