@@ -79,47 +79,49 @@ export function HomeReviewCard(props: { item: ReviewCardItem; showDistance?: boo
             ) : null}
           </div>
         </header>
-
-        <p className="mt-4 line-clamp-2 text-[13px] leading-6 text-sy-text">{item.body}</p>
-
-        {item.images.length > 0 ? (
-          <ul className="mt-3 grid grid-cols-3 gap-1.5">
-            {item.images.map((image, index) => (
-              <li
-                className="relative aspect-[4/3] overflow-hidden rounded-sy-md bg-sy-primary-light"
-                key={image.src}
-              >
-                <button
-                  aria-label={copy.imageAltTemplate(item.storeName, index + 1)}
-                  className="absolute inset-0 block h-full w-full text-left active:opacity-90"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    ImageViewer.Multi.show({
-                      images: item.images.map((img) => img.src),
-                      defaultIndex: index,
-                    });
-                  }}
-                  type="button"
-                >
-                  <Image
-                    alt={copy.imageAltTemplate(item.storeName, index + 1)}
-                    className="object-cover"
-                    fill
-                    sizes="(max-width: 448px) 30vw, 130px"
-                    src={image.src}
-                  />
-                </button>
-                {image.badge ? (
-                  <span className="pointer-events-none absolute bottom-1 left-1 inline-flex items-center rounded-sy-full bg-sy-primary px-1.5 py-0.5 text-[10px] font-medium text-sy-primary-foreground">
-                    {image.badge}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </Link>
+
+      <Link className="block" href={`/review/${item.id}`}>
+        <p className="mt-4 line-clamp-2 text-[13px] leading-6 text-sy-text">{item.body}</p>
+      </Link>
+
+      {item.images.length > 0 ? (
+        <ul className="mt-3 grid grid-cols-3 gap-1.5">
+          {item.images.map((image, index) => (
+            <li
+              className="relative aspect-[4/3] overflow-hidden rounded-sy-md bg-sy-primary-light"
+              key={image.src}
+            >
+              <button
+                aria-label={copy.imageAltTemplate(item.storeName, index + 1)}
+                className="absolute inset-0 block h-full w-full text-left active:opacity-90"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  ImageViewer.Multi.show({
+                    images: item.images.map((img) => img.src),
+                    defaultIndex: index,
+                  });
+                }}
+                type="button"
+              >
+                <Image
+                  alt={copy.imageAltTemplate(item.storeName, index + 1)}
+                  className="object-cover"
+                  fill
+                  sizes="(max-width: 448px) 30vw, 130px"
+                  src={image.src}
+                />
+              </button>
+              {image.badge ? (
+                <span className="pointer-events-none absolute bottom-1 left-1 inline-flex items-center rounded-sy-full bg-sy-primary px-1.5 py-0.5 text-[10px] font-medium text-sy-primary-foreground">
+                  {image.badge}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <footer className="mt-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">

@@ -24,6 +24,11 @@ const backendReview = {
   environment_score: 4.6,
   service_score: 4.5,
   avg_price: 65,
+  cover_image: 'http://img/review-cover.webp',
+  images: [
+    { id: 2, url: 'http://img/review-b.webp', sort_order: 2 },
+    { id: 1, url: 'http://img/review-a.webp', sort_order: 1 },
+  ],
   tags: [
     { id: 4, name: '环境不错' },
     { id: 5, name: '会再来' },
@@ -115,13 +120,13 @@ describe('home API adapter', () => {
             id: '2',
             storeName: '紫荆园川菜馆',
             storeType: '川菜',
-            storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
+            storeThumb: 'http://img/review-cover.webp',
             distanceMeters: 613_132,
             verified: true,
             rating: 4.7,
             pricePerPerson: '65',
             body: '川菜很正宗，麻辣适中，价格也划算！推荐水煮鱼。',
-            images: [],
+            images: [{ src: 'http://img/review-a.webp' }, { src: 'http://img/review-b.webp' }],
             author: {
               name: '用户小红',
               avatar: '/assets/mock/mobile-home/avatars/avatar-author-girl.webp',
@@ -191,6 +196,8 @@ describe('home API adapter', () => {
       ...backendReview,
       shop: shopWithoutDistance,
       tags: undefined,
+      cover_image: undefined,
+      images: undefined,
     };
     fetchMock.mockResolvedValueOnce(
       backendReviewsResponse({
@@ -211,7 +218,9 @@ describe('home API adapter', () => {
     expect(result.data.feedItems).toHaveLength(1);
     expect(result.data.feedItems[0]).toMatchObject({
       distanceMeters: 0,
+      images: [],
       keyTags: [],
+      storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
     });
   });
 

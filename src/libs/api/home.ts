@@ -44,6 +44,12 @@ type BackendReviewUser = {
   nickname: string;
 };
 
+type BackendReviewImage = {
+  id?: number;
+  url: string;
+  sort_order?: number;
+};
+
 export type BackendReviewItem = {
   id: number;
   user: BackendReviewUser | null;
@@ -57,6 +63,8 @@ export type BackendReviewItem = {
   content: string;
   overall_score: number;
   avg_price: number;
+  cover_image?: string;
+  images?: BackendReviewImage[];
   tags?: BackendReviewTag[];
   verified_status: number;
   like_count: number;
@@ -93,6 +101,15 @@ function isBackendReviewUserOrNull(value: unknown): value is BackendReviewItem['
   return value === null || isBackendReviewUser(value);
 }
 
+function isBackendReviewImage(value: unknown): value is BackendReviewImage {
+  return (
+    isRecord(value) &&
+    (value.id === undefined || typeof value.id === 'number') &&
+    typeof value.url === 'string' &&
+    (value.sort_order === undefined || typeof value.sort_order === 'number')
+  );
+}
+
 function isBackendReviewShop(value: unknown): value is BackendReviewItem['shop'] {
   return (
     isRecord(value) &&
@@ -116,6 +133,9 @@ function isBackendReviewItem(value: unknown): value is BackendReviewItem {
     typeof value.content === 'string' &&
     typeof value.overall_score === 'number' &&
     typeof value.avg_price === 'number' &&
+    (value.cover_image === undefined || typeof value.cover_image === 'string') &&
+    (value.images === undefined ||
+      (Array.isArray(value.images) && value.images.every(isBackendReviewImage))) &&
     (value.tags === undefined ||
       (Array.isArray(value.tags) && value.tags.every(isBackendReviewTag))) &&
     typeof value.verified_status === 'number' &&
@@ -195,20 +215,34 @@ function formatPublishedAt(value: string): string {
   return `${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
 }
 
+function mapReviewImages(images?: BackendReviewImage[]): ReviewFeedItem['images'] {
+  if (!Array.isArray(images)) {
+    return [];
+  }
+
+  return [...images]
+    .toSorted((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    .map((image) => image.url)
+    .filter((url) => url.length > 0)
+    .map((src) => ({ src }));
+}
+
 export function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedItem {
   const feedCopy = appCopy.homePage.feed;
+  const images = mapReviewImages(item.images);
 
   return {
     id: String(item.id),
     storeName: item.shop.name,
     storeType: item.shop.category ?? feedCopy.fallbackStoreType,
-    storeThumb: DEFAULT_STORE_THUMB,
+    storeThumb:
+      item.cover_image && item.cover_image.length > 0 ? item.cover_image : DEFAULT_STORE_THUMB,
     distanceMeters: item.shop.distance ?? 0,
     verified: item.verified_status === 2,
     rating: item.overall_score,
     pricePerPerson: String(item.avg_price),
     body: item.content,
-    images: [],
+    images,
     author: {
       name: item.user?.nickname ?? feedCopy.anonymousAuthor,
       avatar: DEFAULT_AUTHOR_AVATAR,
