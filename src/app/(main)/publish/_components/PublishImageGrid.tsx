@@ -1,5 +1,6 @@
 'use client';
 
+import { ImageViewer } from 'antd-mobile';
 import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { appCopy } from '@/content/copy';
@@ -28,6 +29,19 @@ export function PublishImageGrid({
   onRetry,
   onRemove,
 }: PublishImageGridProps) {
+  const previewImages = images.filter((item) => item.status === 'uploaded');
+
+  function handlePreview(item: PublishReviewImageItem) {
+    const defaultIndex = previewImages.findIndex((image) => image.id === item.id);
+    if (defaultIndex === -1) {
+      return;
+    }
+    ImageViewer.Multi.show({
+      images: previewImages.map((image) => image.url),
+      defaultIndex,
+    });
+  }
+
   return (
     <div className="grid grid-cols-3 gap-2">
       {images.map((item, index) => (
@@ -35,13 +49,33 @@ export function PublishImageGrid({
           className="relative aspect-square overflow-hidden rounded-sy-md bg-sy-bg ring-1 ring-sy-border"
           key={item.id}
         >
-          <Image
-            alt={formCopy.imageAltTemplate(index + 1)}
-            className="object-cover"
-            fill
-            sizes="(max-width: 448px) 30vw, 130px"
-            src={item.url}
-          />
+          {item.status === 'uploaded' ? (
+            <button
+              aria-label={formCopy.imagePreviewLabel}
+              className="absolute inset-0 block"
+              disabled={disabled}
+              onClick={() => {
+                handlePreview(item);
+              }}
+              type="button"
+            >
+              <Image
+                alt={formCopy.imageAltTemplate(index + 1)}
+                className="object-cover"
+                fill
+                sizes="(max-width: 448px) 30vw, 130px"
+                src={item.url}
+              />
+            </button>
+          ) : (
+            <Image
+              alt={formCopy.imageAltTemplate(index + 1)}
+              className="object-cover"
+              fill
+              sizes="(max-width: 448px) 30vw, 130px"
+              src={item.url}
+            />
+          )}
           {item.status === 'uploaded' ? null : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-[11px] text-white">
               {item.status === 'uploading' ? (
@@ -67,7 +101,7 @@ export function PublishImageGrid({
           )}
           <button
             aria-label={formCopy.imageDeleteLabel}
-            className="absolute top-1 right-1 inline-flex size-6 items-center justify-center rounded-sy-full bg-black/40 text-white"
+            className="absolute top-1 right-1 z-10 inline-flex size-6 items-center justify-center rounded-sy-full bg-black/40 text-white"
             disabled={disabled}
             onClick={() => {
               onRemove(item.id);

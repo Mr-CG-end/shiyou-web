@@ -85,7 +85,7 @@ export function formatPublishLocationSummary(
   const address = draft.address.trim();
   const note = draft.locationDescription.trim();
   return {
-    title: draft.poiName?.trim() || address,
+    title: draft.poiName?.trim() ?? address,
     description: note && note !== address ? `${address} · ${note}` : address,
   };
 }

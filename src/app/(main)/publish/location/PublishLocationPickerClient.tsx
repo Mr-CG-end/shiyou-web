@@ -4,24 +4,22 @@ import { AlertCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import {
-  getAmapConfig,
-  loadAmap,
-  type AmapGeocoderInstance,
-  type AmapLngLat,
-  type AmapMapInstance,
-  type AmapMarkerInstance,
-  type AmapPlaceSearchInstance,
-  type AmapPoi,
+import { getAmapConfig, loadAmap } from '@/libs/amap';
+import type {
+  AmapGeocoderInstance,
+  AmapLngLat,
+  AmapMapInstance,
+  AmapMarkerInstance,
+  AmapPlaceSearchInstance,
+  AmapPoi,
 } from '@/libs/amap';
+import { PublishStepHeader } from '../_components/PublishStepHeader';
 import {
   applyPublishLocationSelection,
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
-  type PublishLocationSelection,
-  type PublishPendingStoreDraft,
 } from '../publish-location-state';
-import { PublishStepHeader } from '../_components/PublishStepHeader';
+import type { PublishLocationSelection, PublishPendingStoreDraft } from '../publish-location-state';
 
 const copy = appCopy.publishReviewPage.locationPicker;
 const DEFAULT_CENTER: AmapLngLat = [113.912_45, 35.332_31];
@@ -45,7 +43,11 @@ function getPoiPosition(poi: AmapPoi): AmapLngLat | null {
   return [lng, lat];
 }
 
-function buildSelection(position: AmapLngLat, name: string, address: string): PublishLocationSelection {
+function buildSelection(
+  position: AmapLngLat,
+  name: string,
+  address: string,
+): PublishLocationSelection {
   return {
     address,
     latitude: position[1],
@@ -86,8 +88,8 @@ export function PublishLocationPickerClient() {
       return;
     }
     geocoder.getAddress(position, (status, result) => {
-      const address = result.regeocode?.formattedAddress || copy.defaultAddress;
-      const poiName = result.regeocode?.pois?.[0]?.name || fallbackName;
+      const address = result.regeocode?.formattedAddress ?? copy.defaultAddress;
+      const poiName = result.regeocode?.pois?.[0]?.name ?? fallbackName;
       setSelection(buildSelection(position, poiName, address));
       if (status !== 'complete') {
         setLocationHint(copy.locateFailedDescription);
@@ -167,9 +169,9 @@ export function PublishLocationPickerClient() {
               return null;
             }
             return {
-              address: poi.address || copy.candidateAddressFallback,
-              id: poi.id || `${poi.name ?? keyword}-${index}`,
-              name: poi.name || keyword,
+              address: poi.address ?? copy.candidateAddressFallback,
+              id: poi.id ?? `${poi.name ?? keyword}-${index}`,
+              name: poi.name ?? keyword,
               position,
             };
           })
@@ -341,7 +343,7 @@ export function PublishLocationPickerClient() {
           {candidates.length > 0 ? (
             <ul className="overflow-hidden rounded-sy-lg bg-sy-bg-card shadow-sy-sm ring-1 ring-sy-border">
               {candidates.map((candidate) => (
-                <li className="border-sy-border border-b last:border-b-0" key={candidate.id}>
+                <li className="border-b border-sy-border last:border-b-0" key={candidate.id}>
                   <button
                     className="flex w-full items-start gap-3 px-4 py-3 text-left active:bg-sy-primary-light/50"
                     onClick={() => {
@@ -366,7 +368,9 @@ export function PublishLocationPickerClient() {
             <div className="rounded-sy-lg bg-sy-bg-card p-4 text-center shadow-sy-sm ring-1 ring-sy-border">
               <h2 className="text-[14px] font-semibold text-sy-text">{copy.searchEmptyTitle}</h2>
               <p className="mt-1 text-[12px] leading-5 text-sy-text-secondary">
-                {searchStatus === 'failed' ? copy.loadFailedDescription : copy.searchEmptyDescription}
+                {searchStatus === 'failed'
+                  ? copy.loadFailedDescription
+                  : copy.searchEmptyDescription}
               </p>
             </div>
           )}
