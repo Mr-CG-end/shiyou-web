@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBackendJson } from './client';
-import { getReviewComments, getReviewDetail } from './review-detail';
+import { getBackendJson, postBackendJson } from './client';
+import { getReviewComments, getReviewDetail, voteReview } from './review-detail';
 
 vi.mock('./client', () => ({
   getBackendJson: vi.fn(),
+  postBackendJson: vi.fn(),
 }));
 
 const getBackendJsonMock = vi.mocked(getBackendJson);
+const postBackendJsonMock = vi.mocked(postBackendJson);
 
 const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
 
@@ -43,6 +45,7 @@ function makeDetailPayload(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   getBackendJsonMock.mockReset();
+  postBackendJsonMock.mockReset();
 });
 
 describe('getReviewDetail', () => {
@@ -60,7 +63,7 @@ describe('getReviewDetail', () => {
         store: {
           id: '1',
           name: '学苑食堂一楼',
-          coverUrl: DEFAULT_STORE_THUMB,
+          coverUrl: 'http://img/cover.webp',
           category: '风味档口',
           verifiedInfo: '',
           rating: 4.5,
@@ -111,7 +114,42 @@ describe('getReviewDetail', () => {
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
-      data: { images: ['http://img/only.webp'] },
+      data: {
+        images: ['http://img/only.webp'],
+        store: { coverUrl: 'http://img/only.webp' },
+      },
+    });
+  });
+
+  it('uses the first review image for the store card cover when cover_image is missing', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: makeDetailPayload({ cover_image: undefined }),
+      },
+    });
+
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { store: { coverUrl: 'http://img/a.webp' } },
+    });
+  });
+
+  it('keeps the default store card cover when no review image exists', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: makeDetailPayload({ cover_image: undefined, images: [] }),
+      },
+    });
+
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { images: [], store: { coverUrl: DEFAULT_STORE_THUMB } },
     });
   });
 
@@ -291,5 +329,28 @@ describe('getReviewComments', () => {
       ok: false,
       error: { code: 'unknown', message: '未登录' },
     });
+  });
+});
+
+describe('voteReview', () => {
+  it('uses the vote response only for the viewer interaction state', async () => {
+    postBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          like_count: 2,
+          dislike_count: 0,
+          user_reaction: 1,
+        },
+      },
+    });
+
+    await expect(voteReview('5', 'like')).resolves.toEqual({
+      ok: true,
+      data: { interactionState: 'liked' },
+    });
+    expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/5/like', {});
   });
 });

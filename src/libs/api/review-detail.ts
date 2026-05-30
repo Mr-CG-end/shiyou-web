@@ -156,6 +156,13 @@ function mapImages(detail: BackendReviewDetail): string[] {
   return detail.cover_image && detail.cover_image.length > 0 ? [detail.cover_image] : [];
 }
 
+function resolveStoreCoverUrl(detail: BackendReviewDetail, images: string[]): string {
+  if (detail.cover_image && detail.cover_image.length > 0) {
+    return detail.cover_image;
+  }
+  return images[0] ?? DEFAULT_STORE_THUMB;
+}
+
 function mapInteractionState(reaction: number | null): ReviewInteractionState {
   if (reaction === REACTION_LIKED) {
     return 'liked';
@@ -167,13 +174,14 @@ function mapInteractionState(reaction: number | null): ReviewInteractionState {
 }
 
 function mapBackendReviewDetail(detail: BackendReviewDetail): ReviewDetailData {
+  const images = mapImages(detail);
   return {
     id: String(detail.id),
     interactionState: mapInteractionState(detail.user_reaction),
     store: {
       id: String(detail.shop.id),
       name: detail.shop.name,
-      coverUrl: DEFAULT_STORE_THUMB,
+      coverUrl: resolveStoreCoverUrl(detail, images),
       category: detail.shop.category ?? '',
       verifiedInfo: '',
       // 详情接口无店铺级评分 / 人均，复用评价级 overall_score / avg_price（语义近似，见阶段计划决策 1）。
@@ -189,7 +197,7 @@ function mapBackendReviewDetail(detail: BackendReviewDetail): ReviewDetailData {
     timeAgo: detail.created_at,
     isPublished: detail.verified_status === VERIFIED_STATUS_DONE,
     content: detail.content,
-    images: mapImages(detail),
+    images,
     tags: detail.tags?.map((tag) => tag.name) ?? [],
     subRatings: {
       taste: detail.taste_score,
@@ -288,13 +296,7 @@ export type BackendReviewVoteResult = {
 export async function voteReview(
   id: string,
   action: 'like' | 'dislike',
-): Promise<
-  AuthApiResult<{
-    likes: number;
-    dislikes: number;
-    interactionState: ReviewInteractionState;
-  }>
-> {
+): Promise<AuthApiResult<{ interactionState: ReviewInteractionState }>> {
   const endpoint = `${REVIEW_COMMENTS_ENDPOINT}/${encodeURIComponent(id)}/${action}`;
   const result = await postBackendJson<BackendReviewVoteResult>(endpoint, {});
 
@@ -313,8 +315,6 @@ export async function voteReview(
   return {
     ok: true,
     data: {
-      likes: payload.like_count,
-      dislikes: payload.dislike_count,
       interactionState: mapInteractionState(payload.user_reaction),
     },
   };

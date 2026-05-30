@@ -1,9 +1,10 @@
 'use client';
 
-import { ActionSheet, Modal, NavBar, Popup, Toast } from 'antd-mobile';
+import { ActionSheet, Modal, Popup, Toast } from 'antd-mobile';
 import { MoreHorizontal, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type {
   ReviewComment,
@@ -265,11 +266,6 @@ export function ReviewDetailClient({
       return {
         ...current,
         interactionState: updatedData.interactionState,
-        metrics: {
-          ...current.metrics,
-          likes: updatedData.likes,
-          dislikes: updatedData.dislikes,
-        },
       };
     });
 
@@ -582,36 +578,33 @@ export function ReviewDetailClient({
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg">
-      <div className="sticky top-0 z-50 bg-sy-bg-card/90 backdrop-blur-md">
-        <NavBar
-          className="font-bold text-sy-text"
-          onBack={() => {
-            router.back();
-          }}
-          right={
-            <div className="flex items-center gap-2 text-sy-text">
-              <button
-                aria-label={copy.shareLabel}
-                className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
-                onClick={() => Toast.show({ content: copy.sharePendingToast })}
-                type="button"
-              >
-                <Share2 aria-hidden="true" className="size-5" />
-              </button>
-              <button
-                aria-label={copy.moreActionsLabel}
-                className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
-                onClick={handleMoreActions}
-                type="button"
-              >
-                <MoreHorizontal aria-hidden="true" className="size-5" />
-              </button>
-            </div>
-          }
-        >
-          {copy.navTitle}
-        </NavBar>
-      </div>
+      <MobilePageHeader
+        backLabel={copy.backLabel}
+        onBack={() => {
+          router.back();
+        }}
+        rightSlot={
+          <div className="flex items-center gap-2 text-sy-text">
+            <button
+              aria-label={copy.shareLabel}
+              className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
+              onClick={() => Toast.show({ content: copy.sharePendingToast })}
+              type="button"
+            >
+              <Share2 aria-hidden="true" className="size-5" />
+            </button>
+            <button
+              aria-label={copy.moreActionsLabel}
+              className="inline-flex size-9 items-center justify-center rounded-sy-full transition-colors active:bg-sy-primary-light"
+              onClick={handleMoreActions}
+              type="button"
+            >
+              <MoreHorizontal aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+        }
+        title={copy.navTitle}
+      />
 
       {pageStatus === 'loading' ? <ReviewDetailSkeleton /> : null}
       {pageStatus === 'empty' ? <ErrorState type="empty" /> : null}
