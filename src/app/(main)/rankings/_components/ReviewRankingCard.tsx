@@ -1,13 +1,10 @@
 import { Eye, MessageSquare, ThumbsUp } from 'lucide-react';
-import Image from 'next/image';
 import { appCopy } from '@/content/copy';
-import type { MOCK_REVIEW_RANKING_DATA } from '@/content/mock/ranking';
+import type { ReviewRankingItem } from '@/types/ranking';
 import { RankingCardShell, RankingMedia } from './RankingCardParts';
 
-type ReviewRanking = (typeof MOCK_REVIEW_RANKING_DATA)[number];
-
 type ReviewRankingCardProps = {
-  review: ReviewRanking;
+  review: ReviewRankingItem;
 };
 
 const copy = appCopy.rankingPage;
@@ -27,20 +24,13 @@ export function ReviewRankingCard({ review }: ReviewRankingCardProps) {
         <h3 className="truncate pr-1 text-sm font-bold text-sy-text">{review.storeName}</h3>
 
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-          <div className="relative size-4 shrink-0 overflow-hidden rounded-sy-full bg-sy-border">
-            <Image
-              alt={copy.reviewAuthorAltTemplate(review.author.name)}
-              className="object-cover"
-              fill
-              sizes="16px"
-              src={review.author.avatarUrl}
-            />
-          </div>
-          <span className="min-w-0 truncate text-[11px] font-medium text-sy-text-secondary">
-            {review.author.name}
-          </span>
+          {review.authorName ? (
+            <span className="min-w-0 truncate text-[11px] font-medium text-sy-text-secondary">
+              {review.authorName}
+            </span>
+          ) : null}
           <span className="shrink-0 text-[10px] text-sy-text-placeholder">{review.timeAgo}</span>
-          {review.verified ? (
+          {review.isVerified ? (
             <span className="shrink-0 rounded-sy-full bg-sy-success-light px-1.5 py-0.5 text-[10px] text-sy-success">
               {copy.verifiedLabel}
             </span>
