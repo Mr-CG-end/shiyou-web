@@ -123,7 +123,7 @@ export function PublishStoreSearchStep({
           />
           <input
             aria-label={copy.storeSearch.searchAriaLabel}
-            className="h-11 w-full rounded-sy-full bg-sy-bg-card pr-10 pl-9 text-[14px] text-sy-text shadow-sy-sm ring-1 ring-sy-border outline-none focus:ring-sy-primary"
+            className="h-11 w-full rounded-sy-full bg-sy-bg-card pr-10 pl-9 text-[14px] text-sy-text shadow-sy-sm ring-1 ring-sy-border outline-none focus:ring-sy-primary [&::-webkit-search-cancel-button]:hidden"
             id={inputId}
             onChange={(event) => {
               onKeywordChange(event.target.value);
