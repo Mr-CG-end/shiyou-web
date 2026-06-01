@@ -6,8 +6,9 @@ import { HomeReviewCard } from './HomeReviewCard';
 
 vi.mock('./useReviewInteractionGuard', () => ({
   useReviewInteractionGuard: () => ({
-    notifyLoginRequired: vi.fn(),
+    notifyLoginRequired: (action: () => void) => action(),
     dialogElement: null,
+    router: { push: vi.fn() },
   }),
 }));
 

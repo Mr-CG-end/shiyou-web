@@ -4,6 +4,7 @@ import { ImageViewer } from 'antd-mobile';
 import { BadgeCheck, MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useState } from 'react';
 import { appCopy } from '@/content/copy';
 import type { ReviewFeedItem } from '@/content/mock/mobile-home';
 import { useReviewInteractionGuard } from './useReviewInteractionGuard';
@@ -11,7 +12,27 @@ import { useReviewInteractionGuard } from './useReviewInteractionGuard';
 export function HomeReviewCard(props: { item: ReviewFeedItem }) {
   const copy = appCopy.homePage.feed;
   const { item } = props;
-  const { notifyLoginRequired, dialogElement } = useReviewInteractionGuard();
+  const { notifyLoginRequired, dialogElement, router } = useReviewInteractionGuard();
+  const [isLiked, setIsLiked] = useState(false);
+  const [localLikeCount, setLocalLikeCount] = useState(item.likeCount);
+
+  const handleLike = () => {
+    notifyLoginRequired(() => {
+      if (isLiked) {
+        setIsLiked(false);
+        setLocalLikeCount((prev) => prev - 1);
+      } else {
+        setIsLiked(true);
+        setLocalLikeCount((prev) => prev + 1);
+      }
+    });
+  };
+
+  const handleComment = () => {
+    notifyLoginRequired(() => {
+      router.push(`/review/${item.id}#comments`);
+    });
+  };
 
   return (
     <>
@@ -128,18 +149,24 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
         </div>
         <div className="flex shrink-0 items-center gap-3 text-xs text-sy-text-secondary">
           <button
-            aria-label={copy.interactions.likeAriaLabel(item.likeCount)}
-            className="inline-flex items-center gap-1 transition-colors hover:text-sy-primary"
-            onClick={notifyLoginRequired}
+            aria-label={copy.interactions.likeAriaLabel(localLikeCount)}
+            className={`inline-flex items-center gap-1 transition-colors ${
+              isLiked ? 'text-sy-primary' : 'hover:text-sy-primary'
+            }`}
+            onClick={handleLike}
             type="button"
           >
-            <ThumbsUp aria-hidden="true" className="size-4" strokeWidth={1.8} />
-            {item.likeCount}
+            <ThumbsUp
+              aria-hidden="true"
+              className={`size-4 ${isLiked ? 'fill-sy-primary text-sy-primary' : ''}`}
+              strokeWidth={1.8}
+            />
+            {localLikeCount}
           </button>
           <button
             aria-label={copy.interactions.commentAriaLabel(item.commentCount)}
             className="inline-flex items-center gap-1 transition-colors hover:text-sy-primary"
-            onClick={notifyLoginRequired}
+            onClick={handleComment}
             type="button"
           >
             <MessageCircle aria-hidden="true" className="size-4" strokeWidth={1.8} />
