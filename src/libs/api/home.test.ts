@@ -107,6 +107,7 @@ describe('home API adapter', () => {
       lng: '113.926682',
     });
     expect(requestUrl.search).not.toContain('dish_category');
+    expect(requestUrl.search).not.toContain('internal_shop_type');
     expect(requestUrl.search).not.toContain('page_size');
 
     expect(result).toEqual({
@@ -145,6 +146,27 @@ describe('home API adapter', () => {
           hasMore: true,
         },
       },
+    });
+  });
+
+  it.each([
+    ['1', 'canteen'],
+    ['2', 'campus-shop'],
+    ['3', 'off-campus-shop'],
+    ['4', 'delivery'],
+  ] as const)('sends internal_shop_type=%s for the %s home category filter', async (
+    internalShopType,
+    dishCategory,
+  ) => {
+    fetchMock.mockResolvedValueOnce(backendReviewsResponse());
+
+    await getHomeSnapshot({ dishCategory });
+
+    const requestUrl = requestUrlAt();
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      page: '1',
+      size: '20',
+      internal_shop_type: internalShopType,
     });
   });
 

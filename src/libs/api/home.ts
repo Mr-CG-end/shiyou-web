@@ -18,6 +18,13 @@ const HOME_SNAPSHOT_MAX_PAGE_SIZE = 20;
 const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
 const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
 
+const HOME_CATEGORY_INTERNAL_SHOP_TYPE: Record<Exclude<ReviewCategoryKey, 'overall'>, number> = {
+  canteen: 1,
+  'campus-shop': 2,
+  'off-campus-shop': 3,
+  delivery: 4,
+};
+
 type BackendReviewListData = {
   list?: unknown;
   total?: unknown;
@@ -175,6 +182,13 @@ function normalizePageSize(value: unknown): number {
     : HOME_SNAPSHOT_DEFAULT_PAGE_SIZE;
 }
 
+function getInternalShopType(category: ReviewCategoryKey | undefined): number | null {
+  if (!category || category === 'overall') {
+    return null;
+  }
+  return HOME_CATEGORY_INTERNAL_SHOP_TYPE[category];
+}
+
 function buildHomeReviewsEndpoint(query: HomeSnapshotQuery): string {
   const params = new URLSearchParams({
     page: String(normalizePage(query.page)),
@@ -186,6 +200,10 @@ function buildHomeReviewsEndpoint(query: HomeSnapshotQuery): string {
   }
   if (isFiniteNumber(query.longitude)) {
     params.set('lng', String(query.longitude));
+  }
+  const internalShopType = getInternalShopType(query.dishCategory);
+  if (internalShopType !== null) {
+    params.set('internal_shop_type', String(internalShopType));
   }
 
   return `${HOME_REVIEWS_ENDPOINT}?${params.toString()}`;
