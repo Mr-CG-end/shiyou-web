@@ -31,7 +31,6 @@ const reviewItem: ReviewFeedItem & { dislikeCount: number } = {
   storeName: '校门口奶茶店',
   storeType: '校园美食',
   storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
-  distanceMeters: 0,
   verified: true,
   rating: 4.8,
   pricePerPerson: '20',
@@ -56,6 +55,7 @@ vi.mock('./HomeDataContext', () => ({
 vi.mock('./useReviewInteractionGuard', () => ({
   useReviewInteractionGuard: () => ({
     notifyLoginRequired: vi.fn(),
+    dialogElement: null,
   }),
 }));
 

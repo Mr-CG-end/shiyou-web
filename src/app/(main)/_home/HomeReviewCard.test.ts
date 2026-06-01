@@ -7,6 +7,7 @@ import { HomeReviewCard } from './HomeReviewCard';
 vi.mock('./useReviewInteractionGuard', () => ({
   useReviewInteractionGuard: () => ({
     notifyLoginRequired: vi.fn(),
+    dialogElement: null,
   }),
 }));
 
@@ -24,7 +25,6 @@ const reviewItem: ReviewFeedItem = {
   storeName: '紫荆园川菜馆',
   storeType: '川菜',
   storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
-  distanceMeters: 0,
   verified: true,
   rating: 4.7,
   pricePerPerson: '65',
@@ -49,13 +49,12 @@ describe('HomeReviewCard', () => {
     expect(html).not.toContain('收藏');
   });
 
-  it('keeps metadata compact and hides missing distance text', () => {
+  it('keeps metadata compact', () => {
     const html = renderToStaticMarkup(createElement(HomeReviewCard, { item: reviewItem }));
 
     expect(html).toContain('已验证');
     expect(html).toContain('川菜');
     expect(html).toContain('¥65/人');
-    expect(html).not.toContain('距离待计算');
   });
 
   it('does not render student grade tags next to the author', () => {

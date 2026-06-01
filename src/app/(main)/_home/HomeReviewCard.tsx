@@ -8,21 +8,14 @@ import { appCopy } from '@/content/copy';
 import type { ReviewFeedItem } from '@/content/mock/mobile-home';
 import { useReviewInteractionGuard } from './useReviewInteractionGuard';
 
-type ReviewCardItem = Omit<ReviewFeedItem, 'distanceMeters'> & {
-  distanceMeters?: ReviewFeedItem['distanceMeters'];
-};
-
-export function HomeReviewCard(props: { item: ReviewCardItem; showDistance?: boolean }) {
+export function HomeReviewCard(props: { item: ReviewFeedItem }) {
   const copy = appCopy.homePage.feed;
-  const { item, showDistance = true } = props;
-  const { notifyLoginRequired } = useReviewInteractionGuard();
-  const distanceText =
-    showDistance && typeof item.distanceMeters === 'number' && item.distanceMeters > 0
-      ? copy.distanceTemplate(item.distanceMeters)
-      : null;
+  const { item } = props;
+  const { notifyLoginRequired, dialogElement } = useReviewInteractionGuard();
 
   return (
-    <article className="rounded-sy-lg bg-sy-bg-card px-4 pt-4 pb-2 shadow-sy-sm">
+    <>
+      <article className="rounded-sy-lg bg-sy-bg-card px-4 pt-4 pb-2 shadow-sy-sm">
       <Link className="block" href={`/review/${item.id}`}>
         <header className="flex items-start gap-3">
           <div className="relative size-16 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
@@ -57,12 +50,6 @@ export function HomeReviewCard(props: { item: ReviewCardItem; showDistance?: boo
               <span>{item.storeType}</span>
               <span aria-hidden="true">·</span>
               <span>{copy.pricePerPersonTemplate(item.pricePerPerson)}</span>
-              {distanceText ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{distanceText}</span>
-                </>
-              ) : null}
             </p>
             {item.keyTags.length > 0 ? (
               <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -160,6 +147,8 @@ export function HomeReviewCard(props: { item: ReviewCardItem; showDistance?: boo
           </button>
         </div>
       </footer>
-    </article>
+      </article>
+      {dialogElement}
+    </>
   );
 }
