@@ -244,12 +244,12 @@ export function PublishLocationPickerClient() {
       </section>
 
       {/* 极简药丸型发光搜索栏 */}
-      <section className="px-4 mt-2">
-        <div className="flex h-11 items-center gap-2 rounded-full bg-sy-primary/[0.04] px-3.5 transition-all duration-300 ring-1 ring-sy-primary/10 focus-within:ring-sy-primary/40 focus-within:bg-white focus-within:shadow-sy-sm">
+      <section className="mt-2 px-4">
+        <div className="flex h-11 items-center gap-2 rounded-full bg-sy-primary/[0.04] px-3.5 ring-1 ring-sy-primary/10 transition-all duration-300 focus-within:bg-white focus-within:shadow-sy-sm focus-within:ring-sy-primary/40">
           <Search aria-hidden="true" className="size-4 shrink-0 text-sy-text-placeholder" />
           <input
             aria-label={copy.searchAriaLabel}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-sy-text outline-none [&::-webkit-search-cancel-button]:hidden placeholder:text-sy-text-placeholder"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-sy-text outline-none placeholder:text-sy-text-placeholder [&::-webkit-search-cancel-button]:hidden"
             onChange={(event) => {
               setQuery(event.target.value);
             }}
@@ -265,7 +265,7 @@ export function PublishLocationPickerClient() {
           {query.length > 0 ? (
             <button
               aria-label={copy.clearSearchLabel}
-              className="grid size-7 place-items-center rounded-full text-sy-text-placeholder active:scale-90 transition-transform hover:text-sy-text"
+              className="grid size-7 place-items-center rounded-full text-sy-text-placeholder transition-transform hover:text-sy-text active:scale-90"
               onClick={() => {
                 setQuery('');
                 setCandidates([]);
@@ -291,27 +291,27 @@ export function PublishLocationPickerClient() {
       <section className="mt-4 px-4">
         <div
           aria-label={copy.mapContainerLabel}
-          className="relative h-[290px] overflow-hidden rounded-3xl bg-sy-brand-bg shadow-sy-sm hover:shadow-sy-md transition-shadow duration-300 ring-1 ring-sy-border/50"
+          className="relative h-[290px] overflow-hidden rounded-3xl bg-sy-brand-bg shadow-sy-sm ring-1 ring-sy-border/50 transition-shadow duration-300 hover:shadow-sy-md"
           ref={mapContainerRef}
           role="application"
         >
           {mapStatus === 'loading' ? (
-            <div className="flex h-full items-center justify-center text-[12px] text-sy-text-secondary animate-pulse font-medium">
+            <div className="flex h-full animate-pulse items-center justify-center text-[12px] font-medium text-sy-text-secondary">
               {copy.locatingLabel}
             </div>
           ) : null}
           {mapUnavailable ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center bg-white/95">
-              <AlertCircle aria-hidden="true" className="size-7 text-sy-warning animate-bounce" />
+            <div className="flex h-full flex-col items-center justify-center gap-3 bg-white/95 px-8 text-center">
+              <AlertCircle aria-hidden="true" className="size-7 animate-bounce text-sy-warning" />
               <h2 className="text-[14px] font-bold text-sy-text">{copy.fallbackTitle}</h2>
-              <p className="text-[11px] leading-relaxed text-sy-text-secondary max-w-xs">
+              <p className="max-w-xs text-[11px] leading-relaxed text-sy-text-secondary">
                 {unavailableDescription}
               </p>
             </div>
           ) : null}
           {mapStatus === 'ready' ? (
             <button
-              className="absolute right-4 bottom-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-4 text-[11px] font-semibold text-sy-text shadow-sy-md hover:shadow-lg active:scale-95 transition-all ring-1 ring-sy-primary/10"
+              className="absolute right-4 bottom-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-4 text-[11px] font-semibold text-sy-text shadow-sy-md ring-1 ring-sy-primary/10 transition-all hover:shadow-lg active:scale-95"
               onClick={handleLocate}
               type="button"
             >
@@ -327,13 +327,15 @@ export function PublishLocationPickerClient() {
 
       {/* 高颜值“已选地址浮动气泡卡片” */}
       <section className="mt-4 px-4">
-        <div className="rounded-2xl bg-gradient-to-br from-sy-primary/[0.02] to-sy-primary/[0.08] p-4 shadow-sy-sm hover:shadow-sy-md transition-all duration-300 ring-1 ring-sy-primary/10 active:scale-[0.99]">
+        <div className="rounded-2xl bg-gradient-to-br from-sy-primary/[0.02] to-sy-primary/[0.08] p-4 shadow-sy-sm ring-1 ring-sy-primary/10 transition-all duration-300 hover:shadow-sy-md active:scale-[0.99]">
           <div className="flex items-start gap-3.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sy-primary-light text-sy-primary shadow-sy-sm border border-white/60">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/60 bg-sy-primary-light text-sy-primary shadow-sy-sm">
               <MapPin aria-hidden="true" className="size-4 animate-bounce" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] uppercase font-bold tracking-wider text-sy-primary">{copy.selectedLabel}</p>
+              <p className="text-[10px] font-bold tracking-wider text-sy-primary uppercase">
+                {copy.selectedLabel}
+              </p>
               <h2 className="mt-0.5 truncate text-[15px] font-bold text-sy-text">
                 {selection?.name ?? copy.selectedPlaceholder}
               </h2>
@@ -343,7 +345,7 @@ export function PublishLocationPickerClient() {
             </div>
           </div>
           {locationHint ? (
-            <div className="mt-3.5 rounded-xl bg-sy-warning/10 border border-sy-warning/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-sy-warning">
+            <div className="mt-3.5 rounded-xl border border-sy-warning/10 bg-sy-warning/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-sy-warning">
               {locationHint}
             </div>
           ) : null}
@@ -352,24 +354,30 @@ export function PublishLocationPickerClient() {
 
       {/* POI 搜索推荐列表，支持淡入和活性按压微动 */}
       {candidates.length > 0 || searchStatus === 'empty' || searchStatus === 'failed' ? (
-        <section aria-label={copy.candidateListLabel} className="mt-4 px-4 transition-all duration-300 animate-fadeIn">
+        <section
+          aria-label={copy.candidateListLabel}
+          className="animate-fadeIn mt-4 px-4 transition-all duration-300"
+        >
           {candidates.length > 0 ? (
-            <ul className="overflow-hidden rounded-2xl bg-sy-bg-card shadow-sy-sm ring-1 ring-sy-border/50 divide-y divide-sy-border/30">
+            <ul className="divide-y divide-sy-border/30 overflow-hidden rounded-2xl bg-sy-bg-card shadow-sy-sm ring-1 ring-sy-border/50">
               {candidates.map((candidate) => (
                 <li key={candidate.id}>
                   <button
-                    className="flex w-full items-start gap-3.5 px-4.5 py-3.5 text-left active:bg-sy-primary/[0.04] active:scale-[0.99] transition-all duration-150"
+                    className="flex w-full items-start gap-3.5 px-4.5 py-3.5 text-left transition-all duration-150 active:scale-[0.99] active:bg-sy-primary/[0.04]"
                     onClick={() => {
                       handleCandidateClick(candidate);
                     }}
                     type="button"
                   >
-                    <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sy-primary/80" />
+                    <MapPin
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-sy-primary/80"
+                    />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-bold text-sy-text leading-snug">
+                      <span className="block truncate text-[13.5px] leading-snug font-bold text-sy-text">
                         {candidate.name}
                       </span>
-                      <span className="mt-1 block line-clamp-1 text-[11px] leading-normal text-sy-text-secondary">
+                      <span className="mt-1 line-clamp-1 block text-[11px] leading-normal text-sy-text-secondary">
                         {candidate.address}
                       </span>
                     </span>
@@ -395,8 +403,8 @@ export function PublishLocationPickerClient() {
         <button
           className={
             draft && selection
-              ? 'h-12 w-full rounded-full bg-gradient-to-r from-sy-primary to-rose-400 text-[14px] font-semibold text-sy-primary-foreground shadow-sy-sm active:scale-[0.98] transition-all duration-200'
-              : 'h-12 w-full rounded-full bg-sy-primary/20 text-[14px] font-semibold text-sy-primary-foreground/60 cursor-not-allowed transition-all duration-200'
+              ? 'h-12 w-full rounded-full bg-gradient-to-r from-sy-primary to-rose-400 text-[14px] font-semibold text-sy-primary-foreground shadow-sy-sm transition-all duration-200 active:scale-[0.98]'
+              : 'h-12 w-full cursor-not-allowed rounded-full bg-sy-primary/20 text-[14px] font-semibold text-sy-primary-foreground/60 transition-all duration-200'
           }
           disabled={!draft || !selection}
           onClick={handleConfirm}

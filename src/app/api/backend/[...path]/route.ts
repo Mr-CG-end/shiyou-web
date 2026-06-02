@@ -81,7 +81,9 @@ async function proxyBackendRequest(
   const target = buildBackendUrl(path, request.url, Env.NEXT_PUBLIC_API_BASE_URL);
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000);
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, 10_000);
 
   try {
     const forwardBody = await readForwardBody(request, method);

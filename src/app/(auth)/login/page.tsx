@@ -35,8 +35,8 @@ function LoginPageInner() {
       let session = null;
       try {
         session = getSession() ?? (await restoreSession());
-      } catch (err) {
-        console.error('Failed to restore session:', err);
+      } catch (error) {
+        console.error('Failed to restore session:', error);
       }
 
       // 已登录访客跳转到目标页；导航受 ignored 守卫，避免重复跳转。

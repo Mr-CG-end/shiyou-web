@@ -310,7 +310,7 @@ describe('search API adapter', () => {
       {
         id: '1',
         name: '学苑食堂一楼',
-        thumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
+        thumb: '',
         location: '武汉大学信息学部学苑食堂',
         rating: 4.25,
         reviewCount: 128,

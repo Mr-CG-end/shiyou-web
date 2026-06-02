@@ -269,16 +269,16 @@ export function RankingsClient({
           </div>
           <span className="shrink-0">
             {rankingType === 'shop_score'
-              ? shopCalculatedAt
+              ? (shopCalculatedAt
                 ? copy.updateTimeTemplate(
                     shopCalculatedAt.replace(/^\d{4}-/, '').replace(/:\d{2}$/, ''),
                   )
-                : copy.updateTimeTemplate('--')
-              : reviewCalculatedAt
+                : copy.updateTimeTemplate('--'))
+              : (reviewCalculatedAt
                 ? copy.updateTimeTemplate(
                     reviewCalculatedAt.replace(/^\d{4}-/, '').replace(/:\d{2}$/, ''),
                   )
-                : copy.updateTimeTemplate('--')}
+                : copy.updateTimeTemplate('--'))}
           </span>
         </div>
 
@@ -294,7 +294,9 @@ export function RankingsClient({
 
         {status === 'loading' ? <RankingsLoadingSkeleton /> : null}
 
-        {showList ? <RankingsList rankingType={rankingType} shopItems={shopItems} reviewItems={reviewItems} /> : null}
+        {showList ? (
+          <RankingsList rankingType={rankingType} shopItems={shopItems} reviewItems={reviewItems} />
+        ) : null}
       </div>
     </div>
   );

@@ -54,7 +54,9 @@ vi.mock('./HomeDataContext', () => ({
 
 vi.mock('./useReviewInteractionGuard', () => ({
   useReviewInteractionGuard: () => ({
-    notifyLoginRequired: (action: () => void) => action(),
+    notifyLoginRequired: (action: () => void) => {
+      action();
+    },
     dialogElement: null,
     router: { push: vi.fn() },
   }),

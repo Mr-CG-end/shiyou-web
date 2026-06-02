@@ -10,8 +10,6 @@ const SEARCH_DEFAULT_PAGE = 1;
 const SEARCH_DEFAULT_PAGE_SIZE = 20;
 const SEARCH_MAX_PAGE_SIZE = 20;
 
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
-
 type SearchTab = 'review' | 'shop';
 
 type SearchQuery = {
@@ -89,7 +87,7 @@ function mapSearchShopItem(item: BackendSearchShopItem): SearchShopResult {
   return {
     id: String(item.id),
     name: item.name,
-    thumb: DEFAULT_STORE_THUMB,
+    thumb: '',
     location: item.address,
     rating: item.avg_score,
     reviewCount: item.effective_review_count,

@@ -16,7 +16,6 @@ const HOME_SNAPSHOT_DEFAULT_PAGE = 1;
 const HOME_SNAPSHOT_DEFAULT_PAGE_SIZE = 20;
 const HOME_SNAPSHOT_MAX_PAGE_SIZE = 20;
 
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
 const REACTION_LIKED = 1;
 const REACTION_DISLIKED = 2;
 
@@ -292,8 +291,7 @@ export function mapBackendReviewToFeedItem(
         : interactionState,
     storeName: item.shop?.name ?? feedCopy.unknownStore,
     storeType: item.shop?.category ?? feedCopy.fallbackStoreType,
-    storeThumb:
-      item.cover_image && item.cover_image.length > 0 ? item.cover_image : DEFAULT_STORE_THUMB,
+    storeThumb: item.cover_image && item.cover_image.length > 0 ? item.cover_image : '',
     verified: item.verified_status === 2,
     rating: item.overall_score,
     pricePerPerson: String(item.avg_price),

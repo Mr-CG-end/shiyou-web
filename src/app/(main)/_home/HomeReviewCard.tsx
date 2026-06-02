@@ -1,7 +1,7 @@
 'use client';
 
 import { ImageViewer } from 'antd-mobile';
-import { BadgeCheck, MessageCircle, Star, ThumbsUp } from 'lucide-react';
+import { BadgeCheck, ImageOff, MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -16,6 +16,7 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
   const [isLiked, setIsLiked] = useState(item.interactionState === 'liked');
   const [localLikeCount, setLocalLikeCount] = useState(item.likeCount);
   const [authorAvatarFailed, setAuthorAvatarFailed] = useState(false);
+  const [storeThumbFailed, setStoreThumbFailed] = useState(false);
 
   const handleLike = () => {
     notifyLoginRequired(() => {
@@ -40,14 +41,22 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
       <article className="rounded-sy-lg bg-sy-bg-card px-4 pt-4 pb-2 shadow-sy-sm">
         <Link className="block" href={`/review/${item.id}`}>
           <header className="flex items-start gap-3">
-            <div className="relative size-16 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
-              <Image
-                alt={`${item.storeName} 店铺缩略图`}
-                className="object-cover"
-                fill
-                sizes="64px"
-                src={item.storeThumb}
-              />
+            <div className="bg-sy-bg-secondary relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-sy-md border border-sy-border">
+              {!item.storeThumb || storeThumbFailed ? (
+                <ImageOff
+                  className="size-5 text-sy-text-placeholder opacity-60"
+                  strokeWidth={1.5}
+                />
+              ) : (
+                <Image
+                  alt={`${item.storeName} 店铺缩略图`}
+                  className="object-cover"
+                  fill
+                  onError={() =>{  setStoreThumbFailed(true); }}
+                  sizes="64px"
+                  src={item.storeThumb}
+                />
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-start justify-between gap-2">

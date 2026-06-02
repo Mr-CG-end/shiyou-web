@@ -9,11 +9,9 @@ import { QUERY_STALE_TIME } from '@/libs/query/options';
 import type { RankedReview, RankedStore } from '@/types/home';
 import type { ReviewRankingItem, ShopRankingItem } from '@/types/ranking';
 
-// 店铺榜缺封面（后端可能返回空串）时的占位图，与 home.ts 保持一致。
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
 // 首页榜单仅预览 top-3。
 const HOME_RANKING_PREVIEW_SIZE = 3;
-// 评价热度榜子类型：1=全站热门，对应首页卡片跳转的 /rankings?type=review_hot。
+// 评价热度榜子类型：1=全站热门，对应首页卡片跳转 of /rankings?type=review_hot.
 const HOME_REVIEW_RANKING_SUB_TYPE = 1;
 
 // perCapitaText 形如「20/人」，RankedStore.pricePerPerson 需要原始数字串交给 priceTemplate 包成「¥20/人」。
@@ -26,7 +24,7 @@ export function mapShopRankingToRankedStore(item: ShopRankingItem): RankedStore 
     id: item.id,
     rank: item.rank,
     name: item.name,
-    thumb: item.coverUrl.length > 0 ? item.coverUrl : DEFAULT_STORE_THUMB,
+    thumb: item.coverUrl.length > 0 ? item.coverUrl : '',
     // 后端店铺评分榜的 score 即评分；ratingScore 缺省时用 finalScore 兜底。
     rating: item.ratingScore ?? item.finalScore,
     pricePerPerson: extractPriceDigits(item.perCapitaText),
@@ -64,12 +62,12 @@ type HomeRankingsView = {
  */
 export function useHomeRankings(): HomeRankingsView {
   const storesQuery = useQuery({
-    queryFn: () => getShopRankings({ size: HOME_RANKING_PREVIEW_SIZE }),
+    queryFn: async () => getShopRankings({ size: HOME_RANKING_PREVIEW_SIZE }),
     queryKey: queryKeys.homeShopRankings(HOME_RANKING_PREVIEW_SIZE),
     staleTime: QUERY_STALE_TIME.homeRankings,
   });
   const reviewsQuery = useQuery({
-    queryFn: () =>
+    queryFn: async () =>
       getReviewRankings({
         reviewSubType: HOME_REVIEW_RANKING_SUB_TYPE,
         size: HOME_RANKING_PREVIEW_SIZE,

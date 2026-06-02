@@ -2,8 +2,8 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { appCopy } from '@/content/copy';
 import { SyDialog } from '@/components/ui/SyDialog';
+import { appCopy } from '@/content/copy';
 import { getSession } from '@/libs/auth/session';
 
 /**
@@ -29,7 +29,9 @@ export function useReviewInteractionGuard() {
   const dialogElement = (
     <SyDialog
       open={isOpen}
-      onClose={() => setIsOpen(false)}
+      onClose={() => {
+        setIsOpen(false);
+      }}
       title={appCopy.reviewDetailPage.modals.loginRequired.title}
       description={appCopy.reviewDetailPage.modals.loginRequired.description}
       primaryAction={{
@@ -42,7 +44,9 @@ export function useReviewInteractionGuard() {
       }}
       secondaryAction={{
         label: appCopy.reviewDetailPage.modals.loginRequired.cancel,
-        onClick: () => setIsOpen(false),
+        onClick: () => {
+          setIsOpen(false);
+        },
       }}
     />
   );

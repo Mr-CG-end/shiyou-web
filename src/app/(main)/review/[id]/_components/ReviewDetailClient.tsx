@@ -114,8 +114,8 @@ async function loadReviewState(
   reviewId: string,
   queryClient?: QueryClient,
 ): Promise<LoadedReviewState> {
-  const getDetail = () => getReviewDetail(reviewId);
-  const getComments = () => getReviewComments(reviewId);
+  const getDetail = async () => getReviewDetail(reviewId);
+  const getComments = async () => getReviewComments(reviewId);
   const [detailResult, commentsResult] = await Promise.all([
     queryClient
       ? queryClient.fetchQuery({
@@ -473,7 +473,7 @@ export function ReviewDetailClient({
 
     const nextCommentPage = commentPagination.page + 1;
     const result = await queryClient.fetchQuery({
-      queryFn: () =>
+      queryFn: async () =>
         getReviewComments(reviewId, {
           page: nextCommentPage,
           size: commentPagination.pageSize,

@@ -65,7 +65,9 @@ export function ShopRankingCard({ shop }: ShopRankingCardProps) {
         </div>
 
         {description ? (
-          <p className="mt-1 truncate text-[11px] leading-4 text-sy-text-secondary">{description}</p>
+          <p className="mt-1 truncate text-[11px] leading-4 text-sy-text-secondary">
+            {description}
+          </p>
         ) : null}
 
         {shop.labels && shop.labels.length > 0 ? (

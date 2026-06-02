@@ -93,7 +93,9 @@ describe('backend API client auth headers', () => {
 
   it('does not retry the refresh endpoint on a 401 envelope to avoid a restore deadlock', async () => {
     getSessionMock.mockReturnValue(null);
-    fetchMock.mockResolvedValueOnce(backendResponse({ code: 10_002, message: '登录身份无效', data: null }));
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 10_002, message: '登录身份无效', data: null }),
+    );
 
     await expect(postBackendJson('/api/v1/auth/refresh', {})).resolves.toEqual({
       ok: true,

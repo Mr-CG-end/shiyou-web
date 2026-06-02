@@ -237,7 +237,7 @@ describe('home API adapter', () => {
     expect(result.data.feedItems[0]).toMatchObject({
       images: [],
       keyTags: [],
-      storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
+      storeThumb: '',
     });
   });
 

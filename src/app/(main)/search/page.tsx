@@ -133,7 +133,7 @@ export default function SearchPage() {
 
       void (async () => {
         const result = await queryClient.fetchQuery({
-          queryFn: () =>
+          queryFn: async () =>
             getSearchResults({
               keyword: val,
               tab: 'review',
@@ -204,7 +204,7 @@ export default function SearchPage() {
 
       void (async () => {
         const result = await queryClient.fetchQuery({
-          queryFn: () =>
+          queryFn: async () =>
             getSearchResults({
               keyword: val,
               tab: 'shop',

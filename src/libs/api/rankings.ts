@@ -77,9 +77,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function normalizePage(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1
-    ? value
-    : DEFAULT_PAGE;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : DEFAULT_PAGE;
 }
 
 function normalizePageSize(value: unknown): number {
@@ -163,7 +161,7 @@ function isBackendReviewRankingItem(value: unknown): value is BackendReviewRanki
     typeof value.isVerified === 'boolean' &&
     typeof value.contentExcerpt === 'string' &&
     typeof value.likeCount === 'number' &&
-    typeof value.commentCount === 'number' &&
+    (value.commentCount === undefined || typeof value.commentCount === 'number') &&
     typeof value.viewCount === 'number'
   );
 }
@@ -219,7 +217,7 @@ function mapReviewRankingItem(item: BackendReviewRankingItem): ReviewRankingItem
     isVerified: item.isVerified,
     summary: item.contentExcerpt,
     likes: item.likeCount,
-    comments: item.commentCount,
+    comments: item.commentCount ?? 0,
     views: item.viewCount,
     authorName: item.authorName,
   };

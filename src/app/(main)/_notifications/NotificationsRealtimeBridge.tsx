@@ -91,17 +91,19 @@ export function NotificationsRealtimeBridge() {
     };
   }, [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
 
-  useEffect(() => {
-    return subscribeSessionClear(() => {
-      resetNotificationAuthState({
-        setHasAuthChecked,
-        setIsAuthenticated,
-        setItems,
-        setSessionToken,
-        setUnreadCount,
-      });
-    });
-  }, [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
+  useEffect(
+    () =>
+      subscribeSessionClear(() => {
+        resetNotificationAuthState({
+          setHasAuthChecked,
+          setIsAuthenticated,
+          setItems,
+          setSessionToken,
+          setUnreadCount,
+        });
+      }),
+    [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount],
+  );
 
   useEffect(() => {
     let active = true;

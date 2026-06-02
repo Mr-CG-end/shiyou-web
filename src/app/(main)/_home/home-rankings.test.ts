@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ReviewRankingItem, ShopRankingItem } from '@/types/ranking';
 import { mapReviewRankingToRankedReview, mapShopRankingToRankedStore } from './home-rankings';
 
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
-const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
-
 describe('mapShopRankingToRankedStore', () => {
   it('extracts price digits, falls back to default thumb, and uses finalScore as rating', () => {
     const item: ShopRankingItem = {
@@ -22,7 +19,7 @@ describe('mapShopRankingToRankedStore', () => {
       id: '6',
       rank: 1,
       name: '校门口奶茶店',
-      thumb: DEFAULT_STORE_THUMB,
+      thumb: '',
       rating: 4.8,
       pricePerPerson: '20',
     });

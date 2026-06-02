@@ -165,14 +165,14 @@ async function getReviewList(
   };
 }
 
-export function getMyReviews(
+export async function getMyReviews(
   page = DEFAULT_PAGE,
   size = DEFAULT_PAGE_SIZE,
 ): Promise<AuthApiResult<ProfileReviewList>> {
   return getReviewList(MY_REVIEWS_ENDPOINT, page, size);
 }
 
-export function getMyLikes(
+export async function getMyLikes(
   page = DEFAULT_PAGE,
   size = DEFAULT_PAGE_SIZE,
 ): Promise<AuthApiResult<ProfileReviewList>> {

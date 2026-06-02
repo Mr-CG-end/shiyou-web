@@ -29,7 +29,7 @@ const clearSessionMock = vi.fn();
 vi.mock('@/libs/auth/session', () => ({
   clearSession: () => clearSessionMock(),
   getSession: () => null,
-  restoreSession: () => Promise.resolve(null),
+  restoreSession: async () => null,
 }));
 
 beforeEach(() => {
