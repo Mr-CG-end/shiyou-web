@@ -52,7 +52,7 @@ function backendProxyUnavailable(): Response {
 
 function readForwardBody(
   request: Request,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 ): Promise<BodyInit> | undefined {
   if (method === 'POST') {
     const contentType = request.headers.get('content-type') ?? '';
@@ -71,7 +71,7 @@ function readForwardBody(
 async function proxyBackendRequest(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 ): Promise<Response> {
   if (!Env.NEXT_PUBLIC_API_BASE_URL) {
     return backendProxyUnavailable();
@@ -134,5 +134,13 @@ export async function PUT(
   context: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
   const response = await proxyBackendRequest(request, context, 'PUT');
+  return response;
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  const response = await proxyBackendRequest(request, context, 'DELETE');
   return response;
 }
