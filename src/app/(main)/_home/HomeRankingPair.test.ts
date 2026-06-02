@@ -36,12 +36,14 @@ const rankingData = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock('./HomeDataContext', () => ({
-  useHomeData: () => ({
-    errorMessage: null,
-    isInitialLoading: false,
+vi.mock('./home-rankings', () => ({
+  useHomeRankings: () => ({
+    isReviewsLoading: false,
+    isStoresLoading: false,
     rankedReviews: rankingData.reviews,
     rankedStores: rankingData.stores,
+    reviewsError: null,
+    storesError: null,
   }),
 }));
 

@@ -5,7 +5,7 @@ import { appCopy } from '@/content/copy';
 import type { RankedReview, RankedStore } from '@/types/home';
 import { getHomeRankingPanelState } from './home-ranking-state';
 import type { HomeRankingPanelState } from './home-ranking-state';
-import { useHomeData } from './HomeDataContext';
+import { useHomeRankings } from './home-rankings';
 
 const SKELETON_ROWS = ['ranking-skeleton-1', 'ranking-skeleton-2', 'ranking-skeleton-3'] as const;
 
@@ -201,22 +201,29 @@ function ReviewRankingBody(props: {
 
 export function HomeRankingPair() {
   const copy = appCopy.homePage.rankings;
-  const { errorMessage, isInitialLoading, rankedReviews, rankedStores } = useHomeData();
+  const {
+    isReviewsLoading,
+    isStoresLoading,
+    rankedReviews,
+    rankedStores,
+    reviewsError,
+    storesError,
+  } = useHomeRankings();
 
   return (
     <section className="px-4">
       <div className="grid grid-cols-2 gap-3">
         <RankingCardShell href="/rankings?type=shop_score" title={copy.stores.title}>
           <StoreRankingBody
-            errorMessage={errorMessage}
-            isLoading={isInitialLoading}
+            errorMessage={storesError}
+            isLoading={isStoresLoading}
             items={rankedStores}
           />
         </RankingCardShell>
         <RankingCardShell href="/rankings?type=review_hot" title={copy.reviews.title}>
           <ReviewRankingBody
-            errorMessage={errorMessage}
-            isLoading={isInitialLoading}
+            errorMessage={reviewsError}
+            isLoading={isReviewsLoading}
             items={rankedReviews}
           />
         </RankingCardShell>
