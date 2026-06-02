@@ -39,8 +39,8 @@ export function mapReviewRankingToRankedReview(item: ReviewRankingItem): RankedR
     rank: item.rank,
     title: item.storeName,
     authorName: item.authorName ?? appCopy.homePage.feed.anonymousAuthor,
-    // 评价热度榜 adapter 未暴露作者头像，走默认头像兜底。
-    authorAvatar: DEFAULT_AUTHOR_AVATAR,
+    // 评价热度榜使用评价封面图，若为空则用默认头像兜底。
+    authorAvatar: item.coverUrl.length > 0 ? item.coverUrl : DEFAULT_AUTHOR_AVATAR,
     description: item.summary,
     likeCount: item.likes,
   };

@@ -57,7 +57,7 @@ function ReviewEntry(props: { item: RankedReview }) {
         className="-mx-1 flex items-center gap-2 rounded-sy-md px-1 py-0.5 transition-colors hover:bg-sy-primary-light/40"
         href={`/review/${props.item.id}`}
       >
-        <div className="relative size-8 shrink-0 overflow-hidden rounded-sy-full bg-sy-primary-light">
+        <div className="relative size-8 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
           <Image
             alt={props.item.authorName}
             className="object-cover"

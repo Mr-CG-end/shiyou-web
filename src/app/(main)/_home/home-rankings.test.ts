@@ -83,7 +83,7 @@ describe('mapReviewRankingToRankedReview', () => {
       rank: 1,
       title: '工学部清真食堂',
       authorName: '用户8f9f42',
-      authorAvatar: DEFAULT_AUTHOR_AVATAR,
+      authorAvatar: 'http://img/r.webp',
       description: '拉面真的太好吃了',
       likeCount: 145,
     });
