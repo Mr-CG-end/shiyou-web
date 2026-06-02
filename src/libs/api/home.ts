@@ -49,6 +49,7 @@ type BackendReviewTag = {
 type BackendReviewUser = {
   id: number;
   nickname: string;
+  avatar?: string;
 };
 
 type BackendReviewImage = {
@@ -57,7 +58,7 @@ type BackendReviewImage = {
   sort_order?: number;
 };
 
-export type BackendReviewItem = {
+type BackendReviewItem = {
   id: number;
   user: BackendReviewUser | null;
   shop: {
@@ -65,7 +66,6 @@ export type BackendReviewItem = {
     name: string;
     category?: string;
     address: string;
-    distance?: number;
   };
   content: string;
   overall_score: number;
@@ -77,7 +77,7 @@ export type BackendReviewItem = {
   like_count: number;
   comment_count: number;
   created_at: string;
-  user_reaction: null;
+  user_reaction: number | null;
 };
 
 function makeUnknownError(message = '服务返回格式异常，请稍后重试'): AuthApiResult<never> {
@@ -101,7 +101,12 @@ function isBackendReviewTag(value: unknown): value is BackendReviewTag {
 }
 
 function isBackendReviewUser(value: unknown): value is BackendReviewUser {
-  return isRecord(value) && typeof value.id === 'number' && typeof value.nickname === 'string';
+  return (
+    isRecord(value) &&
+    typeof value.id === 'number' &&
+    typeof value.nickname === 'string' &&
+    (value.avatar === undefined || typeof value.avatar === 'string')
+  );
 }
 
 function isBackendReviewUserOrNull(value: unknown): value is BackendReviewItem['user'] {
@@ -123,8 +128,7 @@ function isBackendReviewShop(value: unknown): value is BackendReviewItem['shop']
     typeof value.id === 'number' &&
     typeof value.name === 'string' &&
     (value.category === undefined || typeof value.category === 'string') &&
-    typeof value.address === 'string' &&
-    (value.distance === undefined || typeof value.distance === 'number')
+    typeof value.address === 'string'
   );
 }
 
@@ -255,7 +259,6 @@ export function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedI
     storeType: item.shop.category ?? feedCopy.fallbackStoreType,
     storeThumb:
       item.cover_image && item.cover_image.length > 0 ? item.cover_image : DEFAULT_STORE_THUMB,
-    distanceMeters: item.shop.distance ?? 0,
     verified: item.verified_status === 2,
     rating: item.overall_score,
     pricePerPerson: String(item.avg_price),
@@ -263,7 +266,8 @@ export function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedI
     images,
     author: {
       name: item.user?.nickname ?? feedCopy.anonymousAuthor,
-      avatar: DEFAULT_AUTHOR_AVATAR,
+      avatar:
+        item.user?.avatar && item.user.avatar.length > 0 ? item.user.avatar : DEFAULT_AUTHOR_AVATAR,
     },
     publishedAt: formatPublishedAt(item.created_at),
     likeCount: item.like_count,

@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import { getProfileOverview, updateProfile } from '@/libs/api/profile';
+import { getProfile, updateProfile, uploadAvatar } from '@/libs/api/profile';
 import type { ProfileUser } from '@/types/profile';
 import { ProfileSubpageHeader } from './ProfileSubpageHeader';
 
@@ -13,6 +13,9 @@ const NICKNAME_MIN = 2;
 const NICKNAME_MAX = 20;
 const BIO_MAX = 150;
 const CITY_MAX = 20;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/jpg']);
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+
 // 允许中文 / 英文 / 数字 / 下划线 / 短横线
 const NICKNAME_ALLOWED_RE = /^[\u4E00-\u9FA5A-Za-z0-9_-]+$/u;
 
@@ -43,36 +46,32 @@ export function EditProfileForm() {
   const subpagesCopy = appCopy.profilePage.subpages;
 
   const [initialUser, setInitialUser] = useState<ProfileUser | null>(null);
-  const [avatarOptions, setAvatarOptions] = useState<readonly string[]>([]);
   const [avatar, setAvatar] = useState('');
   const [nickname, setNickname] = useState('');
   const [bio, setBio] = useState('');
   const [city, setCity] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
-  // 卸载或第二次保存前清理导航延时回调，避免组件卸载后仍触发 router.back。
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const saveTimersRef = useRef<number[]>([]);
-  // 标记组件挂载状态，Dialog.confirm 异步等待中若组件卸载则不再 setState。
   const mountedRef = useRef(true);
-  // 防止脏态返回时连点按钮触发多个 Dialog 叠加。
   const discardDialogPendingRef = useRef(false);
 
   useEffect(() => {
+    mountedRef.current = true;
     async function loadProfile() {
-      try {
-        const data = await getProfileOverview();
-        if (!mountedRef.current) {
-          return;
-        }
-        setInitialUser(data.user);
-        setAvatarOptions(data.avatarOptions);
-        setAvatar(data.user.avatar);
-        setNickname(data.user.nickname);
-        setBio(data.user.bio);
-        setCity(data.user.city);
-      } catch {
-        // 模拟接口异常时保持加载骨架，不回退到本地 fixture。
+      const result = await getProfile();
+      if (!mountedRef.current) {
+        return;
+      }
+      if (result.ok) {
+        setInitialUser(result.data);
+        setAvatar(result.data.avatar);
+        setNickname(result.data.nickname);
+        setBio(result.data.bio);
+        setCity(result.data.city);
       }
     }
 
@@ -94,15 +93,54 @@ export function EditProfileForm() {
       bio !== initialUser.bio ||
       city !== initialUser.city);
 
-  const handleCycleAvatar = () => {
-    if (avatarOptions.length === 0) {
+  const handleTriggerFileSelect = () => {
+    if (uploading || saving) {
       return;
     }
-    const currentIndex = avatarOptions.indexOf(avatar);
-    const nextIndex = (currentIndex + 1) % avatarOptions.length;
-    const nextAvatar = avatarOptions[nextIndex];
-    if (nextAvatar) {
-      setAvatar(nextAvatar);
+    fileInputRef.current?.click();
+  };
+
+  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      Toast.show({ icon: 'fail', content: editCopy.avatarTypeError });
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      Toast.show({ icon: 'fail', content: editCopy.avatarSizeError });
+      return;
+    }
+
+    setUploading(true);
+    const toast = Toast.show({
+      icon: 'loading',
+      content: editCopy.avatarUploadingAction,
+      duration: 0,
+    });
+
+    const result = await uploadAvatar(file);
+    toast.close();
+
+    if (!mountedRef.current) {
+      return;
+    }
+    setUploading(false);
+
+    if (result.ok) {
+      setAvatar(result.data);
+      Toast.show({ icon: 'success', content: editCopy.avatarUploadedToast });
+    } else {
+      Toast.show({ icon: 'fail', content: editCopy.avatarUploadFailedToast });
+    }
+
+    // 清空 input 确保同一文件能再次触发 onChange
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
@@ -122,7 +160,7 @@ export function EditProfileForm() {
   };
 
   const handleSave = async () => {
-    if (!initialUser) {
+    if (!initialUser || saving || uploading) {
       return;
     }
     const nextErrors = validateAll();
@@ -133,22 +171,17 @@ export function EditProfileForm() {
       return;
     }
     setSaving(true);
-    try {
-      const result = await updateProfile({
-        avatar,
-        nickname: nickname.trim(),
-        bio,
-        city,
-      });
-      if (!mountedRef.current) {
-        return;
-      }
-      setInitialUser(result.user);
-      setAvatar(result.user.avatar);
-      setNickname(result.user.nickname);
-      setBio(result.user.bio);
-      setCity(result.user.city);
-      setSaving(false);
+    const result = await updateProfile({
+      nickname: nickname.trim(),
+      bio,
+      city,
+    });
+    if (!mountedRef.current) {
+      return;
+    }
+    setSaving(false);
+
+    if (result.ok) {
       Toast.show({ icon: 'success', content: editCopy.savedToast });
       const navTimer = window.setTimeout(() => {
         if (!mountedRef.current) {
@@ -157,10 +190,8 @@ export function EditProfileForm() {
         router.back();
       }, 600);
       saveTimersRef.current.push(navTimer);
-    } catch {
-      if (mountedRef.current) {
-        setSaving(false);
-      }
+    } else {
+      Toast.show({ icon: 'fail', content: result.error.message });
     }
   };
 
@@ -209,7 +240,7 @@ export function EditProfileForm() {
         rightSlot={
           <button
             className="text-sm font-medium text-sy-primary disabled:opacity-50"
-            disabled={saving}
+            disabled={saving || uploading}
             onClick={handleSave}
             type="button"
           >
@@ -222,17 +253,35 @@ export function EditProfileForm() {
       <section className="flex flex-col gap-6 px-4 py-4">
         <div className="flex flex-col items-center gap-3 rounded-sy-lg bg-sy-bg-card p-5 shadow-sy-sm">
           <p className="self-start text-sm font-medium text-sy-text">{editCopy.avatarLabel}</p>
+          <input
+            className="hidden"
+            onChange={handleAvatarChange}
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/jpg"
+          />
           <button
             aria-label={editCopy.avatarChangeAction}
-            className="relative size-20 overflow-hidden rounded-full border-4 border-white bg-sy-bg shadow-sy-sm"
-            onClick={handleCycleAvatar}
+            className="relative size-20 overflow-hidden rounded-full border-4 border-white bg-sy-bg shadow-sy-sm transition-transform active:scale-95"
+            disabled={uploading || saving}
+            onClick={handleTriggerFileSelect}
             type="button"
           >
-            <Image alt={nickname} className="object-cover" fill sizes="80px" src={avatar} />
+            {avatar ? (
+              <Image alt={nickname} className="object-cover" fill sizes="80px" src={avatar} />
+            ) : (
+              <div className="size-full bg-sy-border" />
+            )}
+            {uploading ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-[10px] text-white">
+                {editCopy.avatarUploadingAction}
+              </div>
+            ) : null}
           </button>
           <button
-            className="text-xs text-sy-primary transition-colors active:opacity-70"
-            onClick={handleCycleAvatar}
+            className="text-xs text-sy-primary transition-colors active:opacity-70 disabled:opacity-50"
+            disabled={uploading || saving}
+            onClick={handleTriggerFileSelect}
             type="button"
           >
             {editCopy.avatarChangeAction}

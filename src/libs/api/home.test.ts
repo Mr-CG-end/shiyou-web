@@ -15,7 +15,6 @@ const backendReview = {
     name: '紫荆园川菜馆',
     category: '川菜',
     address: '北京市海淀区中关村北大街12号',
-    distance: 613_132,
   },
   content: '川菜很正宗，麻辣适中，价格也划算！推荐水煮鱼。',
   overall_score: 4.7,
@@ -122,7 +121,6 @@ describe('home API adapter', () => {
             storeName: '紫荆园川菜馆',
             storeType: '川菜',
             storeThumb: 'http://img/review-cover.webp',
-            distanceMeters: 613_132,
             verified: true,
             rating: 4.7,
             pricePerPerson: '65',
@@ -154,21 +152,21 @@ describe('home API adapter', () => {
     ['2', 'campus-shop'],
     ['3', 'off-campus-shop'],
     ['4', 'delivery'],
-  ] as const)('sends internal_shop_type=%s for the %s home category filter', async (
-    internalShopType,
-    dishCategory,
-  ) => {
-    fetchMock.mockResolvedValueOnce(backendReviewsResponse());
+  ] as const)(
+    'sends internal_shop_type=%s for the %s home category filter',
+    async (internalShopType, dishCategory) => {
+      fetchMock.mockResolvedValueOnce(backendReviewsResponse());
 
-    await getHomeSnapshot({ dishCategory });
+      await getHomeSnapshot({ dishCategory });
 
-    const requestUrl = requestUrlAt();
-    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
-      page: '1',
-      size: '20',
-      internal_shop_type: internalShopType,
-    });
-  });
+      const requestUrl = requestUrlAt();
+      expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+        page: '1',
+        size: '20',
+        internal_shop_type: internalShopType,
+      });
+    },
+  );
 
   it('normalizes invalid coordinates and pagination before calling the backend', async () => {
     fetchMock.mockResolvedValueOnce(
@@ -210,13 +208,9 @@ describe('home API adapter', () => {
     });
   });
 
-  it('accepts current backend reviews when shop.distance or tags are omitted', async () => {
-    const shopWithoutDistance = Object.fromEntries(
-      Object.entries(backendReview.shop).filter(([key]) => key !== 'distance'),
-    );
+  it('accepts current backend reviews when tags or images are omitted', async () => {
     const reviewWithoutOptionalFields = {
       ...backendReview,
-      shop: shopWithoutDistance,
       tags: undefined,
       cover_image: undefined,
       images: undefined,
@@ -239,7 +233,6 @@ describe('home API adapter', () => {
     }
     expect(result.data.feedItems).toHaveLength(1);
     expect(result.data.feedItems[0]).toMatchObject({
-      distanceMeters: 0,
       images: [],
       keyTags: [],
       storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
@@ -256,11 +249,7 @@ describe('home API adapter', () => {
       view_count: _view_count,
       ...reviewWithoutRemovedFields
     } = backendReview;
-    const {
-      category: _category,
-      distance: _distance,
-      ...shopWithoutRemovedFields
-    } = backendReview.shop;
+    const { category: _category, ...shopWithoutRemovedFields } = backendReview.shop;
     const currentBackendReview = {
       ...reviewWithoutRemovedFields,
       user: null,
@@ -290,6 +279,37 @@ describe('home API adapter', () => {
       categoryKey: 'off-campus-shop',
       storeType: '校园美食',
     });
+  });
+
+  it('maps the real author avatar and non-null user_reaction', async () => {
+    const reviewWithAvatar = {
+      ...backendReview,
+      user: {
+        id: 2,
+        nickname: '用户小红',
+        avatar: 'https://192.168.10.7:9000/users-avatar/avatars/21/a.png',
+      },
+      user_reaction: 1,
+    };
+    fetchMock.mockResolvedValueOnce(
+      backendReviewsResponse({
+        list: [reviewWithAvatar],
+        total: 1,
+        page: 1,
+        size: 20,
+        total_page: 1,
+      }),
+    );
+
+    const result = await getHomeSnapshot({});
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.feedItems[0]?.author.avatar).toBe(
+      'https://192.168.10.7:9000/users-avatar/avatars/21/a.png',
+    );
   });
 
   describe('error normalization', () => {

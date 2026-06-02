@@ -364,6 +364,13 @@ export const appCopy = {
   },
   profilePage: {
     backLabel: '返回',
+    joinDateTemplate: (year: string, month: number) => `${year} 年 ${month} 月加入`,
+    bioEmpty: '还没有填写简介',
+    stats: {
+      reviews: '我的评价',
+      likesReceived: '获赞',
+      likesGiven: '我的点赞',
+    },
     header: {
       brandLogoAlt: '食友 ShiYou',
       headerImageAlt: '校园美食生活插画',
@@ -385,7 +392,15 @@ export const appCopy = {
     states: {
       empty: '还没有发布评价，去分享第一条真实体验吧',
       error: '个人资料加载失败，点一下重试',
+      retry: '重试',
       loading: '加载中...',
+    },
+    listStates: {
+      loadError: '加载失败，点一下重试',
+      loadMoreError: '加载失败，点击重试',
+      retry: '重试',
+      loadingMore: '加载中...',
+      noMore: '没有更多了',
     },
     subpages: {
       reviews: '我的评价',
@@ -396,6 +411,7 @@ export const appCopy = {
     },
     reviewsPage: {
       empty: '还没有发布评价，去分享第一条真实体验吧',
+      emptyIllustrationAlt: '我的评价空态插画',
       publishCta: '去发布评价',
       deleteAction: '删除',
       deleteConfirmTitle: '删除这条评价？',
@@ -406,8 +422,8 @@ export const appCopy = {
       countTemplate: (count: number) => `共 ${count} 条`,
     },
     likesPage: {
-      empty: '你还没有点赞过评价',
-      emptyHint: '在评价里点亮喜欢的内容，回头就能在这里找到。',
+      empty: '还没有点赞过的评价，去逛逛大家的真实体验',
+      emptyIllustrationAlt: '我的点赞空态插画',
       goExplore: '去逛逛',
       unlikeAction: '取消点赞',
       unlikedToast: '已取消点赞',
@@ -422,7 +438,12 @@ export const appCopy = {
     editPage: {
       avatarLabel: '头像',
       avatarChangeAction: '更换头像',
-      avatarHint: '在以下备选头像中切换',
+      avatarHint: '点击头像上传新图片，支持 JPG / PNG，5MB 以内',
+      avatarUploadingAction: '上传中...',
+      avatarUploadedToast: '头像已更新',
+      avatarUploadFailedToast: '头像上传失败，请重试',
+      avatarTypeError: '请选择 JPG / PNG 图片',
+      avatarSizeError: '图片需小于 5MB',
       fieldNickname: '昵称',
       fieldNicknamePlaceholder: '2-20 个字符，可使用中文 / 英文 / 数字',
       fieldBio: '个人简介',
@@ -446,22 +467,63 @@ export const appCopy = {
       },
     },
     settingsPage: {
-      sectionTitle: '账号与隐私',
-      entries: {
-        password: {
-          label: '登录密码',
-          hint: '设置或修改账号密码',
-        },
-        email: {
-          label: '绑定邮箱',
-          hint: '用于找回账号',
-        },
-        deactivate: {
-          label: '注销账号',
-          hint: '注销后无法恢复，需短信验证码二次确认',
-        },
+      accountSectionTitle: '账号与安全',
+      loadError: '账号信息加载失败，点一下重试',
+      retry: '重试',
+      passwordSetLabel: '设置密码',
+      passwordChangeLabel: '修改密码',
+      passwordHint: '用于密码登录',
+      phoneLabel: '手机号',
+      phoneHint: '登录与找回账号使用',
+      emailLabel: '邮箱',
+      emailBoundHint: '用于找回账号',
+      emailUnbound: '未绑定',
+      logout: {
+        action: '退出登录',
+        confirmTitle: '退出登录？',
+        confirmContent: '退出后需重新登录才能查看个人内容。',
+        confirmOk: '退出登录',
+        confirmCancel: '再想想',
+        failedToast: '退出失败，请稍后重试',
       },
-      comingSoonNotice: '账号与隐私设置正在搭建中，敬请期待。',
+    },
+    securityForms: {
+      channelPhone: '手机验证',
+      channelEmail: '邮箱验证',
+      sendCode: '获取验证码',
+      sending: '发送中...',
+      resend: '重新获取',
+      countdownTemplate: (s: number) => `${s}s 后重发`,
+      codePlaceholder: '请输入 6 位验证码',
+      codeInvalid: '请输入 6 位数字验证码',
+      submit: '确认',
+      submitting: '提交中...',
+      loadError: '加载失败，点一下重试',
+      retry: '重试',
+      password: {
+        title: '设置 / 修改密码',
+        newPasswordPlaceholder: '设置新密码（6-32 位）',
+        confirmPasswordPlaceholder: '再次输入新密码',
+        passwordInvalid: '密码长度需在 6-32 位之间',
+        passwordMismatch: '两次输入的密码不一致',
+        noEmailHint: '当前未绑定邮箱，仅可用手机验证',
+        successToast: '密码已更新',
+      },
+      phone: {
+        title: '修改手机号',
+        currentLabel: '当前手机号',
+        newPhonePlaceholder: '请输入新手机号',
+        phoneInvalid: '请输入正确的手机号',
+        successToast: '手机号已更新',
+      },
+      email: {
+        title: '绑定 / 修改邮箱',
+        currentLabel: '当前邮箱',
+        currentUnbound: '未绑定',
+        newEmailPlaceholder: '请输入邮箱地址',
+        emailInvalid: '请输入正确的邮箱地址',
+        successToast: '邮箱已更新',
+      },
     },
     aboutPage: {
       appName: '食友 ShiYou',
@@ -492,6 +554,18 @@ export const appCopy = {
     tabs: {
       posts: '帖子',
       shops: '店铺',
+    },
+    subTabs: {
+      posts: {
+        comprehensive: '综合',
+        latest: '最新',
+        hot: '热度',
+      },
+      shops: {
+        comprehensive: '综合',
+        rating: '评分高',
+        nearby: '离我近',
+      },
     },
     empty: {
       illustrationAlt: '无搜索结果',
@@ -525,6 +599,13 @@ export const appCopy = {
       interaction: '互动',
     },
     cardEnterAriaLabel: (title: string) => `进入「${title}」详情`,
+    pagination: {
+      loadMoreAriaLabel: '加载更多通知',
+      loadingMore: '正在加载更多通知',
+      loadMoreFailed: '加载更多失败，点一下重试',
+      retry: '重试',
+      endOfList: '没有更多通知了',
+    },
     states: {
       loadingAriaLabel: '通知加载中',
       empty: {
@@ -575,6 +656,7 @@ export const appCopy = {
     reviewSection: {
       sectionTitle: '真实评价',
       countTemplate: (count: number) => `共 ${count} 条`,
+      loadingAriaLabel: '店铺评价加载中',
       loadingMore: '正在加载更多评价',
       endOfList: '已经到底了',
       loadMoreFailed: '加载更多失败，点一下重试',
@@ -668,6 +750,8 @@ export const appCopy = {
       emptyHint: '去看看其他同学的真实评价吧～',
       emptyTitle: '还没有评论',
       emptyDescription: '来聊聊这条评价给你的感觉吧',
+      unavailableTitle: '评论暂时加载失败',
+      unavailableDescription: '评论数已返回，但列表还没有拿到，稍后再试试',
       likeAriaLabel: (name: string) => `点赞 ${name} 的评论`,
       replyAriaLabel: (name: string) => `回复 ${name}`,
       currentUserName: '我',
@@ -831,6 +915,7 @@ export const appCopy = {
       loadFailedDescription: '地图加载失败，请稍后重试，或返回表单手动填写地址。',
       locatingLabel: '正在定位...',
       locateFailedDescription: '定位失败，已使用新乡高校周边作为默认位置。',
+      wechatLocatePendingDescription: '微信内定位能力待接入，请先搜索或点击地图选择位置。',
       searchEmptyTitle: '没有找到相关位置',
       searchEmptyDescription: '换个关键词试试，也可以移动地图后确认位置。',
       selectedLabel: '当前选择',
