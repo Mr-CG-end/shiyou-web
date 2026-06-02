@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyPublishLocationSelection,
   formatPublishLocationSummary,
+  isWechatUserAgent,
   isValidPublishCoordinatePair,
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
@@ -53,6 +54,24 @@ describe('isValidPublishCoordinatePair', () => {
     expect(isValidPublishCoordinatePair(Number.NaN, 113.912_45)).toBe(false);
     expect(isValidPublishCoordinatePair(91, 113.912_45)).toBe(false);
     expect(isValidPublishCoordinatePair(35.332_31, 181)).toBe(false);
+  });
+});
+
+describe('isWechatUserAgent', () => {
+  it('detects WeChat built-in browser user agents', () => {
+    expect(
+      isWechatUserAgent(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0.48',
+      ),
+    ).toBe(true);
+  });
+
+  it('ignores ordinary browser user agents', () => {
+    expect(
+      isWechatUserAgent(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+      ),
+    ).toBe(false);
   });
 });
 

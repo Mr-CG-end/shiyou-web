@@ -29,6 +29,10 @@ export type PublishLocationSummary = {
   description: string;
 };
 
+export function isWechatUserAgent(userAgent: string): boolean {
+  return /MicroMessenger/i.test(userAgent);
+}
+
 export function isValidPublishCoordinatePair(latitude: unknown, longitude: unknown): boolean {
   return (
     typeof latitude === 'number' &&

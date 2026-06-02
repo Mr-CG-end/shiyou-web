@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSession, restoreSession } from '@/libs/auth/session';
-import { getBackendJson, putBackendJson } from './client';
+import { getBackendJson, postBackendJson, putBackendJson } from './client';
 
 vi.mock('@/libs/auth/session', () => ({
   getSession: vi.fn(),
@@ -89,6 +89,20 @@ describe('backend API client auth headers', () => {
         method: 'GET',
       },
     );
+  });
+
+  it('does not retry the refresh endpoint on a 401 envelope to avoid a restore deadlock', async () => {
+    getSessionMock.mockReturnValue(null);
+    fetchMock.mockResolvedValueOnce(backendResponse({ code: 10_002, message: '登录身份无效', data: null }));
+
+    await expect(postBackendJson('/api/v1/auth/refresh', {})).resolves.toEqual({
+      ok: true,
+      data: { code: 10_002, message: '登录身份无效', data: null },
+    });
+
+    // The refresh request must not loop back into restoreSession (single-flight deadlock).
+    expect(restoreSessionMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('sends JSON PUT requests with the current access token', async () => {

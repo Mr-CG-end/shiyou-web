@@ -46,7 +46,11 @@ export function MobilePageHeader({
       <NavBar
         back=""
         backIcon={
-          <span aria-label={backLabel} className="inline-flex" role="img">
+          <span
+            aria-label={backLabel}
+            className="inline-flex size-9 items-center justify-center rounded-sy-full text-sy-text transition-colors active:bg-sy-primary-light"
+            role="img"
+          >
             <ChevronLeft aria-hidden="true" className="size-6" strokeWidth={1.9} />
           </span>
         }

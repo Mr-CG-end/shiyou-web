@@ -614,7 +614,6 @@ function makeFeedItem(id: string): ReviewFeedItem {
     storeName: '门店',
     storeType: '小吃',
     storeThumb: '',
-    distanceMeters: 0,
     verified: false,
     rating: 0,
     pricePerPerson: '0',

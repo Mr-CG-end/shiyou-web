@@ -74,6 +74,8 @@ export function PublishImageGrid({
               fill
               sizes="(max-width: 448px) 30vw, 130px"
               src={item.url}
+              // 上传中/失败展示的是本地 blob 预览，绕过图片优化器避免远端解析失败。
+              unoptimized
             />
           )}
           {item.status === 'uploaded' ? null : (

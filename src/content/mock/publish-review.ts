@@ -130,10 +130,3 @@ export function filterPublishStores(
     );
   });
 }
-
-export const PUBLISH_REVIEW_SAMPLE_IMAGES = [
-  '/assets/mock/mobile-home/food/food-tomato-beef-rice.webp',
-  '/assets/mock/mobile-home/food/drink-iced-plum.webp',
-  '/assets/mock/mobile-home/food/food-glazed-fried-chicken.webp',
-  '/assets/mock/mobile-home/food/food-korean-fried-chicken.webp',
-] as const;

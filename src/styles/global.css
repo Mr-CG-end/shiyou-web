@@ -163,3 +163,30 @@ a {
     backdrop-filter: blur(2px);
   }
 }
+
+/* 强制重置 antd-mobile Slider 的滑块定位，解决 Tailwind CSS v4 编译下 transform 冲突引起的滑头下坠歪斜 Bug */
+html body .adm-slider-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+html body .adm-slider-thumb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  margin: 0;
+}
+
+/* 只校正 Toast 图标字形的内部居中，不改 antd-mobile 默认的 Toast 定位。 */
+html body .adm-toast-mask .adm-toast-main-icon .adm-toast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+html body .adm-toast-mask .adm-toast-main-icon .adm-toast-icon > .antd-mobile-icon {
+  display: block;
+}

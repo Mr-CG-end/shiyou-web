@@ -18,6 +18,7 @@ const copy = appCopy.publishReviewPage;
 
 type PublishStoreSearchStepProps = {
   keyword: string;
+  searchKeyword: string;
   scope: PublishScopeFilter;
   onKeywordChange: (value: string) => void;
   onScopeChange: (scope: PublishScopeFilter) => void;
@@ -85,6 +86,7 @@ function PublishStoreSearchEmptyInline({ onCreate }: { onCreate: () => void }) {
 
 export function PublishStoreSearchStep({
   keyword,
+  searchKeyword,
   scope,
   onKeywordChange,
   onScopeChange,
@@ -94,8 +96,8 @@ export function PublishStoreSearchStep({
 }: PublishStoreSearchStepProps) {
   const inputId = useId();
   const results = useMemo(
-    () => filterPublishStores(PUBLISH_STORE_DIRECTORY, keyword, scope),
-    [keyword, scope],
+    () => filterPublishStores(PUBLISH_STORE_DIRECTORY, searchKeyword, scope),
+    [scope, searchKeyword],
   );
   const recentForScope = useMemo(
     () =>
@@ -104,7 +106,7 @@ export function PublishStoreSearchStep({
         : PUBLISH_RECENT_STORES.filter((s) => s.scope === scope),
     [scope],
   );
-  const showResultsSection = keyword.trim().length > 0;
+  const showResultsSection = searchKeyword.trim().length > 0;
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg">

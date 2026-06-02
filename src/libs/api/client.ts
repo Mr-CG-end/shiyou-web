@@ -3,6 +3,13 @@ import type { AuthApiResult, AuthError } from '@/types/auth';
 
 const BACKEND_PROXY_PREFIX = '/api/backend';
 
+/**
+ * Refresh-token endpoint. A 401 here means the refresh itself failed, so it must
+ * never trigger the auth-expired retry (which calls `restoreSession` again and
+ * would deadlock against its in-flight single-flight promise).
+ */
+const AUTH_REFRESH_PATH = '/api/v1/auth/refresh';
+
 export type BackendApiEnvelope<TData> = {
   code: number | string;
   message: string;
@@ -162,6 +169,73 @@ export async function postJson<TData>(
   return payload;
 }
 
+async function requestBackendFormData<TData>(
+  url: string,
+  formData: FormData,
+  token?: string | null,
+): Promise<{ envelope: BackendApiEnvelope<TData> | null; response: Response } | null> {
+  let response: Response;
+  try {
+    response = await fetch(resolveApiUrl(url), {
+      method: 'POST',
+      credentials: 'include',
+      // 不手动设置 Content-Type，交给浏览器补上带 boundary 的 multipart/form-data。
+      headers: await buildBackendHeaders({ token }),
+      body: formData,
+    });
+  } catch {
+    return null;
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    return { envelope: null, response };
+  }
+
+  return {
+    envelope: isValidBackendEnvelope<TData>(payload) ? payload : null,
+    response,
+  };
+}
+
+/**
+ * POST a `multipart/form-data` body (e.g. file upload) to the backend and parse
+ * the unified envelope. Mirrors `postBackendJson`'s auth-refresh retry behavior.
+ * @param url Backend path relative to the API base (proxied on the client).
+ * @param formData The multipart payload to send as-is.
+ * @returns A promise resolving to the parsed backend envelope result.
+ */
+export async function postBackendFormData<TData>(
+  url: string,
+  formData: FormData,
+): Promise<AuthApiResult<BackendApiEnvelope<TData>>> {
+  const first = await requestBackendFormData<TData>(url, formData);
+  if (first === null) {
+    return makeNetworkError('网络异常，请检查网络后重试');
+  }
+  if (first.envelope === null) {
+    return makeNetworkError('服务返回格式异常，请稍后重试');
+  }
+
+  if (isAuthExpiredEnvelope(first.envelope, first.response)) {
+    const refreshedToken = await restoreAccessToken();
+    if (refreshedToken) {
+      const retry = await requestBackendFormData<TData>(url, formData, refreshedToken);
+      if (retry === null) {
+        return makeNetworkError('网络异常，请检查网络后重试');
+      }
+      if (retry.envelope === null) {
+        return makeNetworkError('服务返回格式异常，请稍后重试');
+      }
+      return { ok: true, data: retry.envelope };
+    }
+  }
+
+  return { ok: true, data: first.envelope };
+}
+
 export async function postBackendJson<TData>(
   url: string,
   body: Record<string, unknown>,
@@ -179,7 +253,7 @@ export async function postBackendJson<TData>(
     return makeNetworkError('服务返回格式异常，请稍后重试');
   }
 
-  if (isAuthExpiredEnvelope(first.envelope, first.response)) {
+  if (url !== AUTH_REFRESH_PATH && isAuthExpiredEnvelope(first.envelope, first.response)) {
     const refreshedToken = await restoreAccessToken();
     if (refreshedToken) {
       const retry = await requestBackendJson<TData>(

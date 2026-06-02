@@ -3,12 +3,14 @@ title: 发布评价模块页面设计审查 (2026-05-22)
 status: active
 owner: frontend
 scope: plans
-updated: 2026-05-23
+updated: 2026-06-01
 ---
 
 # 发布评价模块页面设计审查 (2026-05-22)
 
 > 2026-05-23 后续变更：相似店铺确认页（`step === 'similarMatch'`）已在前端下线。本文档已补充浏览器实测结果，并将相似店铺相关内容标记为历史实现差异。
+
+> 2026-06-01 后续决策：发布评价的店铺搜索真实化时，复用搜索模块店铺接口 `GET /api/v1/search?tab=shop&keyword=...&shop_scope=...`，并复用搜索店铺卡片的轻量展示字段。卡片外层行为按场景拆分：搜索页继续作为 `Link` 跳店铺详情，发布页作为 `button` 选择店铺进入发布表单。发布页不再为了保持旧 mock 卡片而伪造接口未返回的范围标签、分类标签、距离、认证和图片字段。
 
 本文审查 `/publish` 发布评价模块的当前实现是否符合 `docs/design/publish-review/ui-spec.md`，重点关注移动 H5 任务流、底部导航栏、左上角返回、发布提交状态、登录回跳和成功反馈。
 
@@ -132,6 +134,17 @@ updated: 2026-05-23
 | 影响 | 用户可能不知道为什么不能提交 |
 | 建议 | 改为更完整的提示，例如“请选择店铺、写满 10 字并至少填写一个评分项”；人均消费错误继续保留在字段下方 |
 
+### P2-4 店铺搜索仍依赖 mock，真实化应复用搜索模块的店铺接口与轻量卡片
+
+| 项 | 内容 |
+| --- | --- |
+| 位置 | [PublishStoreSearchStep.tsx](../../src/app/(main)/publish/_components/PublishStoreSearchStep.tsx) 当前用 `filterPublishStores(PUBLISH_STORE_DIRECTORY, keyword, scope)` 本地过滤；[PublishStoreCard.tsx](../../src/app/(main)/publish/_components/PublishStoreCard.tsx) 依赖 `PublishExistingStore` 的 `category`、`scopeLabel`、`distanceMeters`、`verified`、`thumbnailUrl` 等 mock 富字段 |
+| 接口证据 | `GET /api/v1/search?keyword=食堂&tab=shop&page=1&size=20` 返回 `id`、`name`、`address`、`avg_score`、`effective_review_count`、`avg_price`；`shop_scope=1/2` 对总数有影响，说明范围筛选可由后端处理；带 `lat/lng` 未返回距离字段 |
+| 现状 | 发布页店铺搜索视觉和数据都绑定 mock；搜索模块已能用同一个搜索接口渲染店铺结果，但现有 `ShopResultCard` 外层是详情页 `Link`，不能直接给发布页选择场景使用 |
+| 期望 | 真实化时复用 `/api/v1/search?tab=shop` 的接口能力和搜索店铺卡片的轻量展示字段；抽出共享卡片内容或共享基础组件，搜索页外层包 `Link`，发布页外层包 `button onSelect` |
+| 影响 | 直接把接口结果塞进 `PublishExistingStore` 会产生大量假字段兜底；继续保留发布页 mock 卡片则会让接口接入变成半真实半 mock，且字段来源不清 |
+| 建议 | 新增或复用一个发布页店铺搜索 adapter，内部走同一 endpoint，输出发布流程需要的轻量店铺对象；发布主表单对缺失 `scope/category/campusType` 的真实店铺走默认评分维度。后端若要恢复完整发布页卡片信息，需补 `scope`、`category`、`thumbnail_url`、`verified`、`distance_meters` 等字段 |
+
 ---
 
 ## Spec 对齐自检
@@ -149,6 +162,7 @@ updated: 2026-05-23
 | 发布确认 | 通过 | 居中确认弹窗、不可编辑说明和本地 SVG 状态图标已落地 |
 | 发布成功 | 部分通过 | 成功页结构与图标正确；“查看评价”行为不正确 |
 | 游客登录引导 | 部分通过 | 已复用统一 `GuestLoginSheet`；但回跳上下文丢失 |
+| 店铺搜索真实化 | 待实施 | 后续复用搜索模块 `tab=shop` 接口和轻量店铺卡片；发布页点击行为保持选择店铺，不跳详情 |
 | 凭证上传成功/失败互斥 | 通过 | `uploaded` 与 `failed` 分支分离，未同屏展示成功和失败 |
 | 中文文案集中管理 | 基本通过 | 发布评价文案集中在 `appCopy.publishReviewPage`；禁用提示需补完整语义 |
 
@@ -158,8 +172,9 @@ updated: 2026-05-23
 2. **再修提交闭环**：按 spec 改提交中保留表单、补提交失败态和重试入口。
 3. **修成功页语义**：让“查看评价”跳到真实或 mock 评价详情；否则调整按钮文案。
 4. **补登录回跳**：保留当前 `storeId` 和查询上下文，避免登录后重新选店。
-5. **同步相似店铺决策**：如产品确认永久下线，再单独更新 `docs/design/publish-review/ui-spec.md`；本审查不建议恢复已删除代码。
-6. **收尾返回与可访问性**：补直接访问兜底、修标题 aria、完善禁用提示。
+5. **店铺搜索真实化**：复用搜索模块店铺接口与轻量卡片展示；发布页用选择行为包裹共享卡片内容，不继续维护一套依赖 mock 富字段的店铺卡片。
+6. **同步相似店铺决策**：如产品确认永久下线，再单独更新 `docs/design/publish-review/ui-spec.md`；本审查不建议恢复已删除代码。
+7. **收尾返回与可访问性**：补直接访问兜底、修标题 aria、完善禁用提示。
 
 ## 验证建议
 
@@ -176,12 +191,14 @@ updated: 2026-05-23
   - `/publish?status=submitting&storeId=shop-1`
   - `/publish?status=error&storeId=shop-1`
   - `/publish?step=success&storeId=shop-1&voucher=uploaded`
+  - 店铺搜索关键词：`食堂`；范围筛选：全部 / 校内 / 校外
 - 重点观察：
   - 页面底部是否只出现一个操作区域。
   - 左上角返回是否在每个步骤回到合理位置。
   - 提交中是否保留用户已填写内容。
   - 提交失败是否保留表单并提供重试。
   - 登录后是否回到同一个店铺的发布页。
+  - 店铺搜索请求是否走 `/api/v1/search?tab=shop`，搜索页点击跳详情、发布页点击选店铺两种行为是否分离。
 
 ## 2026-05-23 浏览器补充验证
 

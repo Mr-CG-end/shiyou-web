@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { MainBottomNav } from './MainBottomNav';
 
+let mockPathname = '/';
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => mockPathname,
 }));
 
 describe('MainBottomNav', () => {
@@ -22,11 +24,24 @@ describe('MainBottomNav', () => {
   });
 
   it('shows the notification badge for authenticated users', () => {
+    mockPathname = '/';
+
     const html = renderToStaticMarkup(
       createElement(MainBottomNav, { isAuthenticated: true, unreadCount: 8 }),
     );
 
     expect(html).toContain('href="/notifications"');
     expect(html).toContain('8 条未读通知');
+  });
+
+  it('hides the notification badge while the notifications tab is active', () => {
+    mockPathname = '/notifications';
+
+    const html = renderToStaticMarkup(
+      createElement(MainBottomNav, { isAuthenticated: true, unreadCount: 8 }),
+    );
+
+    expect(html).toContain('aria-current="page"');
+    expect(html).not.toContain('8 条未读通知');
   });
 });

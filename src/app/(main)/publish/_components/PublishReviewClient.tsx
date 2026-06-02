@@ -2,10 +2,11 @@
 
 import { Dialog, Toast } from 'antd-mobile';
 import { useRouter } from 'next/navigation';
+import type { ChangeEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import { PUBLISH_REVIEW_SAMPLE_IMAGES } from '@/content/mock/publish-review';
 import type { PublishExistingStore } from '@/content/mock/publish-review';
+import { uploadReviewImage } from '@/libs/api/publish-review';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
 import {
   readPublishPendingStoreDraft,
@@ -14,8 +15,10 @@ import {
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   buildPublishLoginReturnTo,
+  PUBLISH_REVIEW_IMAGE_MAX,
   PUBLISH_REVIEW_TAG_MAX,
   validatePublishContent,
+  validatePublishImage,
   validatePublishPerCapita,
 } from '../publish-review-state';
 import type {
@@ -62,6 +65,7 @@ const EMPTY_PENDING_DRAFT: PublishPendingStoreDraft = {
 };
 
 const SUBMIT_DELAY_MS = 800;
+const STORE_SEARCH_DEBOUNCE_MS = 300;
 const MOCK_PUBLISHED_REVIEW_ID = 'review-retao';
 
 function resolvePublishLoginReturnTo(): string {
@@ -97,6 +101,7 @@ export function PublishReviewClient({
   const [isPendingStore, setIsPendingStore] = useState(false);
 
   const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [scope, setScope] = useState<PublishScopeFilter>(initialScope);
 
   const [content, setContent] = useState('');
@@ -117,18 +122,34 @@ export function PublishReviewClient({
   const submitReturnTo = '/publish';
 
   const submittingTimer = useRef<number | null>(null);
-  const sampleImageCursor = useRef(0);
   const idSeed = useId();
   const idCounter = useRef(0);
+  // 隐藏的原生文件选择器；点击「添加图片」时触发。
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  // 保存每张图片对应的 File，供上传失败后重试复用。
+  const imageFilesRef = useRef<Map<string, File>>(new Map());
+  // 跟踪本地预览用的 objectURL，卸载时统一回收，避免内存泄漏。
+  const objectUrlsRef = useRef<Set<string>>(new Set());
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const objectUrls = objectUrlsRef.current;
+    return () => {
       if (submittingTimer.current !== null) {
         window.clearTimeout(submittingTimer.current);
       }
-    },
-    [],
-  );
+      for (const url of objectUrls) {
+        URL.revokeObjectURL(url);
+      }
+      objectUrls.clear();
+    };
+  }, []);
+
+  const revokeObjectUrl = (url: string) => {
+    if (objectUrlsRef.current.has(url)) {
+      URL.revokeObjectURL(url);
+      objectUrlsRef.current.delete(url);
+    }
+  };
 
   // 服务端意图变化时，对齐当前步骤；客户端推进过的步骤只在 URL 显式回退时被覆盖。
   useEffect(() => {
@@ -144,6 +165,21 @@ export function PublishReviewClient({
       setPendingDraft(storedDraft);
     }
   }, [step]);
+
+  useEffect(() => {
+    if (keyword.trim().length === 0) {
+      setDebouncedKeyword('');
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      setDebouncedKeyword(keyword);
+    }, STORE_SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [keyword]);
 
   const closeSheet = () => {
     setSheet(undefined);
@@ -273,37 +309,74 @@ export function PublishReviewClient({
     });
   };
 
-  const handleAddImage = () => {
-    // mock 用预设图轮询；真实实现接入文件选择 + 上传服务。
-    const url =
-      PUBLISH_REVIEW_SAMPLE_IMAGES[sampleImageCursor.current % PUBLISH_REVIEW_SAMPLE_IMAGES.length];
-    sampleImageCursor.current += 1;
-    if (!url) {
+  // 上传单张图片：成功后用后端 URL 替换本地预览并回收 blob，失败则置为可重试态。
+  const runImageUpload = async (id: string, file: File, previewUrl: string) => {
+    const result = await uploadReviewImage(file);
+    if (result.ok) {
+      revokeObjectUrl(previewUrl);
+      imageFilesRef.current.delete(id);
+      setImages((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, url: result.data, status: 'uploaded' } : item,
+        ),
+      );
+      return;
+    }
+    setImages((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: 'failed' } : item)),
+    );
+    Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
+  };
+
+  const startImageUpload = (file: File) => {
+    if (!validatePublishImage(file).ok) {
+      Toast.show({ icon: 'fail', content: copy.errors.imageFormatInvalid });
       return;
     }
     idCounter.current += 1;
     const id = `${idSeed}-img-${idCounter.current}`;
-    setImages((prev) => [...prev, { id, url, status: 'uploading' }]);
-    // 模拟 600ms 后上传成功；不影响表单其他字段。
-    window.setTimeout(() => {
-      setImages((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: 'uploaded' } : item)),
-      );
-    }, 600);
+    const previewUrl = URL.createObjectURL(file);
+    objectUrlsRef.current.add(previewUrl);
+    imageFilesRef.current.set(id, file);
+    setImages((prev) => [...prev, { id, url: previewUrl, status: 'uploading' }]);
+    void runImageUpload(id, file, previewUrl);
+  };
+
+  const handleImageFilesSelected = (event: ChangeEvent<HTMLInputElement>) => {
+    const fileList = event.target.files;
+    if (fileList && fileList.length > 0) {
+      const remaining = Math.max(PUBLISH_REVIEW_IMAGE_MAX - images.length, 0);
+      for (const file of [...fileList].slice(0, remaining)) {
+        startImageUpload(file);
+      }
+    }
+    // 清空 value，允许再次选择同一文件时仍触发 change。
+    event.target.value = '';
+  };
+
+  const handleAddImage = () => {
+    fileInputRef.current?.click();
   };
 
   const handleRetryImage = (id: string) => {
+    const file = imageFilesRef.current.get(id);
+    if (!file) {
+      return;
+    }
+    const previewUrl = images.find((item) => item.id === id)?.url ?? URL.createObjectURL(file);
+    objectUrlsRef.current.add(previewUrl);
     setImages((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: 'uploading' } : item)),
     );
-    window.setTimeout(() => {
-      setImages((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: 'uploaded' } : item)),
-      );
-    }, 600);
+    void runImageUpload(id, file, previewUrl);
   };
 
   const handleRemoveImage = (id: string) => {
+    const target = images.find((item) => item.id === id);
+    if (target?.url.startsWith('blob:')) {
+      revokeObjectUrl(target.url);
+    }
+    imageFilesRef.current.delete(id);
     setImages((prev) => prev.filter((item) => item.id !== id));
   };
 
@@ -437,6 +510,17 @@ export function PublishReviewClient({
 
   return (
     <>
+      <input
+        accept="image/jpeg,image/png,image/webp"
+        aria-label={copy.mainForm.imagesAddLabel}
+        className="hidden"
+        multiple
+        onChange={handleImageFilesSelected}
+        ref={fileInputRef}
+        tabIndex={-1}
+        type="file"
+      />
+
       {step === 'storeSearch' ? (
         <PublishStoreSearchStep
           keyword={keyword}
@@ -445,6 +529,7 @@ export function PublishReviewClient({
           onKeywordChange={setKeyword}
           onScopeChange={setScope}
           onSelectStore={handleSelectStore}
+          searchKeyword={debouncedKeyword}
           scope={scope}
         />
       ) : null}
