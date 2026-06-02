@@ -542,16 +542,13 @@ export function ReviewDetailClient({
       }
 
       if (composerMode.type === 'reply') {
+        // 计数以一级评论为准：回复不计入 commentsCount。
         return {
           ...current,
           comments: appendReply(current.comments, composerMode.parentCommentId, {
             ...newComment,
             replyTo: composerMode.replyToName,
           }),
-          metrics: {
-            ...current.metrics,
-            commentsCount: current.metrics.commentsCount + 1,
-          },
         };
       }
 
@@ -592,10 +589,15 @@ export function ReviewDetailClient({
         return {
           ...current,
           comments: filterTempComment(current.comments),
-          metrics: {
-            ...current.metrics,
-            commentsCount: Math.max(0, current.metrics.commentsCount - 1),
-          },
+          // 仅一级评论的乐观自增需要回滚；回复未改计数，故不回滚。
+          ...(composerMode.type === 'comment'
+            ? {
+                metrics: {
+                  ...current.metrics,
+                  commentsCount: Math.max(0, current.metrics.commentsCount - 1),
+                },
+              }
+            : {}),
         };
       });
       Toast.show({ content: copy.actionPendingToast });
@@ -689,31 +691,10 @@ export function ReviewDetailClient({
     setCommentToDelete(null);
     setActiveCommentDeleteVisible(false);
 
-    let removedCount = 0;
-    const filterComment = (commentsList: ReviewComment[]): ReviewComment[] => {
-      const filtered = commentsList.filter((c) => {
-        if (c.id === commentId) {
-          removedCount += 1;
-          if (c.replies) {
-            removedCount += c.replies.length;
-          }
-          return false;
-        }
-        return true;
-      });
-      return filtered.map((c) => {
-        if (c.replies) {
-          const originalRepliesLength = c.replies.length;
-          const nextReplies = filterComment(c.replies);
-          removedCount += originalRepliesLength - nextReplies.length;
-          return {
-            ...c,
-            replies: nextReplies,
-          };
-        }
-        return c;
-      });
-    };
+    const filterComment = (commentsList: ReviewComment[]): ReviewComment[] =>
+      commentsList
+        .filter((c) => c.id !== commentId)
+        .map((c) => (c.replies ? { ...c, replies: filterComment(c.replies) } : c));
 
     let originalComments: ReviewComment[] = [];
     setData((current) => {
@@ -721,12 +702,17 @@ export function ReviewDetailClient({
         return current;
       }
       originalComments = current.comments;
+      // 计数以一级评论为准：删一级评论 -1，删回复不计入。
+      const removesFirstLevelComment = current.comments.some((c) => c.id === commentId);
       return {
         ...current,
         comments: filterComment(current.comments),
         metrics: {
           ...current.metrics,
-          commentsCount: Math.max(0, current.metrics.commentsCount - removedCount),
+          commentsCount: Math.max(
+            0,
+            current.metrics.commentsCount - (removesFirstLevelComment ? 1 : 0),
+          ),
         },
       };
     });
@@ -752,7 +738,7 @@ export function ReviewDetailClient({
     }
     invalidateReviewRelatedCaches(queryClient, reviewId);
 
-    Toast.show({ icon: 'success', content: appCopy.profilePage.reviewsPage.deletedToast });
+    Toast.show({ icon: 'success', content: copy.comments.commentDeletedToast });
   };
 
   const handleSubmitReport = async () => {

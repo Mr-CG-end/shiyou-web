@@ -771,6 +771,7 @@ export const appCopy = {
       replyComposerTitle: (name: string) => `回复 @${name}`,
       commentSubmittedToast: '评论已发送',
       replySubmittedToast: '回复已发送',
+      commentDeletedToast: '评论已删除',
       validationRequired: '先写点内容再发送',
       validationMaxLength: '评论最多 200 字',
       counterTemplate: (count: number, max: number) => `${count}/${max}`,
