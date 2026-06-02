@@ -61,6 +61,7 @@ export function StoreDetailClient({
 
   // 评价列表与分页相关状态
   const [reviews, setReviews] = useState<StoreDetailReviewItem[]>([]);
+  const [reviewsTotal, setReviewsTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [isInitialReviewsLoading, setIsInitialReviewsLoading] = useState(shouldLoadInitialReviews);
@@ -88,7 +89,7 @@ export function StoreDetailClient({
       try {
         const storeReviewsQuery = { page: targetPage, size: PAGE_SIZE };
         const result = await queryClient.fetchQuery({
-          queryFn: () => getStoreReviews(storeId, storeReviewsQuery),
+          queryFn: async () => getStoreReviews(storeId, storeReviewsQuery),
           queryKey: queryKeys.storeReviews(storeId, storeReviewsQuery),
           staleTime: QUERY_STALE_TIME.storeReviews,
         });
@@ -101,8 +102,9 @@ export function StoreDetailClient({
           return;
         }
 
-        const { list, hasMore: nextHasMore } = result.data;
+        const { list, hasMore: nextHasMore, total } = result.data;
         setReviews((prev) => (isInitial ? list : [...prev, ...list]));
+        setReviewsTotal(total);
         setHasMore(nextHasMore);
         setPage(targetPage);
 
@@ -163,7 +165,9 @@ export function StoreDetailClient({
   }, [hasMore, isLoadingMore, pageStatus, hasPaginationError, page, loadReviews]);
 
   const showShareAction = pageStatus !== 'unavailable';
-  const totalReviewsCount = pageStatus === 'empty_reviews' ? 0 : (data?.reviewsCount ?? 0);
+  // 「共 N 条」用评价列表接口的 total（与列表项、触底翻页同源）；列表加载前先用店铺详情的有效评价数兜底。
+  const totalReviewsCount =
+    pageStatus === 'empty_reviews' ? 0 : reviewsTotal || (data?.reviewsCount ?? 0);
   const heroStore = data
     ? {
         ...data,
