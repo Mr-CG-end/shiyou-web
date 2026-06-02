@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSearchResults } from './search';
 
 const fetchMock = vi.fn<typeof fetch>();
+const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
 
 const backendReview = {
   id: 5,
@@ -110,6 +111,80 @@ describe('search API adapter', () => {
     });
   });
 
+  it('maps the review tab author avatar from the backend user avatar field', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          keyword: '食堂',
+          review_tab: {
+            list: [
+              {
+                ...backendReview,
+                user: {
+                  id: 10,
+                  nickname: '用户7f848e',
+                  avatar: 'https://192.168.10.7:9000/users-avatar/avatars/10/a.png',
+                },
+              },
+            ],
+            total: 1,
+            page: 1,
+            size: 20,
+            total_page: 1,
+          },
+        },
+      }),
+    );
+
+    const result = await getSearchResults({ keyword: '食堂', tab: 'review' });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.data.tab !== 'review') {
+      throw new Error('expected a review tab result');
+    }
+    expect(result.data.reviews[0]?.author.avatar).toBe(
+      'https://192.168.10.7:9000/users-avatar/avatars/10/a.png',
+    );
+  });
+
+  it('falls back to the default author avatar when the review tab avatar is empty', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          keyword: '食堂',
+          review_tab: {
+            list: [
+              {
+                ...backendReview,
+                user: {
+                  id: 10,
+                  nickname: '用户7f848e',
+                  avatar: '',
+                },
+              },
+            ],
+            total: 1,
+            page: 1,
+            size: 20,
+            total_page: 1,
+          },
+        },
+      }),
+    );
+
+    const result = await getSearchResults({ keyword: '食堂', tab: 'review' });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.data.tab !== 'review') {
+      throw new Error('expected a review tab result');
+    }
+    expect(result.data.reviews[0]?.author.avatar).toBe(DEFAULT_AUTHOR_AVATAR);
+  });
+
   it('passes custom pagination params when loading the next result page', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
@@ -152,6 +227,58 @@ describe('search API adapter', () => {
       total: 42,
       hasMore: true,
     });
+  });
+
+  it('passes review sort when requesting sorted review results', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          keyword: '食堂',
+          review_tab: {
+            list: [],
+            total: 0,
+            page: 1,
+            size: 20,
+            total_page: 0,
+          },
+        },
+      }),
+    );
+
+    await getSearchResults({ keyword: '食堂', tab: 'review', sort: 'latest' });
+
+    expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
+      keyword: '食堂',
+      tab: 'review',
+      page: '1',
+      size: '20',
+      sort: 'latest',
+    });
+  });
+
+  it('does not pass sort for shop search requests yet', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          keyword: '食堂',
+          shop_tab: {
+            list: [],
+            total: 0,
+            page: 1,
+            size: 20,
+            total_page: 0,
+          },
+        },
+      }),
+    );
+
+    await getSearchResults({ keyword: '食堂', tab: 'shop', sort: 'hot' });
+
+    expect(requestUrlAt().searchParams.has('sort')).toBe(false);
   });
 
   it('gets the shop tab and maps it to shop results', async () => {

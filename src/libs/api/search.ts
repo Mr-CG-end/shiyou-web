@@ -1,6 +1,6 @@
 import type { AuthApiResult, AuthError } from '@/types/auth';
 import type { HomePagination, ReviewFeedItem } from '@/types/home';
-import type { SearchShopResult } from '@/types/search';
+import type { SearchReviewSort, SearchShopResult } from '@/types/search';
 import { getBackendJson } from './client';
 import { isBackendReviewListData, mapBackendPagination, mapBackendReviewToFeedItem } from './home';
 import type { BackendReviewListPayload } from './home';
@@ -19,6 +19,7 @@ type SearchQuery = {
   tab: SearchTab;
   page?: number;
   pageSize?: number;
+  sort?: SearchReviewSort;
 };
 
 type SearchResults =
@@ -111,6 +112,13 @@ function normalizePageSize(value: unknown): number {
     : SEARCH_DEFAULT_PAGE_SIZE;
 }
 
+function normalizeReviewSort(value: SearchReviewSort | undefined): 'latest' | 'hot' | null {
+  if (value === 'latest' || value === 'hot') {
+    return value;
+  }
+  return null;
+}
+
 function buildSearchEndpoint(query: SearchQuery): string {
   const params = new URLSearchParams({
     keyword: query.keyword,
@@ -118,6 +126,12 @@ function buildSearchEndpoint(query: SearchQuery): string {
     page: String(normalizePage(query.page)),
     size: String(normalizePageSize(query.pageSize)),
   });
+
+  const reviewSort = query.tab === 'review' ? normalizeReviewSort(query.sort) : null;
+  if (reviewSort) {
+    params.set('sort', reviewSort);
+  }
+
   return `${SEARCH_ENDPOINT}?${params.toString()}`;
 }
 
