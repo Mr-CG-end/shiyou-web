@@ -12,7 +12,6 @@ const REVIEW_DETAIL_ENDPOINT = '/api/v1/reviews';
 const REVIEW_COMMENTS_ENDPOINT = '/api/v1/review';
 
 // 详情接口未返回店铺封面，统一走占位图（与 home.ts 保持一致）。
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
 
 // 已验证消费阈值：verified_status === 2。后端枚举语义待确认（见阶段计划待确认清单）。
 const VERIFIED_STATUS_DONE = 2;
@@ -199,7 +198,7 @@ function resolveStoreCoverUrl(detail: BackendReviewDetail, images: string[]): st
   if (detail.cover_image && detail.cover_image.length > 0) {
     return detail.cover_image;
   }
-  return images[0] ?? DEFAULT_STORE_THUMB;
+  return images[0] ?? '';
 }
 
 function mapInteractionState(reaction: number | null): ReviewInteractionState {

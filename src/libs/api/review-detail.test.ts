@@ -11,8 +11,6 @@ vi.mock('./client', () => ({
 const getBackendJsonMock = vi.mocked(getBackendJson);
 const postBackendJsonMock = vi.mocked(postBackendJson);
 
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
-
 function makeDetailPayload(overrides: Record<string, unknown> = {}) {
   return {
     id: 1,
@@ -161,7 +159,7 @@ describe('getReviewDetail', () => {
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
-      data: { images: [], store: { coverUrl: DEFAULT_STORE_THUMB } },
+      data: { images: [], store: { coverUrl: '' } },
     });
   });
 
