@@ -1,6 +1,7 @@
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
 import type { AuthApiResult, AuthError } from '@/types/auth';
+import { normalizeBackendAvatarUrl } from './avatar';
 import { getBackendJson } from './client';
 
 const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
@@ -31,6 +32,7 @@ export type BackendShopDetail = {
 export type BackendShopReviewItemUser = {
   id: number;
   nickname: string;
+  avatar?: string;
 };
 
 export type BackendShopReviewItemImage = {
@@ -177,9 +179,12 @@ function mapBackendShopReviewItem(item: BackendShopReviewItem): StoreDetailRevie
     imageUrls = [item.cover_image];
   }
 
+  const authorAvatarUrl = normalizeBackendAvatarUrl(item.user);
+
   return {
     id: String(item.id),
     authorName: item.user?.nickname ?? appCopy.reviewDetailPage.author.anonymousName,
+    ...(authorAvatarUrl ? { authorAvatarUrl } : {}),
     publishedAt: item.created_at,
     verified: item.verified_status === 2,
     rating: item.overall_score,

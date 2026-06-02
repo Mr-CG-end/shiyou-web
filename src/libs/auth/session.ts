@@ -10,6 +10,7 @@ import type { AuthSession } from '@/types/auth';
 let currentSession: AuthSession | null = null;
 let restorePromise: Promise<AuthSession | null> | null = null;
 let hasRestoreAttempted = false;
+const sessionClearListeners = new Set<() => void>();
 
 /**
  * Read the current in-memory auth session.
@@ -28,10 +29,20 @@ export function setSession(session: AuthSession): void {
   hasRestoreAttempted = false;
 }
 
+export function subscribeSessionClear(listener: () => void): () => void {
+  sessionClearListeners.add(listener);
+  return () => {
+    sessionClearListeners.delete(listener);
+  };
+}
+
 /** Clear the in-memory auth session. HttpOnly Cookie cleanup must be handled by backend logout. */
 export function clearSession(): void {
   currentSession = null;
   hasRestoreAttempted = false;
+  for (const listener of sessionClearListeners) {
+    listener();
+  }
 }
 
 /**

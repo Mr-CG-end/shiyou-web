@@ -20,6 +20,7 @@ export type ProfileReviewList = {
 };
 
 type BackendProfile = {
+  id: number;
   created_at: string;
   nickname: string;
   avatar: string;
@@ -45,6 +46,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isBackendProfile(value: unknown): value is BackendProfile {
   return (
     isRecord(value) &&
+    typeof value.id === 'number' &&
     typeof value.created_at === 'string' &&
     typeof value.nickname === 'string' &&
     typeof value.avatar === 'string' &&
@@ -66,6 +68,7 @@ function formatJoinDate(createdAt: string): string {
 
 function mapBackendProfile(data: BackendProfile): ProfileUser {
   return {
+    id: String(data.id),
     nickname: data.nickname,
     avatar: data.avatar,
     bio: data.bio,
@@ -140,6 +143,7 @@ async function getReviewList(
   endpoint: string,
   page: number,
   size: number,
+  options: { fallbackInteractionState?: ReviewFeedItem['interactionState'] } = {},
 ): Promise<AuthApiResult<ProfileReviewList>> {
   const result = await getBackendJson<unknown>(buildPagedEndpoint(endpoint, page, size));
   if (!result.ok) {
@@ -155,7 +159,7 @@ async function getReviewList(
   return {
     ok: true,
     data: {
-      items: payload.list.map(mapBackendReviewToFeedItem),
+      items: payload.list.map((item) => mapBackendReviewToFeedItem(item, options)),
       pagination: mapBackendPagination(payload),
     },
   };
@@ -172,7 +176,7 @@ export function getMyLikes(
   page = DEFAULT_PAGE,
   size = DEFAULT_PAGE_SIZE,
 ): Promise<AuthApiResult<ProfileReviewList>> {
-  return getReviewList(MY_LIKES_ENDPOINT, page, size);
+  return getReviewList(MY_LIKES_ENDPOINT, page, size, { fallbackInteractionState: 'liked' });
 }
 
 export async function deleteMyReview(id: string): Promise<AuthApiResult<true>> {

@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { refreshAuthToken } from '@/libs/api/auth';
 import type { AuthSession } from '@/types/auth';
-import { clearSession, getSession, restoreSession, setSession } from './session';
+import {
+  clearSession,
+  getSession,
+  restoreSession,
+  setSession,
+  subscribeSessionClear,
+} from './session';
 
 vi.mock('@/libs/api/auth', () => ({
   refreshAuthToken: vi.fn(),
@@ -34,6 +40,16 @@ describe('session helpers', () => {
     setSession(sample);
     clearSession();
     expect(getSession()).toBeNull();
+  });
+
+  it('notifies subscribers when the session is cleared', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeSessionClear(listener);
+
+    clearSession();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 
   it('returns the cached session without refreshing again', async () => {

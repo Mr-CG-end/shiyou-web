@@ -3,6 +3,7 @@
  * 我的评价 / 我的点赞列表项复用首页 `ReviewFeedItem`，不在此重复声明。
  */
 export type ProfileUser = {
+  id: string;
   nickname: string;
   avatar: string;
   bio: string;

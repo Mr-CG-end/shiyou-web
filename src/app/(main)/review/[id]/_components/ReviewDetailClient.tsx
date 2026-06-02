@@ -1,27 +1,36 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { ActionSheet, Modal, Popup, Toast } from 'antd-mobile';
 import { MoreHorizontal, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type {
   ReviewComment,
   ReviewDetailData,
   ReviewInteractionState,
-  ReviewViewerRole,
 } from '@/content/mock/review-detail';
 import {
-  voteReview,
+  getReviewComments,
+  getReviewDetail,
   publishComment,
   publishReply,
   toggleCommentLike,
   deleteComment,
   reportReview,
   deleteReview,
+  voteReview,
 } from '@/libs/api/review-detail';
+import type { ReviewCommentsPagination } from '@/libs/api/review-detail';
+import { getCachedCurrentUser, getCurrentUser } from '@/libs/auth/current-user';
+import { getSession } from '@/libs/auth/session';
+import { queryKeys } from '@/libs/query/keys';
+import { QUERY_STALE_TIME } from '@/libs/query/options';
 import { GuestLoginSheet } from '../../../_components/GuestLoginSheet';
+import { isReviewViewerReady, resolveReviewDetailViewerContext } from '../review-detail-auth';
 import { BottomActionBar } from './BottomActionBar';
 import type { ReplyTarget } from './CommentsSection';
 import { CommentsSection } from './CommentsSection';
@@ -35,6 +44,12 @@ export type ReviewDetailSheet = 'login' | 'report' | 'delete';
 
 const REPORT_OPTION_KEYS = ['falseContent', 'spam', 'abuse', 'inappropriateImg', 'other'] as const;
 const COMMENT_MAX_LENGTH = 200;
+const DEFAULT_COMMENT_PAGINATION: ReviewCommentsPagination = {
+  hasMore: false,
+  page: 1,
+  pageSize: 20,
+  total: 0,
+};
 
 type ComposerMode =
   | {
@@ -44,6 +59,16 @@ type ComposerMode =
       parentCommentId: string;
       replyToName: string;
       type: 'reply';
+    };
+
+type LoadedReviewState =
+  | {
+      data: ReviewDetailData;
+      pagination: ReviewCommentsPagination;
+      status: 'normal';
+    }
+  | {
+      status: 'empty' | 'error';
     };
 
 function updateCommentLike(comments: ReviewComment[], commentId: string): ReviewComment[] {
@@ -85,6 +110,63 @@ function appendReply(
   });
 }
 
+async function loadReviewState(
+  reviewId: string,
+  queryClient?: QueryClient,
+): Promise<LoadedReviewState> {
+  const getDetail = () => getReviewDetail(reviewId);
+  const getComments = () => getReviewComments(reviewId);
+  const [detailResult, commentsResult] = await Promise.all([
+    queryClient
+      ? queryClient.fetchQuery({
+          queryFn: getDetail,
+          queryKey: queryKeys.reviewDetail(reviewId),
+          staleTime: QUERY_STALE_TIME.reviewDetail,
+        })
+      : getDetail(),
+    queryClient
+      ? queryClient.fetchQuery({
+          queryFn: getComments,
+          queryKey: queryKeys.comments(reviewId, 1, DEFAULT_COMMENT_PAGINATION.pageSize),
+          staleTime: QUERY_STALE_TIME.comments,
+        })
+      : getComments(),
+  ]);
+
+  if (!detailResult.ok) {
+    return { status: 'error' };
+  }
+  if (detailResult.data === null) {
+    return { status: 'empty' };
+  }
+
+  const comments = commentsResult.ok ? commentsResult.data.comments : [];
+  const commentsCount = commentsResult.ok
+    ? commentsResult.data.total
+    : detailResult.data.metrics.commentsCount;
+
+  return {
+    status: 'normal',
+    data: {
+      ...detailResult.data,
+      comments,
+      metrics: {
+        ...detailResult.data.metrics,
+        commentsCount,
+      },
+    },
+    pagination: commentsResult.ok ? commentsResult.data.pagination : DEFAULT_COMMENT_PAGINATION,
+  };
+}
+
+function invalidateReviewRelatedCaches(queryClient: QueryClient, reviewId: string): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.reviewDetail(reviewId) });
+  void queryClient.invalidateQueries({ queryKey: ['review-comments', reviewId] });
+  void queryClient.invalidateQueries({ queryKey: ['home-snapshot'] });
+  void queryClient.invalidateQueries({ queryKey: ['search-results'] });
+  void queryClient.invalidateQueries({ queryKey: ['profile-likes'] });
+}
+
 function ReviewDetailSkeleton() {
   return (
     <div aria-label={appCopy.reviewDetailPage.states.loadingAriaLabel} className="p-3">
@@ -120,18 +202,19 @@ function ReviewDetailSkeleton() {
 
 export function ReviewDetailClient({
   initialData,
+  initialCommentPagination,
   initialSheet,
   reviewId,
   status,
-  viewerRole,
 }: {
   reviewId: string;
   initialData?: ReviewDetailData;
+  initialCommentPagination?: ReviewCommentsPagination;
   initialSheet?: ReviewDetailSheet;
   status: ReviewDetailStatus;
-  viewerRole: ReviewViewerRole;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const copy = appCopy.reviewDetailPage;
   const reviewReturnTo = `/review/${reviewId}`;
   const [data, setData] = useState<ReviewDetailData | undefined>(initialData);
@@ -141,11 +224,60 @@ export function ReviewDetailClient({
   const [composerText, setComposerText] = useState('');
   const [composerError, setComposerError] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [commentPagination, setCommentPagination] = useState<ReviewCommentsPagination>(
+    initialCommentPagination ?? {
+      ...DEFAULT_COMMENT_PAGINATION,
+      total: initialData?.metrics.commentsCount ?? 0,
+    },
+  );
+  const [isLoadingMoreComments, setIsLoadingMoreComments] = useState(false);
+  const [commentLoadMoreError, setCommentLoadMoreError] = useState(false);
+  const [isSubmittingReviewVote, setIsSubmittingReviewVote] = useState(false);
+  const [pendingCommentLikeIds, setPendingCommentLikeIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [selectedReportReason, setSelectedReportReason] =
     useState<(typeof REPORT_OPTION_KEYS)[number]>('falseContent');
   const [reportDetail, setReportDetail] = useState('');
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
   const [activeCommentDeleteVisible, setActiveCommentDeleteVisible] = useState(false);
+  const [viewerContext, setViewerContext] = useState(() =>
+    resolveReviewDetailViewerContext(getSession(), initialData?.author.id, getCachedCurrentUser()),
+  );
+  const [isViewerContextReady, setIsViewerContextReady] = useState(() =>
+    isReviewViewerReady(getSession(), getCachedCurrentUser()),
+  );
+
+  useEffect(() => {
+    let isActive = true;
+
+    async function syncViewerContext() {
+      const currentUser = await getCurrentUser();
+      if (isActive) {
+        setViewerContext(
+          resolveReviewDetailViewerContext(getSession(), data?.author.id, currentUser),
+        );
+        setIsViewerContextReady(true);
+      }
+      if (!currentUser) {
+        return;
+      }
+      const loaded = await loadReviewState(reviewId, queryClient);
+      if (!isActive) {
+        return;
+      }
+      setPageStatus(loaded.status);
+      if (loaded.status === 'normal') {
+        setData(loaded.data);
+        setCommentPagination(loaded.pagination);
+      }
+    }
+
+    void syncViewerContext();
+    return () => {
+      isActive = false;
+    };
+  }, [data?.author.id, queryClient, reviewId]);
 
   const closeSheet = () => {
     setActiveSheet(undefined);
@@ -156,7 +288,11 @@ export function ReviewDetailClient({
   };
 
   const ensureAuthenticated = () => {
-    if (viewerRole === 'guest') {
+    if (!isViewerContextReady) {
+      Toast.show({ content: copy.checkingAuthToast });
+      return false;
+    }
+    if (viewerContext.viewerRole === 'guest') {
       openLoginGuide();
       return false;
     }
@@ -193,10 +329,11 @@ export function ReviewDetailClient({
   };
 
   const handleReviewVote = async (nextState: Exclude<ReviewInteractionState, 'none'>) => {
-    if (!ensureAuthenticated() || !data) {
+    if (!ensureAuthenticated() || !data || isSubmittingReviewVote) {
       return;
     }
 
+    setIsSubmittingReviewVote(true);
     const currentState = data.interactionState ?? 'none';
     const willCancel = currentState === nextState;
     const updatedState: ReviewInteractionState = willCancel ? 'none' : nextState;
@@ -255,10 +392,12 @@ export function ReviewDetailClient({
         };
       });
       Toast.show({ content: copy.actionPendingToast });
+      setIsSubmittingReviewVote(false);
       return;
     }
 
     const updatedData = result.data;
+    invalidateReviewRelatedCaches(queryClient, reviewId);
     setData((current) => {
       if (!current) {
         return current;
@@ -266,21 +405,30 @@ export function ReviewDetailClient({
       return {
         ...current,
         interactionState: updatedData.interactionState,
+        metrics: {
+          ...current.metrics,
+          dislikes: updatedData.dislikeCount,
+          likes: updatedData.likeCount,
+        },
       };
     });
 
     if (nextState === 'liked') {
       Toast.show({ content: willCancel ? copy.reviewUnlikedToast : copy.reviewLikedToast });
+      setIsSubmittingReviewVote(false);
       return;
     }
 
     Toast.show({ content: willCancel ? copy.reviewUndislikedToast : copy.reviewDislikedToast });
+    setIsSubmittingReviewVote(false);
   };
 
   const handleToggleCommentLike = async (commentId: string) => {
-    if (!ensureAuthenticated()) {
+    if (!ensureAuthenticated() || pendingCommentLikeIds.has(commentId)) {
       return;
     }
+
+    setPendingCommentLikeIds((current) => new Set(current).add(commentId));
 
     setData((current) => {
       if (!current) {
@@ -307,6 +455,55 @@ export function ReviewDetailClient({
       });
       Toast.show({ content: copy.actionPendingToast });
     }
+    void queryClient.invalidateQueries({ queryKey: ['review-comments', reviewId] });
+    setPendingCommentLikeIds((current) => {
+      const next = new Set(current);
+      next.delete(commentId);
+      return next;
+    });
+  };
+
+  const handleLoadMoreComments = async () => {
+    if (!data || !commentPagination.hasMore || isLoadingMoreComments) {
+      return;
+    }
+
+    setIsLoadingMoreComments(true);
+    setCommentLoadMoreError(false);
+
+    const nextCommentPage = commentPagination.page + 1;
+    const result = await queryClient.fetchQuery({
+      queryFn: () =>
+        getReviewComments(reviewId, {
+          page: nextCommentPage,
+          size: commentPagination.pageSize,
+        }),
+      queryKey: queryKeys.comments(reviewId, nextCommentPage, commentPagination.pageSize),
+      staleTime: QUERY_STALE_TIME.comments,
+    });
+
+    setIsLoadingMoreComments(false);
+
+    if (!result.ok) {
+      setCommentLoadMoreError(true);
+      Toast.show({ content: copy.actionPendingToast });
+      return;
+    }
+
+    setCommentPagination(result.data.pagination);
+    setData((current) => {
+      if (!current) {
+        return current;
+      }
+      return {
+        ...current,
+        comments: [...current.comments, ...result.data.comments],
+        metrics: {
+          ...current.metrics,
+          commentsCount: result.data.total,
+        },
+      };
+    });
   };
 
   const handleSubmitComment = async () => {
@@ -329,7 +526,7 @@ export function ReviewDetailClient({
     const tempId = `local-${Date.now()}`;
     const newComment: ReviewComment = {
       author: {
-        id: 'viewer',
+        id: viewerContext.currentUserId || 'viewer',
         name: copy.comments.currentUserName,
         tag: copy.comments.currentUserTag,
       },
@@ -404,6 +601,7 @@ export function ReviewDetailClient({
       Toast.show({ content: copy.actionPendingToast });
       return;
     }
+    invalidateReviewRelatedCaches(queryClient, reviewId);
 
     const realComment = apiResult.data;
     setData((current) => {
@@ -413,13 +611,7 @@ export function ReviewDetailClient({
       const replaceTempComment = (commentsList: ReviewComment[]): ReviewComment[] =>
         commentsList.map((c) => {
           if (c.id === tempId) {
-            return {
-              ...realComment,
-              author: {
-                ...realComment.author,
-                id: 'viewer',
-              },
-            };
+            return realComment;
           }
           if (c.replies) {
             return {
@@ -446,13 +638,18 @@ export function ReviewDetailClient({
   };
 
   const handleMoreActions = () => {
+    if (!isViewerContextReady) {
+      Toast.show({ content: copy.checkingAuthToast });
+      return;
+    }
+
     ActionSheet.show({
       actions:
-        viewerRole === 'owner'
+        viewerContext.viewerRole === 'owner'
           ? [{ text: copy.deleteReviewLabel, key: 'delete', danger: true }]
           : [{ text: copy.reportReviewLabel, key: 'report' }],
       onAction: (action) => {
-        if (viewerRole === 'guest') {
+        if (viewerContext.viewerRole === 'guest') {
           openLoginGuide();
           return;
         }
@@ -473,6 +670,7 @@ export function ReviewDetailClient({
       Toast.show({ content: copy.actionPendingToast });
       return;
     }
+    invalidateReviewRelatedCaches(queryClient, reviewId);
     Toast.show({ icon: 'success', content: copy.deletedToast });
     router.back();
   };
@@ -552,6 +750,7 @@ export function ReviewDetailClient({
       Toast.show({ content: copy.actionPendingToast });
       return;
     }
+    invalidateReviewRelatedCaches(queryClient, reviewId);
 
     Toast.show({ icon: 'success', content: appCopy.profilePage.reviewsPage.deletedToast });
   };
@@ -572,6 +771,16 @@ export function ReviewDetailClient({
 
   const handleLoginConfirm = () => {
     router.push(`/login?redirect=${encodeURIComponent(reviewReturnTo)}`);
+  };
+
+  const handleRetryLoad = async () => {
+    setPageStatus('loading');
+    const loaded = await loadReviewState(reviewId, queryClient);
+    setPageStatus(loaded.status);
+    if (loaded.status === 'normal') {
+      setData(loaded.data);
+      setCommentPagination(loaded.pagination);
+    }
   };
 
   const showContent = pageStatus === 'normal' && data;
@@ -611,7 +820,7 @@ export function ReviewDetailClient({
       {pageStatus === 'error' ? (
         <ErrorState
           onRetry={() => {
-            setPageStatus(data ? 'normal' : 'empty');
+            void handleRetryLoad();
           }}
           type="error"
         />
@@ -624,8 +833,12 @@ export function ReviewDetailClient({
           <CommentsSection
             comments={data.comments}
             commentsCount={data.metrics.commentsCount}
-            currentUserId={viewerRole === 'guest' ? '' : 'viewer'}
+            currentUserId={viewerContext.currentUserId}
+            hasMore={commentPagination.hasMore}
+            isLoadingMore={isLoadingMoreComments}
+            loadMoreError={commentLoadMoreError}
             onDeleteComment={openDeleteCommentConfirm}
+            onLoadMore={handleLoadMoreComments}
             onReply={openReplyComposer}
             onToggleCommentLike={handleToggleCommentLike}
           />

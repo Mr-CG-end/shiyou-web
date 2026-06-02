@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBackendJson } from './client';
-import { getStoreDetail } from './store-detail';
+import { getStoreDetail, getStoreReviews } from './store-detail';
 
 vi.mock('./client', () => ({
   getBackendJson: vi.fn(),
@@ -48,5 +48,121 @@ describe('getStoreDetail', () => {
         scopeLabel: '校外',
       },
     });
+  });
+});
+
+describe('getStoreReviews', () => {
+  it('maps the backend user avatar into the store review card author avatar', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          list: [
+            {
+              id: 3,
+              user: {
+                id: 7,
+                nickname: 'tttty',
+                avatar: 'https://192.168.10.7:9000/users-avatar/avatars/7/a.png',
+              },
+              shop: null,
+              content: '奶茶很好喝',
+              overall_score: 4.8,
+              avg_price: 20,
+              images: [],
+              cover_image: null,
+              tags: [],
+              verified_status: 2,
+              like_count: 190,
+              dislike_count: 5,
+              comment_count: 34,
+              created_at: '4天前',
+              user_reaction: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          size: 10,
+          total_page: 1,
+        },
+      },
+    });
+
+    await expect(getStoreReviews('1', { page: 1, size: 10 })).resolves.toMatchObject({
+      ok: true,
+      data: {
+        list: [
+          {
+            authorAvatarUrl: 'https://192.168.10.7:9000/users-avatar/avatars/7/a.png',
+            authorName: 'tttty',
+          },
+        ],
+      },
+    });
+  });
+
+  it('keeps the existing fallback when the backend user or avatar is empty', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          list: [
+            {
+              id: 3,
+              user: { id: 7, nickname: 'tttty', avatar: '' },
+              shop: null,
+              content: '奶茶很好喝',
+              overall_score: 4.8,
+              avg_price: 20,
+              images: [],
+              cover_image: null,
+              tags: [],
+              verified_status: 2,
+              like_count: 190,
+              dislike_count: 5,
+              comment_count: 34,
+              created_at: '4天前',
+              user_reaction: null,
+            },
+            {
+              id: 4,
+              user: null,
+              shop: null,
+              content: '匿名评论',
+              overall_score: 4,
+              avg_price: 18,
+              images: [],
+              cover_image: null,
+              tags: [],
+              verified_status: 2,
+              like_count: 1,
+              dislike_count: 0,
+              comment_count: 0,
+              created_at: '3天前',
+              user_reaction: null,
+            },
+          ],
+          total: 2,
+          page: 1,
+          size: 10,
+          total_page: 1,
+        },
+      },
+    });
+
+    const result = await getStoreReviews('1', { page: 1, size: 10 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.list[0]).toMatchObject({ authorName: 'tttty' });
+    expect(result.data.list[0]).not.toHaveProperty('authorAvatarUrl');
+    expect(result.data.list[1]).toMatchObject({ authorName: '已注销用户' });
+    expect(result.data.list[1]).not.toHaveProperty('authorAvatarUrl');
   });
 });

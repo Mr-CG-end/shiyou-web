@@ -77,6 +77,7 @@ describe('profile adapter', () => {
     expect(result).toEqual({
       ok: true,
       data: {
+        id: '12',
         nickname: '惠琳',
         avatar: 'https://192.168.10.7:9000/users-avatar/avatars/12/a.png',
         bio: '美食治愈一切',
@@ -164,15 +165,20 @@ describe('profile adapter', () => {
       backendResponse({
         code: 200,
         message: '成功',
-        data: { list: [], total: 0, page: 1, size: 20, total_page: 0 },
+        data: { list: [backendReview], total: 1, page: 2, size: 20, total_page: 2 },
       }),
     );
 
-    await getMyLikes(2, 20);
+    const result = await getMyLikes(2, 20);
 
     const url = requestUrlAt();
     expect(url.pathname).toBe('/api/v1/users/my_likes');
     expect(Object.fromEntries(url.searchParams)).toEqual({ page: '2', size: '20' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.items[0]?.interactionState).toBe('liked');
   });
 
   it('deletes a review by id', async () => {

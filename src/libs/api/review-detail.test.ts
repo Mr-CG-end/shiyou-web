@@ -3,6 +3,7 @@ import { getBackendJson, postBackendJson } from './client';
 import { getReviewComments, getReviewDetail, voteReview } from './review-detail';
 
 vi.mock('./client', () => ({
+  deleteBackendJson: vi.fn(),
   getBackendJson: vi.fn(),
   postBackendJson: vi.fn(),
 }));
@@ -15,7 +16,11 @@ const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen
 function makeDetailPayload(overrides: Record<string, unknown> = {}) {
   return {
     id: 1,
-    user: { id: 9, nickname: '小熊软糖' },
+    user: {
+      id: 9,
+      nickname: '小熊软糖',
+      avatar: 'https://192.168.10.7:9000/users-avatar/avatars/9/a.png',
+    },
     shop: { id: 1, name: '学苑食堂一楼', category: '风味档口', address: '信息学部学苑食堂' },
     content: '包子皮薄馅大',
     cover_image: 'http://img/cover.webp',
@@ -71,7 +76,11 @@ describe('getReviewDetail', () => {
           address: '信息学部学苑食堂',
           openHours: '',
         },
-        author: { id: '9', name: '小熊软糖' },
+        author: {
+          id: '9',
+          name: '小熊软糖',
+          avatarUrl: 'https://192.168.10.7:9000/users-avatar/avatars/9/a.png',
+        },
         timeAgo: '1天前',
         isPublished: true,
         content: '包子皮薄馅大',
@@ -100,6 +109,9 @@ describe('getReviewDetail', () => {
       ok: true,
       data: { author: { id: '', name: '已注销用户' }, store: { category: '' } },
     });
+    if (result.ok && result.data) {
+      expect(result.data.author).not.toHaveProperty('avatarUrl');
+    }
   });
 
   it('falls back to cover_image when images is missing', async () => {
@@ -207,32 +219,48 @@ describe('getReviewComments', () => {
         code: 200,
         message: '成功',
         data: {
-          comments: [
+          list: [
             {
               id: 1,
-              user: { id: 15, nickname: '用户' },
+              user: {
+                id: 15,
+                nickname: '用户',
+                avatar: 'https://192.168.10.7:9000/users-avatar/avatars/15/a.png',
+              },
               content: '评论内容',
               like_count: 3,
               is_liked: true,
               created_at: '15小时前',
             },
           ],
+          total: 1,
+          page: 1,
+          size: 20,
+          total_page: 1,
         },
       },
     });
 
     await expect(getReviewComments('1')).resolves.toEqual({
       ok: true,
-      data: [
-        {
-          id: '1',
-          author: { id: '15', name: '用户' },
-          content: '评论内容',
-          timeAgo: '15小时前',
-          likes: 3,
-          isLiked: true,
-        },
-      ],
+      data: {
+        comments: [
+          {
+            id: '1',
+            author: {
+              id: '15',
+              name: '用户',
+              avatarUrl: 'https://192.168.10.7:9000/users-avatar/avatars/15/a.png',
+            },
+            content: '评论内容',
+            timeAgo: '15小时前',
+            likes: 3,
+            isLiked: true,
+          },
+        ],
+        pagination: { hasMore: false, page: 1, pageSize: 20, total: 1 },
+        total: 1,
+      },
     });
   });
 
@@ -243,10 +271,14 @@ describe('getReviewComments', () => {
         code: 200,
         message: '成功',
         data: {
-          comments: [
+          list: [
             {
               id: 2,
-              user: { id: 1, nickname: '用户小明' },
+              user: {
+                id: 1,
+                nickname: '用户小明',
+                avatar: 'https://192.168.10.7:9000/users-avatar/avatars/1/a.png',
+              },
               content: '好吃！',
               like_count: 2,
               is_liked: false,
@@ -254,7 +286,11 @@ describe('getReviewComments', () => {
               replies: [
                 {
                   id: 3,
-                  user: { id: 1, nickname: '用户小明' },
+                  user: {
+                    id: 1,
+                    nickname: '用户小明',
+                    avatar: 'https://192.168.10.7:9000/users-avatar/avatars/1/reply.png',
+                  },
                   content: '真的吗？',
                   like_count: 1,
                   is_liked: false,
@@ -272,51 +308,97 @@ describe('getReviewComments', () => {
               created_at: '11天前',
             },
           ],
+          total: 2,
+          page: 1,
+          size: 20,
+          total_page: 1,
         },
       },
     });
 
     await expect(getReviewComments('1')).resolves.toEqual({
       ok: true,
-      data: [
-        {
-          id: '2',
-          author: { id: '1', name: '用户小明' },
-          content: '好吃！',
-          timeAgo: '13天前',
-          likes: 2,
-          isLiked: false,
-          replies: [
-            {
-              id: '3',
-              author: { id: '1', name: '用户小明' },
-              content: '真的吗？',
-              timeAgo: '13天前',
-              likes: 1,
-              isLiked: false,
-              replyTo: '用户小明',
+      data: {
+        comments: [
+          {
+            id: '2',
+            author: {
+              id: '1',
+              name: '用户小明',
+              avatarUrl: 'https://192.168.10.7:9000/users-avatar/avatars/1/a.png',
             },
-          ],
-        },
-        {
-          id: '4',
-          author: { id: '1', name: '用户小明' },
-          content: '好吃！',
-          timeAgo: '11天前',
-          likes: 0,
-          isLiked: false,
-        },
-      ],
+            content: '好吃！',
+            timeAgo: '13天前',
+            likes: 2,
+            isLiked: false,
+            replies: [
+              {
+                id: '3',
+                author: {
+                  id: '1',
+                  name: '用户小明',
+                  avatarUrl: 'https://192.168.10.7:9000/users-avatar/avatars/1/reply.png',
+                },
+                content: '真的吗？',
+                timeAgo: '13天前',
+                likes: 1,
+                isLiked: false,
+                replyTo: '用户小明',
+              },
+            ],
+          },
+          {
+            id: '4',
+            author: { id: '1', name: '用户小明' },
+            content: '好吃！',
+            timeAgo: '11天前',
+            likes: 0,
+            isLiked: false,
+          },
+        ],
+        pagination: { hasMore: false, page: 1, pageSize: 20, total: 2 },
+        total: 2,
+      },
     });
   });
 
-  it('treats data.comments null as an empty list', async () => {
+  it('treats data.list as first-level comments and total as the first-level count', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
-      data: { code: 200, message: '成功', data: { comments: null } },
+      data: {
+        code: 200,
+        message: '成功',
+        data: { list: [], total: 0, page: 1, size: 20, total_page: 1 },
+      },
     });
 
-    await expect(getReviewComments('1')).resolves.toEqual({ ok: true, data: [] });
+    await expect(getReviewComments('1')).resolves.toEqual({
+      ok: true,
+      data: {
+        comments: [],
+        pagination: { hasMore: false, page: 1, pageSize: 20, total: 0 },
+        total: 0,
+      },
+    });
+  });
+
+  it('sends comment pagination parameters and maps whether more comments exist', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: { list: [], total: 25, page: 2, size: 10, total_page: 3 },
+      },
+    });
+
+    await expect(getReviewComments('1', { page: 2, size: 10 })).resolves.toMatchObject({
+      ok: true,
+      data: {
+        pagination: { hasMore: true, page: 2, pageSize: 10, total: 25 },
+      },
+    });
+    expect(getBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/1/comments?page=2&size=10');
   });
 
   it('returns a backend error when code is not 200', async () => {
@@ -333,7 +415,7 @@ describe('getReviewComments', () => {
 });
 
 describe('voteReview', () => {
-  it('uses the vote response only for the viewer interaction state', async () => {
+  it('uses the vote response for the viewer interaction state and counters', async () => {
     postBackendJsonMock.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -349,7 +431,7 @@ describe('voteReview', () => {
 
     await expect(voteReview('5', 'like')).resolves.toEqual({
       ok: true,
-      data: { interactionState: 'liked' },
+      data: { dislikeCount: 0, interactionState: 'liked', likeCount: 2 },
     });
     expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/5/like', {});
   });

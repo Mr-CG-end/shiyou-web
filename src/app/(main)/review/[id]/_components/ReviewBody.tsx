@@ -3,6 +3,7 @@
 import { ImageViewer } from 'antd-mobile';
 import { Star, Store, Timer, Utensils, Wallet } from 'lucide-react';
 import Image from 'next/image';
+import { useState } from 'react';
 import { appCopy } from '@/content/copy';
 import type { ReviewDetailData } from '@/content/mock/review-detail';
 
@@ -53,17 +54,21 @@ function StarRating({
 export function ReviewBody({ data }: { data: ReviewDetailData }) {
   const copy = appCopy.reviewDetailPage;
   const { author, content, images, tags, subRatings, store } = data;
+  const [authorAvatarFailed, setAuthorAvatarFailed] = useState(false);
 
   return (
     <div className="m-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="relative size-10 overflow-hidden rounded-sy-full bg-sy-border">
-            {author.avatarUrl ? (
+            {author.avatarUrl && !authorAvatarFailed ? (
               <Image
                 alt={copy.author.avatarAltTemplate(author.name)}
                 className="object-cover"
                 fill
+                onError={() => {
+                  setAuthorAvatarFailed(true);
+                }}
                 sizes="40px"
                 src={author.avatarUrl}
               />
@@ -79,10 +84,14 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
             </div>
             <div className="mt-0.5 text-[11px] text-sy-text-placeholder">
               {data.timeAgo}
-              <span aria-hidden="true"> · </span>
-              <span className="rounded-sy-sm bg-sy-success-light px-1 text-sy-success">
-                {copy.author.verifiedLabel}
-              </span>
+              {data.isPublished ? (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span className="rounded-sy-sm bg-sy-success-light px-1 text-sy-success">
+                    {copy.author.verifiedLabel}
+                  </span>
+                </>
+              ) : null}
             </div>
           </div>
         </div>

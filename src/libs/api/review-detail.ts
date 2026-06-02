@@ -5,6 +5,7 @@ import type {
   ReviewInteractionState,
 } from '@/content/mock/review-detail';
 import type { AuthApiResult, AuthError } from '@/types/auth';
+import { normalizeBackendAvatarUrl } from './avatar';
 import { getBackendJson, postBackendJson, deleteBackendJson } from './client';
 
 const REVIEW_DETAIL_ENDPOINT = '/api/v1/reviews';
@@ -23,6 +24,7 @@ const REACTION_DISLIKED = 2;
 type BackendReviewUser = {
   id: number;
   nickname: string;
+  avatar?: string;
 };
 
 type BackendReviewShop = {
@@ -74,6 +76,31 @@ type BackendReviewComment = {
   replies?: BackendReviewComment[];
 };
 
+type BackendReviewCommentsPayload = {
+  list?: unknown;
+  total?: unknown;
+  page?: unknown;
+  size?: unknown;
+  total_page?: unknown;
+};
+
+export type ReviewCommentsPagination = {
+  hasMore: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
+};
+
+type ReviewCommentsResult = {
+  comments: ReviewComment[];
+  pagination: ReviewCommentsPagination;
+  total: number;
+};
+
+const REVIEW_COMMENTS_DEFAULT_PAGE = 1;
+const REVIEW_COMMENTS_DEFAULT_PAGE_SIZE = 20;
+const REVIEW_COMMENTS_MAX_PAGE_SIZE = 20;
+
 function makeUnknownError(message = '服务返回格式异常，请稍后重试'): AuthApiResult<never> {
   return { ok: false, error: { code: 'network_error', message } };
 }
@@ -93,7 +120,10 @@ function isFiniteNumber(value: unknown): value is number {
 function isBackendReviewUserOrNull(value: unknown): value is BackendReviewUser | null {
   return (
     value === null ||
-    (isRecord(value) && typeof value.id === 'number' && typeof value.nickname === 'string')
+    (isRecord(value) &&
+      typeof value.id === 'number' &&
+      typeof value.nickname === 'string' &&
+      (value.avatar === undefined || typeof value.avatar === 'string'))
   );
 }
 
@@ -146,6 +176,15 @@ function resolveAuthorName(user: BackendReviewUser | null): string {
   return user?.nickname ?? appCopy.reviewDetailPage.author.anonymousName;
 }
 
+function mapBackendAuthor(user: BackendReviewUser | null): ReviewComment['author'] {
+  const avatarUrl = normalizeBackendAvatarUrl(user);
+  return {
+    id: user ? String(user.id) : '',
+    name: resolveAuthorName(user),
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
+}
+
 function mapImages(detail: BackendReviewDetail): string[] {
   if (Array.isArray(detail.images) && detail.images.length > 0) {
     return [...detail.images]
@@ -190,10 +229,7 @@ function mapBackendReviewDetail(detail: BackendReviewDetail): ReviewDetailData {
       address: detail.shop.address ?? '',
       openHours: '',
     },
-    author: {
-      id: detail.user ? String(detail.user.id) : '',
-      name: resolveAuthorName(detail.user),
-    },
+    author: mapBackendAuthor(detail.user),
     timeAgo: detail.created_at,
     isPublished: detail.verified_status === VERIFIED_STATUS_DONE,
     content: detail.content,
@@ -221,10 +257,7 @@ function mapBackendComment(comment: BackendReviewComment): ReviewComment {
 
   return {
     id: String(comment.id),
-    author: {
-      id: comment.user ? String(comment.user.id) : '',
-      name: resolveAuthorName(comment.user),
-    },
+    author: mapBackendAuthor(comment.user),
     content: comment.content,
     timeAgo: comment.created_at,
     likes: comment.like_count,
@@ -232,6 +265,32 @@ function mapBackendComment(comment: BackendReviewComment): ReviewComment {
     ...(comment.reply_to ? { replyTo: comment.reply_to.nickname } : {}),
     ...(replies.length > 0 ? { replies } : {}),
   };
+}
+
+function normalizeCommentPage(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1
+    ? value
+    : REVIEW_COMMENTS_DEFAULT_PAGE;
+}
+
+function normalizeCommentPageSize(value: unknown): number {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= REVIEW_COMMENTS_MAX_PAGE_SIZE
+    ? value
+    : REVIEW_COMMENTS_DEFAULT_PAGE_SIZE;
+}
+
+function buildReviewCommentsEndpoint(
+  id: string,
+  options: { page?: number; size?: number } = {},
+): string {
+  const params = new URLSearchParams({
+    page: String(normalizeCommentPage(options.page)),
+    size: String(normalizeCommentPageSize(options.size)),
+  });
+  return `${REVIEW_COMMENTS_ENDPOINT}/${encodeURIComponent(id)}/comments?${params.toString()}`;
 }
 
 // 拉取评价详情主体。
@@ -258,11 +317,13 @@ export async function getReviewDetail(id: string): Promise<AuthApiResult<ReviewD
   return { ok: true, data: mapBackendReviewDetail(result.data.data) };
 }
 
-// 拉取评价评论列表。后端为扁平单层、无分页，空列表返回 data.comments: null，
-// 此处统一兜底为 []。
-export async function getReviewComments(id: string): Promise<AuthApiResult<ReviewComment[]>> {
-  const result = await getBackendJson<{ comments?: unknown }>(
-    `${REVIEW_COMMENTS_ENDPOINT}/${encodeURIComponent(id)}/comments`,
+// 拉取评价评论列表。后端返回 data.list，total 统计一级评论数。
+export async function getReviewComments(
+  id: string,
+  options: { page?: number; size?: number } = {},
+): Promise<AuthApiResult<ReviewCommentsResult>> {
+  const result = await getBackendJson<BackendReviewCommentsPayload>(
+    buildReviewCommentsEndpoint(id, options),
   );
 
   if (!result.ok) {
@@ -273,17 +334,31 @@ export async function getReviewComments(id: string): Promise<AuthApiResult<Revie
   }
 
   const payload = result.data.data;
-  const rawComments = isRecord(payload) ? payload.comments : null;
-  if (rawComments === null || rawComments === undefined) {
-    return { ok: true, data: [] };
-  }
+  const rawComments = isRecord(payload) ? payload.list : undefined;
   if (!Array.isArray(rawComments)) {
     return makeUnknownError();
   }
+  const comments = rawComments.filter(isBackendReviewComment).map(mapBackendComment);
+  const page =
+    typeof payload?.page === 'number' ? payload.page : normalizeCommentPage(options.page);
+  const pageSize =
+    typeof payload?.size === 'number' ? payload.size : normalizeCommentPageSize(options.size);
+  const total = typeof payload?.total === 'number' ? payload.total : comments.length;
+  const totalPage =
+    typeof payload?.total_page === 'number' ? payload.total_page : Math.ceil(total / pageSize);
 
   return {
     ok: true,
-    data: rawComments.filter(isBackendReviewComment).map(mapBackendComment),
+    data: {
+      comments,
+      pagination: {
+        hasMore: page < totalPage,
+        page,
+        pageSize,
+        total,
+      },
+      total,
+    },
   };
 }
 
@@ -296,7 +371,13 @@ export type BackendReviewVoteResult = {
 export async function voteReview(
   id: string,
   action: 'like' | 'dislike',
-): Promise<AuthApiResult<{ interactionState: ReviewInteractionState }>> {
+): Promise<
+  AuthApiResult<{
+    dislikeCount: number;
+    interactionState: ReviewInteractionState;
+    likeCount: number;
+  }>
+> {
   const endpoint = `${REVIEW_COMMENTS_ENDPOINT}/${encodeURIComponent(id)}/${action}`;
   const result = await postBackendJson<BackendReviewVoteResult>(endpoint, {});
 
@@ -308,14 +389,20 @@ export async function voteReview(
   }
 
   const payload = result.data.data;
-  if (!payload) {
+  if (
+    !payload ||
+    typeof payload.like_count !== 'number' ||
+    typeof payload.dislike_count !== 'number'
+  ) {
     return makeUnknownError();
   }
 
   return {
     ok: true,
     data: {
+      dislikeCount: payload.dislike_count,
       interactionState: mapInteractionState(payload.user_reaction),
+      likeCount: payload.like_count,
     },
   };
 }

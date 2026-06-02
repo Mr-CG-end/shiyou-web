@@ -8,6 +8,7 @@ import type {
   ReviewCategoryKey,
   ReviewFeedItem,
 } from '@/types/home';
+import { resolveBackendAvatarUrl } from './avatar';
 import { getBackendJson } from './client';
 
 const HOME_REVIEWS_ENDPOINT = '/api/v1/reviews/';
@@ -16,7 +17,8 @@ const HOME_SNAPSHOT_DEFAULT_PAGE_SIZE = 20;
 const HOME_SNAPSHOT_MAX_PAGE_SIZE = 20;
 
 const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
-const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
+const REACTION_LIKED = 1;
+const REACTION_DISLIKED = 2;
 
 const HOME_CATEGORY_INTERNAL_SHOP_TYPE: Record<Exclude<ReviewCategoryKey, 'overall'>, number> = {
   canteen: 1,
@@ -58,15 +60,17 @@ type BackendReviewImage = {
   sort_order?: number;
 };
 
+type BackendReviewShop = {
+  id: number;
+  name: string;
+  category?: string;
+  address: string;
+};
+
 type BackendReviewItem = {
   id: number;
   user: BackendReviewUser | null;
-  shop: {
-    id: number;
-    name: string;
-    category?: string;
-    address: string;
-  };
+  shop: BackendReviewShop | null;
   content: string;
   overall_score: number;
   avg_price: number;
@@ -77,7 +81,7 @@ type BackendReviewItem = {
   like_count: number;
   comment_count: number;
   created_at: string;
-  user_reaction: number | null;
+  user_reaction?: number | null;
 };
 
 function makeUnknownError(message = '服务返回格式异常，请稍后重试'): AuthApiResult<never> {
@@ -122,7 +126,7 @@ function isBackendReviewImage(value: unknown): value is BackendReviewImage {
   );
 }
 
-function isBackendReviewShop(value: unknown): value is BackendReviewItem['shop'] {
+function isBackendReviewShop(value: unknown): value is BackendReviewShop {
   return (
     isRecord(value) &&
     typeof value.id === 'number' &&
@@ -130,6 +134,18 @@ function isBackendReviewShop(value: unknown): value is BackendReviewItem['shop']
     (value.category === undefined || typeof value.category === 'string') &&
     typeof value.address === 'string'
   );
+}
+
+function isOptionalBackendReaction(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === 'number';
+}
+
+function isOptionalBackendReviewImages(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.every(isBackendReviewImage));
+}
+
+function isOptionalBackendReviewTags(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.every(isBackendReviewTag));
 }
 
 function isBackendReviewItem(value: unknown): value is BackendReviewItem {
@@ -140,19 +156,18 @@ function isBackendReviewItem(value: unknown): value is BackendReviewItem {
   return (
     typeof value.id === 'number' &&
     isBackendReviewUserOrNull(value.user) &&
-    isBackendReviewShop(value.shop) &&
+    (value.shop === null || isBackendReviewShop(value.shop)) &&
     typeof value.content === 'string' &&
     typeof value.overall_score === 'number' &&
     typeof value.avg_price === 'number' &&
     (value.cover_image === undefined || typeof value.cover_image === 'string') &&
-    (value.images === undefined ||
-      (Array.isArray(value.images) && value.images.every(isBackendReviewImage))) &&
-    (value.tags === undefined ||
-      (Array.isArray(value.tags) && value.tags.every(isBackendReviewTag))) &&
+    isOptionalBackendReviewImages(value.images) &&
+    isOptionalBackendReviewTags(value.tags) &&
     typeof value.verified_status === 'number' &&
     typeof value.like_count === 'number' &&
     typeof value.comment_count === 'number' &&
-    typeof value.created_at === 'string'
+    typeof value.created_at === 'string' &&
+    isOptionalBackendReaction(value.user_reaction)
   );
 }
 
@@ -249,14 +264,34 @@ function mapReviewImages(images?: BackendReviewImage[]): ReviewFeedItem['images'
     .map((src) => ({ src }));
 }
 
-export function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedItem {
+function mapReviewInteractionState(
+  reaction: number | null | undefined,
+): ReviewFeedItem['interactionState'] {
+  if (reaction === REACTION_LIKED) {
+    return 'liked';
+  }
+  if (reaction === REACTION_DISLIKED) {
+    return 'disliked';
+  }
+  return 'none';
+}
+
+export function mapBackendReviewToFeedItem(
+  item: BackendReviewItem,
+  options: { fallbackInteractionState?: ReviewFeedItem['interactionState'] } = {},
+): ReviewFeedItem {
   const feedCopy = appCopy.homePage.feed;
   const images = mapReviewImages(item.images);
+  const interactionState = mapReviewInteractionState(item.user_reaction);
 
   return {
     id: String(item.id),
-    storeName: item.shop.name,
-    storeType: item.shop.category ?? feedCopy.fallbackStoreType,
+    interactionState:
+      interactionState === 'none'
+        ? (options.fallbackInteractionState ?? interactionState)
+        : interactionState,
+    storeName: item.shop?.name ?? feedCopy.unknownStore,
+    storeType: item.shop?.category ?? feedCopy.fallbackStoreType,
     storeThumb:
       item.cover_image && item.cover_image.length > 0 ? item.cover_image : DEFAULT_STORE_THUMB,
     verified: item.verified_status === 2,
@@ -266,14 +301,13 @@ export function mapBackendReviewToFeedItem(item: BackendReviewItem): ReviewFeedI
     images,
     author: {
       name: item.user?.nickname ?? feedCopy.anonymousAuthor,
-      avatar:
-        item.user?.avatar && item.user.avatar.length > 0 ? item.user.avatar : DEFAULT_AUTHOR_AVATAR,
+      avatar: resolveBackendAvatarUrl(item.user),
     },
     publishedAt: formatPublishedAt(item.created_at),
     likeCount: item.like_count,
     commentCount: item.comment_count,
     keyTags: item.tags?.map((tag) => tag.name) ?? [],
-    categoryKey: mapShopCategoryToFeedCategory(item.shop.category),
+    categoryKey: mapShopCategoryToFeedCategory(item.shop?.category),
   };
 }
 
@@ -304,7 +338,7 @@ function mapBackendReviewsData(
       isFiniteNumber(query.latitude) && isFiniteNumber(query.longitude) ? 'located' : 'default',
     rankedStores: homeRankedStores,
     rankedReviews: homeRankedReviews,
-    feedItems: data.list.map(mapBackendReviewToFeedItem),
+    feedItems: data.list.map((item) => mapBackendReviewToFeedItem(item)),
     pagination: mapBackendPagination(data),
   };
 }

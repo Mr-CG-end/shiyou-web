@@ -23,7 +23,7 @@ export function StoreSummaryCard({ store }: { store: ReviewDetailData['store'] }
         />
       </div>
 
-      <div className="ml-3 min-w-0 flex-1">
+      <div className="ml-3 min-w-0 flex-1 -translate-y-1">
         <div className="mb-1.5 flex items-center gap-1.5">
           <h3 className="truncate text-[15px] font-bold text-sy-text">{store.name}</h3>
         </div>

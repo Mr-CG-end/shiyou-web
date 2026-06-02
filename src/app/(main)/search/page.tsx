@@ -1,8 +1,11 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSearchResults } from '@/libs/api/search';
+import { queryKeys } from '@/libs/query/keys';
+import { QUERY_STALE_TIME } from '@/libs/query/options';
 import type { HomePagination, ReviewFeedItem } from '@/types/home';
 import type {
   SearchResultType,
@@ -70,6 +73,7 @@ function parseSearchReviewSort(value: string | null): SearchReviewSort {
 
 export default function SearchPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
   // 顶层只区分「展示建议」与「展示结果」，加载/空/错误态由各分栏自管理。
   const [status, setStatus] = useState<SearchStatus>('suggestions');
@@ -128,12 +132,23 @@ export default function SearchPage() {
       }));
 
       void (async () => {
-        const result = await getSearchResults({
-          keyword: val,
-          tab: 'review',
-          page,
-          pageSize: SEARCH_RESULTS_PAGE_SIZE,
-          sort,
+        const result = await queryClient.fetchQuery({
+          queryFn: () =>
+            getSearchResults({
+              keyword: val,
+              tab: 'review',
+              page,
+              pageSize: SEARCH_RESULTS_PAGE_SIZE,
+              sort,
+            }),
+          queryKey: queryKeys.searchResults({
+            keyword: val,
+            page,
+            pageSize: SEARCH_RESULTS_PAGE_SIZE,
+            sort,
+            tab: 'review',
+          }),
+          staleTime: QUERY_STALE_TIME.searchResults,
         });
 
         if (postsRequestIdRef.current !== requestId) {
@@ -167,64 +182,77 @@ export default function SearchPage() {
         });
       })();
     },
-    [],
+    [queryClient],
   );
 
-  const loadShops = useCallback((kw: string, page: number, mode: 'initial' | 'more') => {
-    const val = kw.trim();
-    if (!val) {
-      return;
-    }
-
-    const requestId = shopsRequestIdRef.current + 1;
-    shopsRequestIdRef.current = requestId;
-    setShopsTab((prev) => ({
-      ...prev,
-      loaded: true,
-      status: mode === 'initial' ? 'loading' : prev.status,
-      isLoadingMore: mode === 'more',
-      hasPaginationError: false,
-    }));
-
-    void (async () => {
-      const result = await getSearchResults({
-        keyword: val,
-        tab: 'shop',
-        page,
-        pageSize: SEARCH_RESULTS_PAGE_SIZE,
-      });
-
-      if (shopsRequestIdRef.current !== requestId) {
+  const loadShops = useCallback(
+    (kw: string, page: number, mode: 'initial' | 'more') => {
+      const val = kw.trim();
+      if (!val) {
         return;
       }
 
-      if (!result.ok) {
-        setShopsTab((prev) =>
-          mode === 'initial'
-            ? { ...prev, status: 'error' }
-            : { ...prev, isLoadingMore: false, hasPaginationError: true },
-        );
-        return;
-      }
+      const requestId = shopsRequestIdRef.current + 1;
+      shopsRequestIdRef.current = requestId;
+      setShopsTab((prev) => ({
+        ...prev,
+        loaded: true,
+        status: mode === 'initial' ? 'loading' : prev.status,
+        isLoadingMore: mode === 'more',
+        hasPaginationError: false,
+      }));
 
-      if (result.data.tab !== 'shop') {
-        return;
-      }
+      void (async () => {
+        const result = await queryClient.fetchQuery({
+          queryFn: () =>
+            getSearchResults({
+              keyword: val,
+              tab: 'shop',
+              page,
+              pageSize: SEARCH_RESULTS_PAGE_SIZE,
+            }),
+          queryKey: queryKeys.searchResults({
+            keyword: val,
+            page,
+            pageSize: SEARCH_RESULTS_PAGE_SIZE,
+            tab: 'shop',
+          }),
+          staleTime: QUERY_STALE_TIME.searchResults,
+        });
 
-      const { shops, pagination } = result.data;
-      setShopsTab((prev) => {
-        const items = mode === 'initial' ? shops : appendSearchResultPage(prev.items, shops);
-        return {
-          loaded: true,
-          status: items.length > 0 ? 'normal' : 'empty',
-          items,
-          pagination,
-          isLoadingMore: false,
-          hasPaginationError: false,
-        };
-      });
-    })();
-  }, []);
+        if (shopsRequestIdRef.current !== requestId) {
+          return;
+        }
+
+        if (!result.ok) {
+          setShopsTab((prev) =>
+            mode === 'initial'
+              ? { ...prev, status: 'error' }
+              : { ...prev, isLoadingMore: false, hasPaginationError: true },
+          );
+          return;
+        }
+
+        if (result.data.tab !== 'shop') {
+          return;
+        }
+
+        const { shops, pagination } = result.data;
+        setShopsTab((prev) => {
+          const items = mode === 'initial' ? shops : appendSearchResultPage(prev.items, shops);
+          return {
+            loaded: true,
+            status: items.length > 0 ? 'normal' : 'empty',
+            items,
+            pagination,
+            isLoadingMore: false,
+            hasPaginationError: false,
+          };
+        });
+      })();
+    },
+    [queryClient],
+  );
 
   // 发起一次全新搜索：让在途请求失效、重置两栏缓存，仅加载当前分栏。
   const startSearch = useCallback(

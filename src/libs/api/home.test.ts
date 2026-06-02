@@ -3,6 +3,7 @@ import { homeRankedReviews, homeRankedStores } from '@/content/mock/mobile-home'
 import { getHomeSnapshot } from './home';
 
 const fetchMock = vi.fn<typeof fetch>();
+const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
 
 const backendReview = {
   id: 2,
@@ -118,6 +119,7 @@ describe('home API adapter', () => {
         feedItems: [
           {
             id: '2',
+            interactionState: 'none',
             storeName: '紫荆园川菜馆',
             storeType: '川菜',
             storeThumb: 'http://img/review-cover.webp',
@@ -281,6 +283,32 @@ describe('home API adapter', () => {
     });
   });
 
+  it('accepts a review with a null shop (my_reviews) and falls back to the unknown-store name', async () => {
+    const reviewWithoutShop = { ...backendReview, shop: null };
+    fetchMock.mockResolvedValueOnce(
+      backendReviewsResponse({
+        list: [reviewWithoutShop],
+        total: 1,
+        page: 1,
+        size: 20,
+        total_page: 1,
+      }),
+    );
+
+    const result = await getHomeSnapshot({});
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.feedItems).toHaveLength(1);
+    expect(result.data.feedItems[0]).toMatchObject({
+      storeName: '未知店铺',
+      storeType: '校园美食',
+      categoryKey: 'off-campus-shop',
+    });
+  });
+
   it('maps the real author avatar and non-null user_reaction', async () => {
     const reviewWithAvatar = {
       ...backendReview,
@@ -310,6 +338,35 @@ describe('home API adapter', () => {
     expect(result.data.feedItems[0]?.author.avatar).toBe(
       'https://192.168.10.7:9000/users-avatar/avatars/21/a.png',
     );
+    expect(result.data.feedItems[0]?.interactionState).toBe('liked');
+  });
+
+  it('falls back to the default author avatar when the backend avatar is empty', async () => {
+    const reviewWithEmptyAvatar = {
+      ...backendReview,
+      user: {
+        id: 2,
+        nickname: '用户小红',
+        avatar: '',
+      },
+    };
+    fetchMock.mockResolvedValueOnce(
+      backendReviewsResponse({
+        list: [reviewWithEmptyAvatar],
+        total: 1,
+        page: 1,
+        size: 20,
+        total_page: 1,
+      }),
+    );
+
+    const result = await getHomeSnapshot({});
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.feedItems[0]?.author.avatar).toBe(DEFAULT_AUTHOR_AVATAR);
   });
 
   describe('error normalization', () => {

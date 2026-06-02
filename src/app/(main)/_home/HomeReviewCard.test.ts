@@ -63,4 +63,15 @@ describe('HomeReviewCard', () => {
 
     expect(html).not.toContain('大三');
   });
+
+  it('uses the backend interaction state as the initial like state', () => {
+    const html = renderToStaticMarkup(
+      createElement(HomeReviewCard, {
+        item: { ...reviewItem, interactionState: 'liked' },
+      }),
+    );
+
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('fill-sy-primary');
+  });
 });
