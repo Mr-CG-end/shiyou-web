@@ -9,8 +9,8 @@ export function ShopResultCard(props: { item: SearchShopResult }) {
   const copy = appCopy.searchPage.shopCard;
 
   return (
-    <article className="rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm">
-      <Link className="flex items-start gap-3" href={`/store/${item.id}`}>
+    <Link className="block rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm" href={`/store/${item.id}`}>
+      <article className="flex items-start gap-3">
         <div className="relative size-20 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
           <Image
             alt={copy.thumbAltTemplate(item.name)}
@@ -38,7 +38,7 @@ export function ShopResultCard(props: { item: SearchShopResult }) {
 
           <p className="mt-1 truncate text-xs text-sy-text-secondary">{item.location}</p>
         </div>
-      </Link>
-    </article>
+      </article>
+    </Link>
   );
 }

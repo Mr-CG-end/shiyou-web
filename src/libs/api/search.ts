@@ -138,7 +138,7 @@ function buildSearchEndpoint(query: SearchQuery): string {
 function mapReviewTab(tab: BackendReviewListPayload): SearchResults {
   return {
     tab: 'review',
-    reviews: tab.list.map(mapBackendReviewToFeedItem),
+    reviews: tab.list.map((item) => mapBackendReviewToFeedItem(item)),
     pagination: mapBackendPagination(tab),
   };
 }
