@@ -36,7 +36,7 @@ type BackendNotificationItem = {
   receiver_id: number | null;
   sender_id: number | null;
   type: number;
-  sub_type: string | null;
+  sub_type?: string | null;
   title: string;
   content: string;
   related_type: number;
@@ -121,7 +121,7 @@ function isBackendNotificationItem(value: unknown): value is BackendNotification
     isNullableNumber(value.receiver_id) &&
     isNullableNumber(value.sender_id) &&
     typeof value.type === 'number' &&
-    isNullableString(value.sub_type) &&
+    (value.sub_type === undefined || isNullableString(value.sub_type)) &&
     typeof value.title === 'string' &&
     typeof value.content === 'string' &&
     typeof value.related_type === 'number' &&
