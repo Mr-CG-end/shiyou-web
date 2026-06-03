@@ -46,6 +46,10 @@ export function isValidPublishCoordinatePair(latitude: unknown, longitude: unkno
   );
 }
 
+export function isPendingStoreLocationNoteReady(locationNote: string): boolean {
+  return locationNote.trim().length > 0;
+}
+
 function isPublishPendingStoreDraft(value: unknown): value is PublishPendingStoreDraft {
   if (typeof value !== 'object' || value === null) {
     return false;

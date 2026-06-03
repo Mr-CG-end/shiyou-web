@@ -96,19 +96,19 @@ export function storeKindToShopScope(storeKind: PublishStoreKind): 1 | 2 {
 }
 
 /**
- * 店铺类型 → `/shop/pending` 的 internalShopType（仅校内传）。
- * 1 食堂档口→1 食堂；2 校内店铺→2 商业店铺（⚠️ 推断映射，需后端确认）；校外返回 undefined（不传）。
+ * 店铺类型 → `/shop/pending` 的 internalShopType（后端必填）。
+ * 1 食堂档口→1 食堂；2 校内店铺→2 商业店铺；3/4 校外场景→4 其他。
  * @param storeKind 待确认店铺的固定店铺类型。
- * @returns 校内时为 1/2；校外时为 undefined。
+ * @returns 后端要求的店铺内部类型。
  */
-export function storeKindToInternalShopType(storeKind: PublishStoreKind): 1 | 2 | undefined {
+export function storeKindToInternalShopType(storeKind: PublishStoreKind): 1 | 2 | 4 {
   if (storeKind === 1) {
     return 1;
   }
   if (storeKind === 2) {
     return 2;
   }
-  return undefined;
+  return 4;
 }
 
 /**

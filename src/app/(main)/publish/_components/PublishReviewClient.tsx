@@ -18,6 +18,7 @@ import type { CreatePendingShopPayload, PublishNamedOption } from '@/libs/api/pu
 import type { SearchShopResult } from '@/types/search';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
 import {
+  isPendingStoreLocationNoteReady,
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
 } from '../publish-location-state';
@@ -621,7 +622,8 @@ export function PublishReviewClient({
     if (
       draft.storeKind === undefined ||
       draft.latitude === undefined ||
-      draft.longitude === undefined
+      draft.longitude === undefined ||
+      !isPendingStoreLocationNoteReady(draft.locationNote)
     ) {
       return null;
     }
@@ -630,7 +632,6 @@ export function PublishReviewClient({
       // 校内必须选定学校（schoolId），否则后端会报 3001「学校不存在」。
       return null;
     }
-    // 可选字段直接传 undefined，由 createPendingShop 决定是否写入 body（避免 no-negated-condition）。
     return {
       name: draft.name,
       shopScope: storeKindToShopScope(draft.storeKind),
@@ -638,7 +639,7 @@ export function PublishReviewClient({
       schoolId: isCampus ? draft.schoolId : undefined,
       categories: draft.categories,
       address: draft.address,
-      locationNote: draft.locationNote,
+      locationNote: draft.locationNote.trim(),
       longitude: draft.longitude,
       latitude: draft.latitude,
     };

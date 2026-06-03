@@ -182,7 +182,7 @@ export async function submitReview(payload: SubmitReviewPayload): Promise<AuthAp
 export type CreatePendingShopPayload = {
   name: string;
   shopScope: 1 | 2;
-  internalShopType?: number;
+  internalShopType: number;
   // 实测后端按 schoolId 查校（OAS schema 写 schoolName，但传 schoolName 会报 3001「学校不存在」）。
   // 故只传 schoolId（校内必填）；不要传 schoolName。
   schoolId?: number;
@@ -199,7 +199,7 @@ type BackendCreatePendingShopData = {
 
 /**
  * 创建待确认店铺。校内传 schoolId（实测后端按 id 查校，传 schoolName 会 3001）。
- * 校外不传 internalShopType / schoolId。成功取 data.shopId。
+ * internalShopType / locationNote 为后端必填；校外不传 schoolId。成功取 data.shopId。
  * @param payload 待确认店铺字段，已按驼峰命名。
  * @returns 成功时返回新建店铺的 shopId（number）；失败时返回统一错误信封。
  */
@@ -209,15 +209,13 @@ export async function createPendingShop(
   const body: Record<string, unknown> = {
     name: payload.name,
     shopScope: payload.shopScope,
+    internalShopType: payload.internalShopType,
     categories: payload.categories,
     address: payload.address,
-    locationNote: payload.locationNote,
+    locationNote: payload.locationNote.trim(),
     longitude: payload.longitude,
     latitude: payload.latitude,
   };
-  if (payload.internalShopType !== undefined) {
-    body.internalShopType = payload.internalShopType;
-  }
   if (payload.schoolId !== undefined) {
     body.schoolId = payload.schoolId;
   }

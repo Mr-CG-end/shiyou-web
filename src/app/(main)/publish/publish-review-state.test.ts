@@ -224,11 +224,11 @@ describe('storeKind helpers', () => {
     expect(storeKindToShopScope(4)).toBe(2);
   });
 
-  it('maps storeKind to internalShopType (campus only; off-campus omits it)', () => {
+  it('maps every storeKind to a required /shop/pending internalShopType', () => {
     expect(storeKindToInternalShopType(1)).toBe(1);
     expect(storeKindToInternalShopType(2)).toBe(2);
-    expect(storeKindToInternalShopType(3)).toBeUndefined();
-    expect(storeKindToInternalShopType(4)).toBeUndefined();
+    expect(storeKindToInternalShopType(3)).toBe(4);
+    expect(storeKindToInternalShopType(4)).toBe(4);
   });
 
   it('maps storeKind to /tags/applicable shopType (3/4 fall back to 4)', () => {
