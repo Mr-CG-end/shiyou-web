@@ -23,6 +23,10 @@ type LoadState = 'loading' | 'error' | 'ready';
 
 const PAGE_SIZE = 20;
 
+function noopCleanup(): void {
+  /* no-op cleanup used when infinite scroll is inactive */
+}
+
 function FeedSkeleton() {
   return (
     <div aria-hidden="true" className="flex animate-pulse flex-col gap-4">
@@ -114,11 +118,11 @@ export function ProfileReviewFeed({
   // 触底加载更多监听
   useEffect(() => {
     if (state !== 'ready' || !hasMore || loadMoreError) {
-      return;
+      return noopCleanup;
     }
     const target = observerTargetRef.current;
     if (!target) {
-      return;
+      return noopCleanup;
     }
 
     const observer = new IntersectionObserver(
@@ -139,6 +143,29 @@ export function ProfileReviewFeed({
   const handleRemoveItem = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
   }, []);
+
+  const renderPaginationFooter = () => {
+    if (loadingMore) {
+      return <p className="text-xs text-sy-text-placeholder">{copy.loadingMore}</p>;
+    }
+    if (loadMoreError) {
+      return (
+        <button
+          className="rounded bg-sy-primary-light px-4 py-1.5 text-xs font-medium text-sy-primary active:opacity-70"
+          onClick={() => {
+            void loadNextPage();
+          }}
+          type="button"
+        >
+          {copy.loadMoreError}
+        </button>
+      );
+    }
+    if (hasMore) {
+      return null;
+    }
+    return <p className="text-xs text-sy-text-placeholder">{copy.noMore}</p>;
+  };
 
   if (state === 'loading') {
     return <FeedSkeleton />;
@@ -197,21 +224,7 @@ export function ProfileReviewFeed({
 
       {/* 触底监测区 */}
       <div ref={observerTargetRef} className="py-4 text-center">
-        {loadingMore ? (
-          <p className="text-xs text-sy-text-placeholder">{copy.loadingMore}</p>
-        ) : loadMoreError ? (
-          <button
-            className="rounded bg-sy-primary-light px-4 py-1.5 text-xs font-medium text-sy-primary active:opacity-70"
-            onClick={() => {
-              void loadNextPage();
-            }}
-            type="button"
-          >
-            {copy.loadMoreError}
-          </button>
-        ) : !hasMore ? (
-          <p className="text-xs text-sy-text-placeholder">{copy.noMore}</p>
-        ) : null}
+        {renderPaginationFooter()}
       </div>
     </div>
   );

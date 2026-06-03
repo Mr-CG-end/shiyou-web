@@ -264,7 +264,10 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
       pageSize: HOME_FEED_PAGE_SIZE,
     });
     const result = await queryClient.fetchQuery({
-      queryFn: async () => getHomeSnapshot(snapshotQuery),
+      queryFn: async () => {
+        const snapshot = await getHomeSnapshot(snapshotQuery);
+        return snapshot;
+      },
       queryKey: queryKeys.homeSnapshot(snapshotQuery),
       staleTime: QUERY_STALE_TIME.homeFeed,
     });

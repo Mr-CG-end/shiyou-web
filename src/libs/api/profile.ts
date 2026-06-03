@@ -169,14 +169,18 @@ export async function getMyReviews(
   page = DEFAULT_PAGE,
   size = DEFAULT_PAGE_SIZE,
 ): Promise<AuthApiResult<ProfileReviewList>> {
-  return getReviewList(MY_REVIEWS_ENDPOINT, page, size);
+  const result = await getReviewList(MY_REVIEWS_ENDPOINT, page, size);
+  return result;
 }
 
 export async function getMyLikes(
   page = DEFAULT_PAGE,
   size = DEFAULT_PAGE_SIZE,
 ): Promise<AuthApiResult<ProfileReviewList>> {
-  return getReviewList(MY_LIKES_ENDPOINT, page, size, { fallbackInteractionState: 'liked' });
+  const result = await getReviewList(MY_LIKES_ENDPOINT, page, size, {
+    fallbackInteractionState: 'liked',
+  });
+  return result;
 }
 
 export async function deleteMyReview(id: string): Promise<AuthApiResult<true>> {

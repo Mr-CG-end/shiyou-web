@@ -5,10 +5,15 @@ import { ChevronLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
 
-const navBarStyle = {
+type NavBarCssVariables = CSSProperties & {
+  '--border-bottom': string;
+  '--height': string;
+};
+
+const navBarStyle: NavBarCssVariables = {
   '--border-bottom': '1px solid var(--sy-color-border)',
   '--height': '56px',
-} as CSSProperties;
+};
 
 type MobilePageHeaderProps = {
   title: ReactNode;

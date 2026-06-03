@@ -70,6 +70,7 @@ export type AmapNamespace = {
 };
 
 declare global {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- Window augmentation requires declaration merging.
   interface Window {
     AMap?: AmapNamespace;
     _AMapSecurityConfig?: { securityJsCode: string };
@@ -105,12 +106,14 @@ export async function loadAmap(): Promise<AmapNamespace> {
     return window.AMap;
   }
   if (window.__shiyouAmapPromise) {
-    return window.__shiyouAmapPromise;
+    const existingPromise = await window.__shiyouAmapPromise;
+    return existingPromise;
   }
   if (config.securityJsCode) {
     window._AMapSecurityConfig = { securityJsCode: config.securityJsCode };
   }
 
+  // eslint-disable-next-line promise/avoid-new -- AMap JSAPI exposes script load callbacks, so this bridges them into one shared promise.
   window.__shiyouAmapPromise = new Promise<AmapNamespace>((resolve, reject) => {
     const existing = document.querySelector(`#${AMAP_SCRIPT_ID}`);
     if (existing) {
@@ -149,5 +152,6 @@ export async function loadAmap(): Promise<AmapNamespace> {
     document.head.append(script);
   });
 
-  return window.__shiyouAmapPromise;
+  const amap = await window.__shiyouAmapPromise;
+  return amap;
 }

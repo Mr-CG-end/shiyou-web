@@ -52,7 +52,9 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
                   alt={`${item.storeName} 店铺缩略图`}
                   className="object-cover"
                   fill
-                  onError={() =>{  setStoreThumbFailed(true); }}
+                  onError={() => {
+                    setStoreThumbFailed(true);
+                  }}
                   sizes="64px"
                   src={item.storeThumb}
                 />

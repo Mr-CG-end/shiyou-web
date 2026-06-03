@@ -13,12 +13,17 @@ export function MyLikesList() {
   const queryClient = useQueryClient();
   const likesCopy = appCopy.profilePage.likesPage;
   const fetchCachedLikes = useCallback(
-    async (page: number, size: number) =>
-      queryClient.fetchQuery({
-        queryFn: async () => getMyLikes(page, size),
+    async (page: number, size: number) => {
+      const result = await queryClient.fetchQuery({
+        queryFn: async () => {
+          const likes = await getMyLikes(page, size);
+          return likes;
+        },
         queryKey: queryKeys.profileLikes(page, size),
         staleTime: QUERY_STALE_TIME.profileList,
-      }),
+      });
+      return result;
+    },
     [queryClient],
   );
 

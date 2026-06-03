@@ -28,6 +28,10 @@ type Props = {
   initialTab: NotificationTab;
 };
 
+function noopCleanup(): void {
+  /* no-op cleanup used when pagination listeners are inactive */
+}
+
 export function NotificationsClient({ initialTab }: Props) {
   const router = useRouter();
   const { items, markAsRead, setItems, setUnreadCount } = useNotifications();
@@ -174,7 +178,7 @@ export function NotificationsClient({ initialTab }: Props) {
 
   useEffect(() => {
     if (status !== 'normal' || hasUserScrolledForPagination || !pagination?.hasMore) {
-      return;
+      return noopCleanup;
     }
 
     const handleScroll = () => {
@@ -199,7 +203,7 @@ export function NotificationsClient({ initialTab }: Props) {
         status,
       })
     ) {
-      return;
+      return noopCleanup;
     }
 
     const observer = new IntersectionObserver(

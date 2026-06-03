@@ -34,6 +34,10 @@ import { StoreScoreOverview } from './StoreScoreOverview';
 
 const copy = appCopy.storeDetailPage;
 
+function noopCleanup(): void {
+  /* no-op cleanup used when review pagination observer is inactive */
+}
+
 type StoreDetailClientProps = {
   storeId: string;
   data: StoreDetailData | undefined;
@@ -89,7 +93,10 @@ export function StoreDetailClient({
       try {
         const storeReviewsQuery = { page: targetPage, size: PAGE_SIZE };
         const result = await queryClient.fetchQuery({
-          queryFn: async () => getStoreReviews(storeId, storeReviewsQuery),
+          queryFn: async () => {
+            const storeReviews = await getStoreReviews(storeId, storeReviewsQuery);
+            return storeReviews;
+          },
           queryKey: queryKeys.storeReviews(storeId, storeReviewsQuery),
           staleTime: QUERY_STALE_TIME.storeReviews,
         });
@@ -146,7 +153,7 @@ export function StoreDetailClient({
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel || !hasMore || isLoadingMore || pageStatus !== 'normal' || hasPaginationError) {
-      return;
+      return noopCleanup;
     }
 
     const observer = new IntersectionObserver(

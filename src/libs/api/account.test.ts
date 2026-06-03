@@ -25,11 +25,32 @@ function requestUrlAt(callIndex = 0): URL {
   return new URL(requestUrl, 'http://localhost');
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function requestJsonBodyAt(callIndex = 0): Record<string, unknown> {
+  const body = fetchMock.mock.calls[callIndex]?.[1]?.body;
+  if (typeof body !== 'string') {
+    throw new TypeError('expected fetch body to be a JSON string');
+  }
+  const parsed: unknown = JSON.parse(body);
+  if (!isRecord(parsed)) {
+    throw new TypeError('expected fetch body to be a JSON object');
+  }
+  return parsed;
+}
+
 const clearSessionMock = vi.fn();
 vi.mock('@/libs/auth/session', () => ({
-  clearSession: () => clearSessionMock(),
+  clearSession: () => {
+    clearSessionMock();
+  },
   getSession: () => null,
-  restoreSession: async () => null,
+  restoreSession: async () => {
+    const session = await Promise.resolve(null);
+    return session;
+  },
 }));
 
 beforeEach(() => {
@@ -100,7 +121,7 @@ describe('account adapter', () => {
 
     const result = await sendSmsCode('13800000001', 'reset_pwd');
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const body = requestJsonBodyAt();
     expect(requestUrlAt().pathname).toBe('/api/v1/sms_captcha');
     expect(body).toMatchObject({ phone: '13800000001', scene: 'reset_pwd' });
     expect(typeof body.device_id).toBe('string');
@@ -150,7 +171,7 @@ describe('account adapter', () => {
       phone: '13800000001',
     });
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const body = requestJsonBodyAt();
     expect(requestUrlAt().pathname).toBe('/api/v1/users/change_password');
     expect(body).toEqual({
       new_password: 'abc123',
@@ -169,7 +190,7 @@ describe('account adapter', () => {
       newCode: '123456',
     });
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const body = requestJsonBodyAt();
     expect(requestUrlAt().pathname).toBe('/api/v1/users/change_phone');
     expect(body).toEqual({
       old_phone: '13800000001',
@@ -184,7 +205,7 @@ describe('account adapter', () => {
 
     await bindEmail({ email: 'new@qq.com', code: '123456' });
 
-    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    const body = requestJsonBodyAt();
     expect(requestUrlAt().pathname).toBe('/api/v1/users/bind_email');
     expect(body).toEqual({ email: 'new@qq.com', code: '123456' });
     expect('old_email' in body).toBe(false);
