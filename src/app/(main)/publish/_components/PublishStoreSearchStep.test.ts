@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { appCopy } from '@/content/copy';
-import { findPublishStoreById } from '@/content/mock/publish-review';
 import { PublishStoreSearchStep } from './PublishStoreSearchStep';
 
 vi.mock('next/image', async () => {
@@ -19,6 +18,11 @@ vi.mock('./PublishStepHeader', async () => {
     PublishStepHeader: ({ title }: { title: string }) => React.createElement('header', null, title),
   };
 });
+
+// 搜索结果通过 effect 异步拉取；SSR 静态渲染不跑 effect，这里只校验渲染分支逻辑。
+vi.mock('@/libs/api/search', () => ({
+  getSearchResults: vi.fn(),
+}));
 
 type SearchStepProps = Parameters<typeof PublishStoreSearchStep>[0] & {
   searchKeyword: string;
@@ -43,31 +47,25 @@ function renderSearchStep(overrides: Partial<SearchStepProps> = {}) {
 }
 
 describe('PublishStoreSearchStep', () => {
-  it('does not show search results while the typed keyword is still waiting for debounce', () => {
-    const store = findPublishStoreById('shop-2');
-    expect(store).toBeDefined();
-    if (!store) {
-      return;
-    }
+  it('shows the create-pending prompt and no result section before a keyword is entered', () => {
+    const html = renderSearchStep({ keyword: '', searchKeyword: '' });
 
-    const html = renderSearchStep({ keyword: store.name, searchKeyword: '' });
-
-    expect(html).toContain(`value="${store.name}"`);
+    expect(html).toContain(copy.notFoundCardTitle);
     expect(html).not.toContain(copy.resultSectionTitle);
-    expect(html).not.toContain(copy.selectAriaLabel(store.name));
   });
 
-  it('uses the debounced keyword to render search results', () => {
-    const store = findPublishStoreById('shop-2');
-    expect(store).toBeDefined();
-    if (!store) {
-      return;
-    }
+  it('reflects the typed keyword in the input while debounce is pending', () => {
+    const html = renderSearchStep({ keyword: '热涛食堂', searchKeyword: '' });
 
-    const html = renderSearchStep({ keyword: store.name, searchKeyword: store.name });
+    expect(html).toContain('value="热涛食堂"');
+    expect(html).not.toContain(copy.resultSectionTitle);
+  });
+
+  it('renders the result section header once the debounced keyword is present', () => {
+    const html = renderSearchStep({ keyword: '热涛食堂', searchKeyword: '热涛食堂' });
 
     expect(html).toContain(copy.resultSectionTitle);
-    expect(html).toContain(copy.resultCountTemplate(1));
-    expect(html).toContain(copy.selectAriaLabel(store.name));
+    // 不再展示「最近发布过」入口。
+    expect(html).not.toContain('最近发布过');
   });
 });

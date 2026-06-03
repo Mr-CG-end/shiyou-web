@@ -2,14 +2,10 @@
 
 import { Search, X } from 'lucide-react';
 import Image from 'next/image';
-import { useId, useMemo } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import {
-  filterPublishStores,
-  PUBLISH_RECENT_STORES,
-  PUBLISH_STORE_DIRECTORY,
-} from '@/content/mock/publish-review';
-import type { PublishExistingStore } from '@/content/mock/publish-review';
+import { getSearchResults } from '@/libs/api/search';
+import type { SearchShopResult } from '@/types/search';
 import type { PublishScopeFilter } from '../publish-review-state';
 import { PublishStepHeader } from './PublishStepHeader';
 import { PublishStoreCard } from './PublishStoreCard';
@@ -22,16 +18,37 @@ type PublishStoreSearchStepProps = {
   scope: PublishScopeFilter;
   onKeywordChange: (value: string) => void;
   onScopeChange: (scope: PublishScopeFilter) => void;
-  onSelectStore: (store: PublishExistingStore) => void;
+  onSelectStore: (store: SearchShopResult) => void;
   onCreatePending: () => void;
   onBack: () => void;
 };
+
+type SearchState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'success'; shops: SearchShopResult[] }
+  | { status: 'error' };
 
 const SCOPE_OPTIONS: { value: PublishScopeFilter; label: string }[] = [
   { value: 'all', label: copy.storeSearch.filterScopeAll },
   { value: 'in', label: copy.storeSearch.filterScopeIn },
   { value: 'out', label: copy.storeSearch.filterScopeOut },
 ];
+
+function noopCleanup(): void {
+  /* no-op cleanup used when search effect is inactive */
+}
+
+// 校内/校外筛选 → 搜索接口 shop_scope（in→1, out→2, all→不传）。
+function scopeToShopScope(scope: PublishScopeFilter): 1 | 2 | undefined {
+  if (scope === 'in') {
+    return 1;
+  }
+  if (scope === 'out') {
+    return 2;
+  }
+  return undefined;
+}
 
 function PublishStoreSearchNotFoundCard({ onCreate }: { onCreate: () => void }) {
   return (
@@ -95,18 +112,43 @@ export function PublishStoreSearchStep({
   onBack,
 }: PublishStoreSearchStepProps) {
   const inputId = useId();
-  const results = useMemo(
-    () => filterPublishStores(PUBLISH_STORE_DIRECTORY, searchKeyword, scope),
-    [scope, searchKeyword],
-  );
-  const recentForScope = useMemo(
-    () =>
-      scope === 'all'
-        ? PUBLISH_RECENT_STORES
-        : PUBLISH_RECENT_STORES.filter((s) => s.scope === scope),
-    [scope],
-  );
-  const showResultsSection = searchKeyword.trim().length > 0;
+  const [search, setSearch] = useState<SearchState>({ status: 'idle' });
+  // 「重新搜索」用：递增后触发 effect 重跑。
+  const [retryToken, setRetryToken] = useState(0);
+  const trimmedKeyword = searchKeyword.trim();
+  const showResultsSection = trimmedKeyword.length > 0;
+
+  useEffect(() => {
+    if (trimmedKeyword.length === 0) {
+      setSearch({ status: 'idle' });
+      return noopCleanup;
+    }
+
+    let active = true;
+    setSearch({ status: 'loading' });
+    const shopScope = scopeToShopScope(scope);
+    void (async () => {
+      const result = await getSearchResults({
+        keyword: trimmedKeyword,
+        tab: 'shop',
+        ...(shopScope ? { shopScope } : {}),
+      });
+      if (!active) {
+        return;
+      }
+      if (result.ok && result.data.tab === 'shop') {
+        setSearch({ status: 'success', shops: result.data.shops });
+        return;
+      }
+      setSearch({ status: 'error' });
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [trimmedKeyword, scope, retryToken]);
+
+  const results = search.status === 'success' ? search.shops : [];
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg">
@@ -176,39 +218,53 @@ export function PublishStoreSearchStep({
         </ul>
       </div>
 
-      {!showResultsSection ? (
+      {showResultsSection ? null : (
         <div className="mt-3 px-4">
           <PublishStoreSearchNotFoundCard onCreate={onCreatePending} />
         </div>
-      ) : null}
+      )}
 
       <div className="mt-4 flex flex-1 flex-col gap-4 px-4 pb-8">
-        {!showResultsSection && recentForScope.length > 0 ? (
-          <section>
-            <h2 className="mb-2 text-[14px] font-semibold text-sy-text">
-              {copy.storeSearch.recentSectionTitle}
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {recentForScope.map((store) => (
-                <li key={store.id}>
-                  <PublishStoreCard onSelect={onSelectStore} store={store} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
         {showResultsSection ? (
           <section>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[14px] font-semibold text-sy-text">
                 {copy.storeSearch.resultSectionTitle}
               </h2>
-              <span className="text-[12px] text-sy-text-placeholder">
-                {copy.storeSearch.resultCountTemplate(results.length)}
-              </span>
+              {search.status === 'success' ? (
+                <span className="text-[12px] text-sy-text-placeholder">
+                  {copy.storeSearch.resultCountTemplate(results.length)}
+                </span>
+              ) : null}
             </div>
-            {results.length > 0 ? (
+
+            {search.status === 'loading' ? (
+              <p className="rounded-sy-lg bg-sy-bg-card p-6 text-center text-[13px] text-sy-text-secondary shadow-sy-sm ring-1 ring-sy-border">
+                {copy.storeSearch.searchingLabel}
+              </p>
+            ) : null}
+
+            {search.status === 'error' ? (
+              <div className="flex flex-col items-center gap-3 rounded-sy-lg bg-sy-bg-card p-6 text-center shadow-sy-sm ring-1 ring-sy-border">
+                <h3 className="text-[15px] font-bold text-sy-text">
+                  {copy.storeSearch.searchErrorTitle}
+                </h3>
+                <p className="max-w-[260px] text-[12px] leading-5 text-sy-text-secondary">
+                  {copy.storeSearch.searchErrorDescription}
+                </p>
+                <button
+                  className="h-9 rounded-sy-full bg-sy-primary px-6 text-[13px] font-medium text-sy-primary-foreground shadow-sy-sm transition-colors active:bg-sy-primary-hover"
+                  onClick={() => {
+                    setRetryToken((token) => token + 1);
+                  }}
+                  type="button"
+                >
+                  {copy.storeSearch.searchErrorRetry}
+                </button>
+              </div>
+            ) : null}
+
+            {search.status === 'success' && results.length > 0 ? (
               <ul className="flex flex-col gap-2">
                 {results.map((store) => (
                   <li key={store.id}>
@@ -216,9 +272,11 @@ export function PublishStoreSearchStep({
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : null}
+
+            {search.status === 'success' && results.length === 0 ? (
               <PublishStoreSearchEmptyInline onCreate={onCreatePending} />
-            )}
+            ) : null}
           </section>
         ) : null}
       </div>

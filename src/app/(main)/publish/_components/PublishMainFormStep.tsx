@@ -1,22 +1,24 @@
 'use client';
 
-import { ReceiptText, Send, Store } from 'lucide-react';
+import { ReceiptText, RefreshCw, Send, Store } from 'lucide-react';
 import Image from 'next/image';
 import { useId, useMemo } from 'react';
 import { appCopy } from '@/content/copy';
-import type { PublishExistingStore } from '@/content/mock/publish-review';
+import type { PublishNamedOption } from '@/libs/api/publish-review';
 import {
-  getRatingDimensions,
   isPublishMainFormReady,
+  PUBLISH_RATING_DIMENSIONS,
   PUBLISH_REVIEW_CONTENT_MAX,
+  PUBLISH_REVIEW_CONTENT_MIN,
   PUBLISH_REVIEW_TAG_MAX,
   validatePublishContent,
   validatePublishPerCapita,
 } from '../publish-review-state';
 import type {
   PublishRatingDimension,
-  PublishVoucherStatus,
+  PublishSelectedStore,
   PublishSubmitStatus,
+  PublishVoucherStatus,
 } from '../publish-review-state';
 import { PublishImageGrid } from './PublishImageGrid';
 import type { PublishReviewImageItem } from './PublishImageGrid';
@@ -27,6 +29,79 @@ const copy = appCopy.publishReviewPage;
 const formCopy = copy.mainForm;
 
 export type PublishRatingsState = Partial<Record<PublishRatingDimension, number>>;
+
+// 标签 / 菜品类别的异步加载态。
+export type PublishOptionsStatus = 'loading' | 'success' | 'error';
+
+type OptionChipPickerProps = {
+  status: PublishOptionsStatus;
+  options: PublishNamedOption[];
+  selectedIds: number[];
+  disabled: boolean;
+  loadingLabel: string;
+  errorLabel: string;
+  emptyLabel: string;
+  onToggle: (id: number) => void;
+  onRetry: () => void;
+};
+
+// 标签 / 菜品类别共用的「加载中 / 失败重试 / 空态 / chips 多选」渲染，避免主组件分支过多。
+function OptionChipPicker({
+  status,
+  options,
+  selectedIds,
+  disabled,
+  loadingLabel,
+  errorLabel,
+  emptyLabel,
+  onToggle,
+  onRetry,
+}: OptionChipPickerProps) {
+  if (status === 'loading') {
+    return <p className="text-[12px] text-sy-text-placeholder">{loadingLabel}</p>;
+  }
+  if (status === 'error') {
+    return (
+      <button
+        className="text-[12px] text-sy-error"
+        disabled={disabled}
+        onClick={onRetry}
+        type="button"
+      >
+        {errorLabel}
+      </button>
+    );
+  }
+  if (options.length === 0) {
+    return <p className="text-[12px] text-sy-text-placeholder">{emptyLabel}</p>;
+  }
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {options.map((option) => {
+        const active = selectedIds.includes(option.id);
+        return (
+          <li key={option.id}>
+            <button
+              aria-pressed={active}
+              className={
+                active
+                  ? 'rounded-sy-full bg-sy-primary px-3 py-1 text-[12px] font-medium text-sy-primary-foreground'
+                  : 'rounded-sy-full bg-sy-bg px-3 py-1 text-[12px] text-sy-text-secondary ring-1 ring-sy-border'
+              }
+              disabled={disabled}
+              onClick={() => {
+                onToggle(option.id);
+              }}
+              type="button"
+            >
+              {option.name}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function VoucherStatusSubLine({ status }: { status: PublishVoucherStatus }) {
   if (status === 'uploaded') {
@@ -51,16 +126,113 @@ function VoucherStatusSubLine({ status }: { status: PublishVoucherStatus }) {
   );
 }
 
+function StoreSummaryCard({
+  store,
+  isPendingStore,
+  submitting,
+  onChangeStore,
+}: {
+  store: PublishSelectedStore;
+  isPendingStore: boolean;
+  submitting: boolean;
+  onChangeStore: () => void;
+}) {
+  const metaLine = [store.scopeLabel, store.category].filter(Boolean).join(' · ');
+  const subLine = store.locationNote ?? store.address;
+  return (
+    <article className="flex items-start gap-3 rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate text-[15px] font-semibold text-sy-text">{store.name}</span>
+          {isPendingStore ? (
+            <span className="rounded-sy-full bg-sy-primary-light px-1.5 py-0.5 text-[11px] text-sy-primary">
+              {copy.storeSummaryCard.pendingBadge}
+            </span>
+          ) : null}
+        </div>
+        {metaLine ? (
+          <p className="truncate text-[12px] text-sy-text-secondary">{metaLine}</p>
+        ) : null}
+        {subLine ? (
+          <p className="truncate text-[12px] text-sy-text-placeholder">{subLine}</p>
+        ) : null}
+      </div>
+      <button
+        aria-label={copy.storeSummaryCard.changeAriaLabel}
+        className="inline-flex h-7 items-center gap-1 self-center rounded-sy-full border border-sy-border bg-sy-bg-card px-2 text-[12px] text-sy-text-secondary disabled:opacity-50"
+        disabled={submitting}
+        onClick={onChangeStore}
+        type="button"
+      >
+        <Store aria-hidden="true" className="size-3.5" strokeWidth={2} />
+        {copy.storeSummaryCard.changeAction}
+      </button>
+    </article>
+  );
+}
+
+function VoucherEntryCard({
+  status,
+  thumbUrl,
+  submitting,
+  onOpen,
+}: {
+  status: PublishVoucherStatus;
+  thumbUrl?: string;
+  submitting: boolean;
+  onOpen: () => void;
+}) {
+  const showThumb = status === 'uploaded' && Boolean(thumbUrl);
+  return (
+    <button
+      className="flex w-full items-center gap-3 text-left disabled:opacity-60"
+      disabled={submitting}
+      onClick={onOpen}
+      type="button"
+    >
+      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-sy-md bg-sy-primary-light text-sy-primary">
+        <ReceiptText aria-hidden="true" className="size-4" strokeWidth={1.8} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[14px] font-semibold text-sy-text">
+          {formCopy.sectionTitleVoucher}
+        </span>
+        <VoucherStatusSubLine status={status} />
+      </div>
+      {showThumb && thumbUrl ? (
+        <div className="relative size-12 shrink-0 overflow-hidden rounded-sy-md bg-sy-bg ring-1 ring-sy-border">
+          <Image
+            alt={formCopy.voucherThumbAlt}
+            className="object-cover"
+            fill
+            sizes="48px"
+            src={thumbUrl}
+            unoptimized
+          />
+        </div>
+      ) : (
+        <span className="text-[12px] text-sy-primary">
+          {status === 'uploaded' ? formCopy.voucherReplaceAction : formCopy.voucherOpenAction}
+        </span>
+      )}
+    </button>
+  );
+}
+
 type PublishMainFormStepProps = {
-  store: PublishExistingStore;
+  store: PublishSelectedStore;
   isPendingStore: boolean;
   content: string;
   ratings: PublishRatingsState;
   images: PublishReviewImageItem[];
   voucherStatus: PublishVoucherStatus;
   voucherThumbUrl?: string;
-  tags: string[];
-  category: string | undefined;
+  tagOptions: PublishNamedOption[];
+  tagsStatus: PublishOptionsStatus;
+  selectedTagIds: number[];
+  dishCategoryOptions: PublishNamedOption[];
+  dishCategoriesStatus: PublishOptionsStatus;
+  selectedDishCategoryIds: number[];
   perCapita: string;
   submitting: boolean;
   submitStatus?: PublishSubmitStatus;
@@ -71,8 +243,11 @@ type PublishMainFormStepProps = {
   onRetryImage: (id: string) => void;
   onRemoveImage: (id: string) => void;
   onOpenVoucherSheet: () => void;
-  onTagToggle: (tag: string) => void;
-  onCategoryChange: (category: string | undefined) => void;
+  onTagToggle: (id: number) => void;
+  onRefreshTags: () => void;
+  onRetryTags: () => void;
+  onDishCategoryToggle: (id: number) => void;
+  onRetryDishCategories: () => void;
   onPerCapitaChange: (value: string) => void;
   onSubmit: () => void;
   onBack: () => void;
@@ -87,8 +262,12 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
     images,
     voucherStatus,
     voucherThumbUrl,
-    tags,
-    category,
+    tagOptions,
+    tagsStatus,
+    selectedTagIds,
+    dishCategoryOptions,
+    dishCategoriesStatus,
+    selectedDishCategoryIds,
     perCapita,
     submitting,
     submitStatus,
@@ -100,7 +279,10 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
     onRemoveImage,
     onOpenVoucherSheet,
     onTagToggle,
-    onCategoryChange,
+    onRefreshTags,
+    onRetryTags,
+    onDishCategoryToggle,
+    onRetryDishCategories,
     onPerCapitaChange,
     onSubmit,
     onBack,
@@ -111,23 +293,15 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
   const ratingsCount = Object.values(ratings).filter(
     (v): v is number => typeof v === 'number',
   ).length;
+  const hasUploadingImage = images.some((image) => image.status === 'uploading');
 
   const ready = isPublishMainFormReady({
     storeId: store.id,
     contentLength: contentValidation.length,
     ratingsCount,
     perCapitaValid: perCapitaValidation.ok,
+    hasUploadingImage,
   });
-
-  const dimensions = useMemo(
-    () =>
-      getRatingDimensions({
-        scope: store.scope,
-        campusType: store.campusType,
-        category: store.category,
-      }),
-    [store.scope, store.campusType, store.category],
-  );
 
   const titleId = useId();
 
@@ -137,7 +311,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
       return null;
     }
     const missingItems: string[] = [];
-    if (contentValidation.length < 10) {
+    if (contentValidation.length < PUBLISH_REVIEW_CONTENT_MIN) {
       missingItems.push(copy.submitBar.missingContent);
     }
     if (ratingsCount === 0) {
@@ -175,48 +349,12 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
         <h2 className="mb-2 text-[14px] font-semibold text-sy-text">
           {formCopy.sectionTitleStore}
         </h2>
-        <article className="flex items-start gap-3 rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm">
-          <div className="relative size-14 shrink-0 overflow-hidden rounded-sy-md bg-sy-border">
-            <Image
-              alt={copy.storeSummaryCard.thumbAltTemplate(store.name)}
-              className="object-cover"
-              fill
-              sizes="56px"
-              src={store.thumbnailUrl}
-            />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-[15px] font-semibold text-sy-text">{store.name}</span>
-              {isPendingStore ? (
-                <span className="rounded-sy-full bg-sy-primary-light px-1.5 py-0.5 text-[11px] text-sy-primary">
-                  {copy.storeSummaryCard.pendingBadge}
-                </span>
-              ) : null}
-              <span className="rounded-sy-full bg-sy-bg px-1.5 py-0.5 text-[11px] text-sy-text-secondary ring-1 ring-sy-border">
-                {store.scope === 'in'
-                  ? copy.storeSummaryCard.campusBadge
-                  : copy.storeSummaryCard.offCampusBadge}
-              </span>
-            </div>
-            <p className="truncate text-[12px] text-sy-text-secondary">
-              {store.scopeLabel} · {store.category}
-            </p>
-            <p className="truncate text-[12px] text-sy-text-placeholder">
-              {store.locationDescription}
-            </p>
-          </div>
-          <button
-            aria-label={copy.storeSummaryCard.changeAriaLabel}
-            className="inline-flex h-7 items-center gap-1 self-center rounded-sy-full border border-sy-border bg-sy-bg-card px-2 text-[12px] text-sy-text-secondary disabled:opacity-50"
-            disabled={submitting}
-            onClick={onChangeStore}
-            type="button"
-          >
-            <Store aria-hidden="true" className="size-3.5" strokeWidth={2} />
-            {copy.storeSummaryCard.changeAction}
-          </button>
-        </article>
+        <StoreSummaryCard
+          isPendingStore={isPendingStore}
+          onChangeStore={onChangeStore}
+          store={store}
+          submitting={submitting}
+        />
       </section>
 
       <section
@@ -247,7 +385,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
           <h2 className="text-[14px] font-semibold text-sy-text">{formCopy.sectionTitleRatings}</h2>
           <p className="mt-1 text-[11px] text-sy-text-placeholder">{formCopy.ratingsHint}</p>
         </header>
-        {dimensions.map((dim) => (
+        {PUBLISH_RATING_DIMENSIONS.map((dim) => (
           <PublishStarRating
             disabled={submitting}
             key={dim}
@@ -279,39 +417,12 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
       <section
         className={`mx-4 mt-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm ${submitting ? 'pointer-events-none opacity-60' : ''}`}
       >
-        <button
-          className="flex w-full items-center gap-3 text-left disabled:opacity-60"
-          disabled={submitting}
-          onClick={onOpenVoucherSheet}
-          type="button"
-        >
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-sy-md bg-sy-primary-light text-sy-primary">
-            <ReceiptText aria-hidden="true" className="size-4" strokeWidth={1.8} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[14px] font-semibold text-sy-text">
-              {formCopy.sectionTitleVoucher}
-            </span>
-            <VoucherStatusSubLine status={voucherStatus} />
-          </div>
-          {voucherStatus === 'uploaded' && voucherThumbUrl ? (
-            <div className="relative size-12 shrink-0 overflow-hidden rounded-sy-md bg-sy-bg ring-1 ring-sy-border">
-              <Image
-                alt={formCopy.voucherThumbAlt}
-                className="object-cover"
-                fill
-                sizes="48px"
-                src={voucherThumbUrl}
-              />
-            </div>
-          ) : (
-            <span className="text-[12px] text-sy-primary">
-              {voucherStatus === 'uploaded'
-                ? formCopy.voucherReplaceAction
-                : formCopy.voucherOpenAction}
-            </span>
-          )}
-        </button>
+        <VoucherEntryCard
+          onOpen={onOpenVoucherSheet}
+          status={voucherStatus}
+          submitting={submitting}
+          thumbUrl={voucherThumbUrl}
+        />
       </section>
 
       <section
@@ -319,35 +430,35 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
       >
         <header className="mb-2 flex items-center justify-between">
           <h2 className="text-[14px] font-semibold text-sy-text">{formCopy.sectionTitleTags}</h2>
-          <span className="text-[11px] text-sy-text-placeholder">
-            {tags.length}/{PUBLISH_REVIEW_TAG_MAX}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] text-sy-text-placeholder">
+              {selectedTagIds.length}/{PUBLISH_REVIEW_TAG_MAX}
+            </span>
+            {tagsStatus === 'success' && tagOptions.length > 0 ? (
+              <button
+                className="inline-flex items-center gap-1 text-[12px] text-sy-primary disabled:opacity-50"
+                disabled={submitting}
+                onClick={onRefreshTags}
+                type="button"
+              >
+                <RefreshCw aria-hidden="true" className="size-3" strokeWidth={2} />
+                {formCopy.tagsRefreshAction}
+              </button>
+            ) : null}
+          </div>
         </header>
         <p className="mb-2 text-[11px] text-sy-text-placeholder">{formCopy.tagsHint}</p>
-        <ul className="flex flex-wrap gap-2">
-          {copy.presetTags.map((tag) => {
-            const active = tags.includes(tag);
-            return (
-              <li key={tag}>
-                <button
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? 'rounded-sy-full bg-sy-primary px-3 py-1 text-[12px] font-medium text-sy-primary-foreground'
-                      : 'rounded-sy-full bg-sy-bg px-3 py-1 text-[12px] text-sy-text-secondary ring-1 ring-sy-border'
-                  }
-                  disabled={submitting}
-                  onClick={() => {
-                    onTagToggle(tag);
-                  }}
-                  type="button"
-                >
-                  {tag}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <OptionChipPicker
+          disabled={submitting}
+          emptyLabel={formCopy.tagsEmptyLabel}
+          errorLabel={formCopy.tagsErrorLabel}
+          loadingLabel={formCopy.tagsLoadingLabel}
+          onRetry={onRetryTags}
+          onToggle={onTagToggle}
+          options={tagOptions}
+          selectedIds={selectedTagIds}
+          status={tagsStatus}
+        />
       </section>
 
       <section
@@ -359,30 +470,17 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
           </h2>
           <span className="text-[11px] text-sy-text-placeholder">{formCopy.categoryHint}</span>
         </header>
-        <ul className="flex flex-wrap gap-2">
-          {copy.presetCategories.map((c) => {
-            const active = category === c;
-            return (
-              <li key={c}>
-                <button
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? 'rounded-sy-full bg-sy-primary px-3 py-1 text-[12px] font-medium text-sy-primary-foreground'
-                      : 'rounded-sy-full bg-sy-bg px-3 py-1 text-[12px] text-sy-text-secondary ring-1 ring-sy-border'
-                  }
-                  disabled={submitting}
-                  onClick={() => {
-                    onCategoryChange(active ? undefined : c);
-                  }}
-                  type="button"
-                >
-                  {c}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <OptionChipPicker
+          disabled={submitting}
+          emptyLabel={formCopy.categoryEmptyLabel}
+          errorLabel={formCopy.categoryErrorLabel}
+          loadingLabel={formCopy.categoryLoadingLabel}
+          onRetry={onRetryDishCategories}
+          onToggle={onDishCategoryToggle}
+          options={dishCategoryOptions}
+          selectedIds={selectedDishCategoryIds}
+          status={dishCategoriesStatus}
+        />
       </section>
 
       <section

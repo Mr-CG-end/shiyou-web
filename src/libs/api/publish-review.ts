@@ -1,9 +1,46 @@
-import type { AuthApiResult } from '@/types/auth';
-import { postBackendFormData } from './client';
+import type { PublishStoreShopType } from '@/app/(main)/publish/publish-review-state';
+import { detailToTagsShopType } from '@/app/(main)/publish/publish-review-state';
+import type { AuthApiResult, AuthError } from '@/types/auth';
+import { getBackendJson, postBackendFormData, postBackendJson } from './client';
 
 const REVIEW_IMAGE_UPLOAD_ENDPOINT = '/api/v1/reviews/upload/review-images';
 // 后端约定的 multipart 字段名（OAS：上传评价图片）。
 const REVIEW_IMAGE_UPLOAD_FIELD = 'images';
+const REVIEW_VOUCHER_UPLOAD_ENDPOINT = '/api/v1/reviews/upload/voucher';
+const REVIEW_VOUCHER_UPLOAD_FIELD = 'voucher';
+const REVIEWS_ENDPOINT = '/api/v1/reviews';
+const PENDING_SHOP_ENDPOINT = '/api/v1/web/shop/pending';
+const SCHOOLS_ENDPOINT = '/api/v1/web/schools';
+const DISH_CATEGORIES_ENDPOINT = '/api/v1/web/dish-categories';
+const APPLICABLE_TAGS_ENDPOINT = '/api/v1/web/tags/applicable';
+const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
+
+function makeBackendError(message: string): AuthError {
+  return { code: 'unknown', message };
+}
+
+function makeUnknownError(message = '服务返回格式异常，请稍后重试'): AuthApiResult<never> {
+  return { ok: false, error: makeBackendError(message) };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+// 免登录字典接口统一形状：data = [{id, name}]。
+export type PublishNamedOption = { id: number; name: string };
+
+function mapNamedOptions(data: unknown): PublishNamedOption[] {
+  if (!Array.isArray(data)) {
+    return [];
+  }
+  return data
+    .filter(
+      (item): item is { id: number; name: string } =>
+        isRecord(item) && typeof item.id === 'number' && typeof item.name === 'string',
+    )
+    .map((item) => ({ id: item.id, name: item.name }));
+}
 
 type BackendReviewImageUploadData = {
   urls?: unknown;
@@ -42,4 +79,305 @@ export async function uploadReviewImage(file: File): Promise<AuthApiResult<strin
     return { ok: false, error: { code: 'unknown', message: '服务返回格式异常，请稍后重试' } };
   }
   return { ok: true, data: url };
+}
+
+type BackendVoucherUploadData = {
+  url?: unknown;
+};
+
+/**
+ * 上传消费凭证（multipart/form-data，字段名 voucher）。
+ * 仿 uploadReviewImage：成功取 data.url。
+ * @param file 用户选中的凭证图片文件。
+ * @returns 成功时返回凭证访问 URL；失败时返回统一错误信封。
+ */
+export async function uploadVoucher(file: File): Promise<AuthApiResult<string>> {
+  const formData = new FormData();
+  formData.append(REVIEW_VOUCHER_UPLOAD_FIELD, file);
+
+  const result = await postBackendFormData<BackendVoucherUploadData>(
+    REVIEW_VOUCHER_UPLOAD_ENDPOINT,
+    formData,
+  );
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+
+  const url = result.data.data?.url;
+  if (typeof url !== 'string' || url.length === 0) {
+    return makeUnknownError();
+  }
+  return { ok: true, data: url };
+}
+
+type SubmitReviewPayload = {
+  shopId: number;
+  content: string;
+  tasteScore?: number;
+  priceScore?: number;
+  environmentScore?: number;
+  serviceScore?: number;
+  avgPrice?: number;
+  images: string[];
+  tagIds: number[];
+  dishCategoryIds: number[];
+  voucherUrl?: string;
+};
+
+type BackendSubmitReviewData = {
+  reviewID?: unknown;
+};
+
+/**
+ * 发布评价。区分网络错误 / 业务码非 200（透传 message 供重复/上限弹窗判定）。
+ * 成功取 data.reviewID（注意大小写）。
+ * @param payload 评价提交字段，已按驼峰命名。
+ * @returns 成功时返回 reviewID 字符串；失败时返回统一错误信封（透传后端 message）。
+ */
+export async function submitReview(payload: SubmitReviewPayload): Promise<AuthApiResult<string>> {
+  const body: Record<string, unknown> = {
+    shop_id: payload.shopId,
+    content: payload.content,
+    images: payload.images,
+    tag_ids: payload.tagIds,
+    dish_category_ids: payload.dishCategoryIds,
+  };
+  if (payload.tasteScore !== undefined) {
+    body.taste_score = payload.tasteScore;
+  }
+  if (payload.priceScore !== undefined) {
+    body.price_score = payload.priceScore;
+  }
+  if (payload.environmentScore !== undefined) {
+    body.environment_score = payload.environmentScore;
+  }
+  if (payload.serviceScore !== undefined) {
+    body.service_score = payload.serviceScore;
+  }
+  if (payload.avgPrice !== undefined) {
+    body.avg_price = payload.avgPrice;
+  }
+  if (payload.voucherUrl) {
+    body.voucher_url = payload.voucherUrl;
+  }
+
+  const result = await postBackendJson<BackendSubmitReviewData>(REVIEWS_ENDPOINT, body);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+
+  const reviewId = result.data.data?.reviewID;
+  if (typeof reviewId !== 'number' && typeof reviewId !== 'string') {
+    return makeUnknownError();
+  }
+  return { ok: true, data: String(reviewId) };
+}
+
+export type CreatePendingShopPayload = {
+  name: string;
+  shopScope: 1 | 2;
+  internalShopType?: number;
+  // 实测后端按 schoolId 查校（OAS schema 写 schoolName，但传 schoolName 会报 3001「学校不存在」）。
+  // 故只传 schoolId（校内必填）；不要传 schoolName。
+  schoolId?: number;
+  categories: string[];
+  address: string;
+  locationNote: string;
+  longitude: number;
+  latitude: number;
+};
+
+type BackendCreatePendingShopData = {
+  shopId?: unknown;
+};
+
+/**
+ * 创建待确认店铺。校内传 schoolId（实测后端按 id 查校，传 schoolName 会 3001）。
+ * 校外不传 internalShopType / schoolId。成功取 data.shopId。
+ * @param payload 待确认店铺字段，已按驼峰命名。
+ * @returns 成功时返回新建店铺的 shopId（number）；失败时返回统一错误信封。
+ */
+export async function createPendingShop(
+  payload: CreatePendingShopPayload,
+): Promise<AuthApiResult<number>> {
+  const body: Record<string, unknown> = {
+    name: payload.name,
+    shopScope: payload.shopScope,
+    categories: payload.categories,
+    address: payload.address,
+    locationNote: payload.locationNote,
+    longitude: payload.longitude,
+    latitude: payload.latitude,
+  };
+  if (payload.internalShopType !== undefined) {
+    body.internalShopType = payload.internalShopType;
+  }
+  if (payload.schoolId !== undefined) {
+    body.schoolId = payload.schoolId;
+  }
+
+  const result = await postBackendJson<BackendCreatePendingShopData>(PENDING_SHOP_ENDPOINT, body);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+
+  const shopId = result.data.data?.shopId;
+  if (typeof shopId !== 'number') {
+    return makeUnknownError();
+  }
+  return { ok: true, data: shopId };
+}
+
+/**
+ * 拉取学校列表（免登录），data = [{id, name}]。
+ * @returns 学校选项数组；失败时返回统一错误信封。
+ */
+export async function getSchools(): Promise<AuthApiResult<PublishNamedOption[]>> {
+  const result = await getBackendJson<unknown>(SCHOOLS_ENDPOINT);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  return { ok: true, data: mapNamedOptions(result.data.data) };
+}
+
+/**
+ * 拉取菜品类别（免登录），data = [{id, name}]。
+ * @returns 菜品类别选项数组；失败时返回统一错误信封。
+ */
+export async function getDishCategories(): Promise<AuthApiResult<PublishNamedOption[]>> {
+  const result = await getBackendJson<unknown>(DISH_CATEGORIES_ENDPOINT);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  return { ok: true, data: mapNamedOptions(result.data.data) };
+}
+
+// 防御式解析（契约疑点3）：优先扁平 data.tags[]，否则把分组对象拍平；统一产出 {id, name}[]。
+function mapApplicableTags(data: unknown): PublishNamedOption[] {
+  if (isRecord(data) && Array.isArray(data.tags)) {
+    return mapNamedOptions(data.tags);
+  }
+  if (Array.isArray(data)) {
+    return mapNamedOptions(data);
+  }
+  if (isRecord(data)) {
+    // 分组对象：{taste:[], price_ratio:[], ...} → Object.values().flat()
+    const flattened = Object.values(data).flat();
+    return mapNamedOptions(flattened);
+  }
+  return [];
+}
+
+/**
+ * 拉取按店铺类型推荐的标签（免登录），shopType 必填。
+ * 防御式 mapper：兼容扁平 data.tags[] 与分组对象两种返回形状。
+ * @param params shopType 必填；excludeIds 用于「换一批」去重；limit 可选；sessionId 可选。
+ * @returns 标签选项数组；失败时返回统一错误信封。
+ */
+export async function getApplicableTags(params: {
+  shopType: PublishStoreShopType;
+  excludeIds?: number[];
+  limit?: number;
+  sessionId?: string;
+}): Promise<AuthApiResult<PublishNamedOption[]>> {
+  const query = new URLSearchParams({ shopType: String(params.shopType) });
+  if (params.limit !== undefined) {
+    query.set('limit', String(params.limit));
+  }
+  if (params.excludeIds && params.excludeIds.length > 0) {
+    query.set('excludeIds', params.excludeIds.join(','));
+  }
+  if (params.sessionId) {
+    query.set('sessionId', params.sessionId);
+  }
+
+  const result = await getBackendJson<unknown>(`${APPLICABLE_TAGS_ENDPOINT}?${query.toString()}`);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  return { ok: true, data: mapApplicableTags(result.data.data) };
+}
+
+type PublishStoreDetailEnrichment = {
+  scopeLabel: string;
+  category: string;
+  locationNote: string;
+  tagsShopType: PublishStoreShopType;
+};
+
+type BackendPublishStoreDetail = {
+  shopScope: number;
+  internalShopType: number | null;
+  categories: string[] | null;
+  locationNote: string | null;
+};
+
+function resolveScopeLabel(scope: number, type: number | null): string {
+  const scopePrefix = scope === 1 ? '校内' : '校外';
+  if (scope !== 1) {
+    return scopePrefix;
+  }
+  const typeMap: Record<number, string> = { 1: '食堂', 2: '商业店铺', 3: '摊位', 4: '其他' };
+  const typeText = type === null ? '店铺' : (typeMap[type] ?? '店铺');
+  return `${scopePrefix} · ${typeText}`;
+}
+
+function isBackendPublishStoreDetail(value: unknown): value is BackendPublishStoreDetail {
+  return (
+    isRecord(value) &&
+    typeof value.shopScope === 'number' &&
+    (typeof value.internalShopType === 'number' || value.internalShopType === null)
+  );
+}
+
+/**
+ * 拉取店铺详情中发布评价所需的补全字段（scope 标签 / 经营品类 / 位置说明 / 标签 shopType）。
+ * 选店后用搜索结果占位进入主表单，再用本函数补全；失败时父组件可降级（仍可提交，标签按兜底 shopType）。
+ * @param id 店铺 id。
+ * @returns 补全字段；失败时返回统一错误信封。
+ */
+export async function getPublishStoreDetail(
+  id: string,
+): Promise<AuthApiResult<PublishStoreDetailEnrichment>> {
+  const result = await getBackendJson<unknown>(`${SHOP_DETAIL_ENDPOINT}/${encodeURIComponent(id)}`);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  const detail = result.data.data;
+  if (!isBackendPublishStoreDetail(detail)) {
+    return makeUnknownError();
+  }
+  const category = Array.isArray(detail.categories)
+    ? detail.categories.filter((c) => typeof c === 'string' && c.length > 0).join(' · ')
+    : '';
+  return {
+    ok: true,
+    data: {
+      scopeLabel: resolveScopeLabel(detail.shopScope, detail.internalShopType),
+      category,
+      locationNote: detail.locationNote ?? '',
+      tagsShopType: detailToTagsShopType(detail.shopScope, detail.internalShopType),
+    },
+  };
 }

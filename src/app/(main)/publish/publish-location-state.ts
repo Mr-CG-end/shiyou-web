@@ -1,15 +1,16 @@
-import type { PublishStoreScope } from '@/content/mock/publish-review';
+import type { PublishStoreKind } from './publish-review-state';
 
 export const PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY = 'publishPendingStoreDraft';
 
 export type PublishPendingStoreDraft = {
   name: string;
-  scope: PublishStoreScope;
-  university?: string;
-  campusType?: string;
-  category: string;
+  // 单一固定「店铺类型」：1 食堂档口 / 2 校内店铺 / 3 校外店铺 / 4 外卖等等。
+  storeKind?: PublishStoreKind;
+  schoolName?: string;
+  schoolId?: number;
+  categories: string[];
   address: string;
-  locationDescription: string;
+  locationNote: string;
   poiName?: string;
   mapAddress?: string;
   latitude?: number;
@@ -21,7 +22,6 @@ export type PublishLocationSelection = {
   address: string;
   latitude: number;
   longitude: number;
-  locationDescription: string;
 };
 
 export type PublishLocationSummary = {
@@ -53,10 +53,18 @@ function isPublishPendingStoreDraft(value: unknown): value is PublishPendingStor
   const draft = value as Partial<PublishPendingStoreDraft>;
   if (
     typeof draft.name !== 'string' ||
-    (draft.scope !== 'in' && draft.scope !== 'out') ||
-    typeof draft.category !== 'string' ||
+    !Array.isArray(draft.categories) ||
     typeof draft.address !== 'string' ||
-    typeof draft.locationDescription !== 'string'
+    typeof draft.locationNote !== 'string'
+  ) {
+    return false;
+  }
+  if (
+    draft.storeKind !== undefined &&
+    draft.storeKind !== 1 &&
+    draft.storeKind !== 2 &&
+    draft.storeKind !== 3 &&
+    draft.storeKind !== 4
   ) {
     return false;
   }
@@ -72,11 +80,11 @@ export function applyPublishLocationSelection(
   draft: PublishPendingStoreDraft,
   selection: PublishLocationSelection,
 ): PublishPendingStoreDraft {
+  // 位置说明（locationNote）独立输入、不被地图覆盖；这里只回填地址 / 经纬度 / POI。
   return {
     ...draft,
     address: selection.address,
     latitude: selection.latitude,
-    locationDescription: selection.locationDescription,
     longitude: selection.longitude,
     mapAddress: selection.address,
     poiName: selection.name,
@@ -84,13 +92,12 @@ export function applyPublishLocationSelection(
 }
 
 export function formatPublishLocationSummary(
-  draft: Pick<PublishPendingStoreDraft, 'address' | 'locationDescription' | 'poiName'>,
+  draft: Pick<PublishPendingStoreDraft, 'address' | 'poiName'>,
 ): PublishLocationSummary {
   const address = draft.address.trim();
-  const note = draft.locationDescription.trim();
   return {
     title: draft.poiName?.trim() ?? address,
-    description: note && note !== address ? `${address} · ${note}` : address,
+    description: address,
   };
 }
 

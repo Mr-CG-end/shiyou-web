@@ -8,7 +8,28 @@
 //
 // 这里只放 SSR/CSR 共用的纯函数与默认值，不引入 React 依赖，便于直接单测。
 
-import type { PublishStoreScope } from '@/content/mock/publish-review';
+// 店铺校内/校外范围。原先放在已删除的 mock 文件，迁到这里集中管理。
+type PublishStoreScope = 'in' | 'out';
+
+// 待确认店铺的「店铺类型」固定四项（用户口径）：
+// 1 食堂档口（校内）/ 2 校内店铺（校内）/ 3 校外店铺（校外）/ 4 外卖等等（校外）。
+export type PublishStoreKind = 1 | 2 | 3 | 4;
+
+// 主表单选中的店铺（搜索结果占位 + 详情补全）。
+// name/address/rating/reviewCount 来自搜索结果；scopeLabel/category/locationNote/shopType 由详情补全。
+export type PublishSelectedStore = {
+  id: string;
+  name: string;
+  address: string;
+  rating: number | null;
+  reviewCount: number;
+  scopeLabel?: string;
+  category?: string;
+  locationNote?: string;
+  // 推荐标签接口需要的店铺类型（1..4）；详情缺失时由兜底值填充。
+  tagsShopType: PublishStoreShopType;
+  isPending: boolean;
+};
 
 export type PublishStep =
   | 'storeSearch'
@@ -39,46 +60,99 @@ export type PublishSheet =
 
 export type PublishScopeFilter = 'all' | PublishStoreScope;
 
-export type PublishRatingDimension =
-  | 'taste'
-  | 'value'
-  | 'service'
-  | 'env'
-  | 'packaging'
-  | 'delivery'
-  | 'cookSpeed'
-  | 'hygiene';
+// 评分维度固定 4 项，与后端 taste_score / price_score / environment_score / service_score 一一对应。
+export type PublishRatingDimension = 'taste' | 'value' | 'env' | 'service';
+
+// 固定渲染顺序：口味、性价比、环境、服务态度。
+export const PUBLISH_RATING_DIMENSIONS: readonly PublishRatingDimension[] = [
+  'taste',
+  'value',
+  'env',
+  'service',
+];
+
+// 推荐标签接口的店铺类型：1 食堂 / 2 商业店铺 / 3 摊位 / 4 校外（含外卖）。
+export type PublishStoreShopType = 1 | 2 | 3 | 4;
+
+// 校外店铺统一用 4 作为标签 shopType 的兜底值。
+export const PUBLISH_TAGS_SHOP_TYPE_FALLBACK: PublishStoreShopType = 4;
 
 /**
- * 不同店铺类型展示的评分维度集合。
- * - 校内食堂档口：口味、性价比、出餐速度、卫生感受。
- * - 校内便利店/咖啡奶茶等：口味、性价比、环境、卫生感受。
- * - 校外正餐：口味、性价比、服务态度、环境、卫生感受。
- * - 外卖/快餐：口味、性价比、包装、配送速度、卫生感受。
- * @param args 店铺范围、校内类型与经营品类，用于推导维度集合。
- * @returns 该店铺应展示的评分维度键名集合。
+ * 店铺类型（storeKind）→ 校内/校外范围。1/2 校内，3/4 校外。
+ * @param storeKind 待确认店铺的固定店铺类型。
+ * @returns 'in'（校内）或 'out'（校外）。
  */
-export function getRatingDimensions(args: {
-  scope: PublishStoreScope;
-  campusType?: string;
-  category?: string;
-}): readonly PublishRatingDimension[] {
-  const { scope, campusType, category } = args;
-  if (scope === 'in') {
-    if (campusType === '食堂档口') {
-      return ['taste', 'value', 'cookSpeed', 'hygiene'];
-    }
-    return ['taste', 'value', 'env', 'hygiene'];
-  }
-  const c = (category ?? '').toLowerCase();
-  if (c.includes('外卖') || c.includes('快餐') || c.includes('小吃')) {
-    return ['taste', 'value', 'packaging', 'delivery', 'hygiene'];
-  }
-  // 默认按校外正餐处理。
-  return ['taste', 'value', 'service', 'env', 'hygiene'];
+export function storeKindToScope(storeKind: PublishStoreKind): PublishStoreScope {
+  return storeKind === 1 || storeKind === 2 ? 'in' : 'out';
 }
 
-export const PUBLISH_REVIEW_CONTENT_MIN = 10;
+/**
+ * 店铺类型 → `/shop/pending` 的 shopScope（1 校内 / 2 校外）。
+ * @param storeKind 待确认店铺的固定店铺类型。
+ * @returns 1（校内）或 2（校外）。
+ */
+export function storeKindToShopScope(storeKind: PublishStoreKind): 1 | 2 {
+  return storeKindToScope(storeKind) === 'in' ? 1 : 2;
+}
+
+/**
+ * 店铺类型 → `/shop/pending` 的 internalShopType（仅校内传）。
+ * 1 食堂档口→1 食堂；2 校内店铺→2 商业店铺（⚠️ 推断映射，需后端确认）；校外返回 undefined（不传）。
+ * @param storeKind 待确认店铺的固定店铺类型。
+ * @returns 校内时为 1/2；校外时为 undefined。
+ */
+export function storeKindToInternalShopType(storeKind: PublishStoreKind): 1 | 2 | undefined {
+  if (storeKind === 1) {
+    return 1;
+  }
+  if (storeKind === 2) {
+    return 2;
+  }
+  return undefined;
+}
+
+/**
+ * 店铺类型 → `/tags/applicable` 的 shopType。
+ * 1→1（食堂）、2→2（校内商业店铺）、3/4→4（校外，含外卖）（⚠️ 外卖→4 为推断映射，需后端确认）。
+ * @param storeKind 待确认店铺的固定店铺类型。
+ * @returns 标签接口要求的店铺类型。
+ */
+export function storeKindToTagsShopType(storeKind: PublishStoreKind): PublishStoreShopType {
+  if (storeKind === 1) {
+    return 1;
+  }
+  if (storeKind === 2) {
+    return 2;
+  }
+  return PUBLISH_TAGS_SHOP_TYPE_FALLBACK;
+}
+
+/**
+ * 已有店铺（来自 `/shop/detail`）→ `/tags/applicable` 的 shopType。
+ * 校外（shopScope=2）→4；校内（shopScope=1）按 internalShopType：1→1 / 2→2 / 3→3 / 其它（含 4/空）→兜底 2。
+ * @param shopScope 店铺范围（1 校内 / 2 校外）。
+ * @param internalShopType 校内类型（1 食堂 / 2 商业店铺 / 3 摊位 / 4 其他），校外可空。
+ * @returns 标签接口要求的店铺类型。
+ */
+export function detailToTagsShopType(
+  shopScope: number,
+  internalShopType: number | null,
+): PublishStoreShopType {
+  if (shopScope !== 1) {
+    return PUBLISH_TAGS_SHOP_TYPE_FALLBACK;
+  }
+  if (internalShopType === 1) {
+    return 1;
+  }
+  if (internalShopType === 3) {
+    return 3;
+  }
+  // 2（商业店铺）、4（其他）或空值统一兜底为 2（校内商业店铺）。
+  return 2;
+}
+
+// 后端实测正文下限为 20 字（少于 20 会 400 'Content min'）；前端与之对齐。
+export const PUBLISH_REVIEW_CONTENT_MIN = 20;
 export const PUBLISH_REVIEW_CONTENT_MAX = 500;
 export const PUBLISH_REVIEW_IMAGE_MAX = 9;
 export const PUBLISH_REVIEW_TAG_MAX = 5;
@@ -197,10 +271,12 @@ type PublishMainFormSnapshot = {
   contentLength: number;
   ratingsCount: number;
   perCapitaValid: boolean;
+  // 是否仍有图片处于上传中；上传未完成时禁止提交。
+  hasUploadingImage: boolean;
 };
 
 /**
- * 主表单是否满足提交前置条件：选了店铺、正文足够长、至少一个评分项、可选人均合法。
+ * 主表单是否满足提交前置条件：选了店铺、正文足够长、至少一个评分项、可选人均合法、无图片上传中。
  * @param snapshot 主表单当前关键字段的快照。
  * @returns 是否可以触发发布前确认。
  */
@@ -210,7 +286,8 @@ export function isPublishMainFormReady(snapshot: PublishMainFormSnapshot): boole
     snapshot.contentLength >= PUBLISH_REVIEW_CONTENT_MIN &&
     snapshot.contentLength <= PUBLISH_REVIEW_CONTENT_MAX &&
     snapshot.ratingsCount > 0 &&
-    snapshot.perCapitaValid
+    snapshot.perCapitaValid &&
+    !snapshot.hasUploadingImage
   );
 }
 

@@ -2,6 +2,7 @@
 
 import { AlertCircle, LocateFixed, MapPin, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import type { RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getAmapConfig, loadAmap } from '@/libs/amap';
@@ -52,10 +53,196 @@ function buildSelection(
   return {
     address,
     latitude: position[1],
-    locationDescription: name,
     longitude: position[0],
     name,
   };
+}
+
+function noopCleanup(): void {
+  /* no-op cleanup used when the map cannot initialize */
+}
+
+function mapPoiToCandidate(poi: AmapPoi, index: number, keyword: string): LocationCandidate | null {
+  const position = getPoiPosition(poi);
+  if (!position) {
+    return null;
+  }
+  return {
+    address: poi.address ?? copy.candidateAddressFallback,
+    id: poi.id ?? `${poi.name ?? keyword}-${index}`,
+    name: poi.name ?? keyword,
+    position,
+  };
+}
+
+function LocationMapPanel({
+  locating,
+  mapContainerRef,
+  mapStatus,
+  onLocate,
+}: {
+  locating: boolean;
+  mapContainerRef: RefObject<HTMLDivElement | null>;
+  mapStatus: MapStatus;
+  onLocate: () => void;
+}) {
+  const mapUnavailable = mapStatus === 'missing_key' || mapStatus === 'load_failed';
+  const unavailableDescription =
+    mapStatus === 'missing_key' ? copy.missingKeyDescription : copy.loadFailedDescription;
+
+  return (
+    <section className="mt-4 px-4">
+      <div
+        aria-label={copy.mapContainerLabel}
+        className="relative h-[290px] overflow-hidden rounded-3xl bg-sy-brand-bg shadow-sy-sm ring-1 ring-sy-border/50 transition-shadow duration-300 hover:shadow-sy-md"
+        ref={mapContainerRef}
+        role="application"
+      >
+        {mapStatus === 'loading' ? (
+          <div className="flex h-full animate-pulse items-center justify-center text-[12px] font-medium text-sy-text-secondary">
+            {copy.locatingLabel}
+          </div>
+        ) : null}
+        {mapUnavailable ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 bg-white/95 px-8 text-center">
+            <AlertCircle aria-hidden="true" className="size-7 animate-bounce text-sy-warning" />
+            <h2 className="text-[14px] font-bold text-sy-text">{copy.fallbackTitle}</h2>
+            <p className="max-w-xs text-[11px] leading-relaxed text-sy-text-secondary">
+              {unavailableDescription}
+            </p>
+          </div>
+        ) : null}
+        {mapStatus === 'ready' ? (
+          <button
+            className="absolute right-4 bottom-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-4 text-[11px] font-semibold text-sy-text shadow-sy-md ring-1 ring-sy-primary/10 transition-all hover:shadow-lg active:scale-95"
+            onClick={onLocate}
+            type="button"
+          >
+            <LocateFixed
+              aria-hidden="true"
+              className={`size-3.5 text-sy-primary ${locating ? 'animate-spin' : 'animate-pulse'}`}
+            />
+            <span>{locating ? copy.locatingLabel : copy.currentLocationAction}</span>
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function SelectedLocationCard({
+  locationHint,
+  selection,
+}: {
+  locationHint: string | null;
+  selection: PublishLocationSelection | null;
+}) {
+  return (
+    <section className="mt-4 px-4">
+      <div className="rounded-2xl bg-gradient-to-br from-sy-primary/[0.02] to-sy-primary/[0.08] p-4 shadow-sy-sm ring-1 ring-sy-primary/10 transition-all duration-300 hover:shadow-sy-md active:scale-[0.99]">
+        <div className="flex items-start gap-3.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/60 bg-sy-primary-light text-sy-primary shadow-sy-sm">
+            <MapPin aria-hidden="true" className="size-4 animate-bounce" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold tracking-wider text-sy-primary uppercase">
+              {copy.selectedLabel}
+            </p>
+            <h2 className="mt-0.5 truncate text-[15px] font-bold text-sy-text">
+              {selection?.name ?? copy.selectedPlaceholder}
+            </h2>
+            <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-sy-text-secondary">
+              {selection?.address ?? copy.manualHint}
+            </p>
+          </div>
+        </div>
+        {locationHint ? (
+          <div className="mt-3.5 rounded-xl border border-sy-warning/10 bg-sy-warning/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-sy-warning">
+            {locationHint}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function LocationCandidateSection({
+  candidates,
+  onCandidateClick,
+  searchStatus,
+}: {
+  candidates: LocationCandidate[];
+  onCandidateClick: (candidate: LocationCandidate) => void;
+  searchStatus: SearchStatus;
+}) {
+  if (candidates.length === 0 && searchStatus !== 'empty' && searchStatus !== 'failed') {
+    return null;
+  }
+
+  return (
+    <section
+      aria-label={copy.candidateListLabel}
+      className="animate-fadeIn mt-4 px-4 transition-all duration-300"
+    >
+      {candidates.length > 0 ? (
+        <ul className="divide-y divide-sy-border/30 overflow-hidden rounded-2xl bg-sy-bg-card shadow-sy-sm ring-1 ring-sy-border/50">
+          {candidates.map((candidate) => (
+            <li key={candidate.id}>
+              <button
+                className="flex w-full items-start gap-3.5 px-4.5 py-3.5 text-left transition-all duration-150 active:scale-[0.99] active:bg-sy-primary/[0.04]"
+                onClick={() => {
+                  onCandidateClick(candidate);
+                }}
+                type="button"
+              >
+                <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sy-primary/80" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] leading-snug font-bold text-sy-text">
+                    {candidate.name}
+                  </span>
+                  <span className="mt-1 line-clamp-1 block text-[11px] leading-normal text-sy-text-secondary">
+                    {candidate.address}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="rounded-2xl bg-sy-bg-card p-5 text-center shadow-sy-sm ring-1 ring-sy-border/50">
+          <h2 className="text-[13px] font-bold text-sy-text">{copy.searchEmptyTitle}</h2>
+          <p className="mt-1 text-[11px] leading-relaxed text-sy-text-secondary">
+            {searchStatus === 'failed' ? copy.loadFailedDescription : copy.searchEmptyDescription}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LocationConfirmBar({
+  canConfirm,
+  onConfirm,
+}: {
+  canConfirm: boolean;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-sy-border/40 bg-white/80 px-4 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] backdrop-blur-md">
+      <button
+        className={
+          canConfirm
+            ? 'h-12 w-full rounded-full bg-gradient-to-r from-sy-primary to-rose-400 text-[14px] font-semibold text-sy-primary-foreground shadow-sy-sm transition-all duration-200 active:scale-[0.98]'
+            : 'h-12 w-full cursor-not-allowed rounded-full bg-sy-primary/20 text-[14px] font-semibold text-sy-primary-foreground/60 transition-all duration-200'
+        }
+        disabled={!canConfirm}
+        onClick={onConfirm}
+        type="button"
+      >
+        {copy.confirmAction}
+      </button>
+    </div>
+  );
 }
 
 export function PublishLocationPickerClient() {
@@ -101,20 +288,24 @@ export function PublishLocationPickerClient() {
   useEffect(() => {
     if (typeof window === 'undefined') {
       setMapStatus('load_failed');
-      return;
+      return noopCleanup;
     }
     setDraft(readPublishPendingStoreDraft(window.sessionStorage));
     const config = getAmapConfig();
     if (!config.ok) {
       setMapStatus('missing_key');
-      return;
+      return noopCleanup;
     }
 
     let active = true;
-    void loadAmap()
-      .then((AMap) => {
+    async function initializeMap() {
+      try {
+        const AMap = await loadAmap();
+        if (!active) {
+          return;
+        }
         const container = mapContainerRef.current;
-        if (!active || !container) {
+        if (!container) {
           return;
         }
         const map = new AMap.Map(container, {
@@ -132,12 +323,14 @@ export function PublishLocationPickerClient() {
         });
         selectPosition(DEFAULT_CENTER, copy.addressFallback);
         setMapStatus('ready');
-      })
-      .catch(() => {
+      } catch {
         if (active) {
           setMapStatus('load_failed');
         }
-      });
+      }
+    }
+
+    void initializeMap();
 
     return () => {
       active = false;
@@ -164,18 +357,7 @@ export function PublishLocationPickerClient() {
       }
       const nextCandidates =
         result.poiList?.pois
-          ?.map((poi, index): LocationCandidate | null => {
-            const position = getPoiPosition(poi);
-            if (!position) {
-              return null;
-            }
-            return {
-              address: poi.address ?? copy.candidateAddressFallback,
-              id: poi.id ?? `${poi.name ?? keyword}-${index}`,
-              name: poi.name ?? keyword,
-              position,
-            };
-          })
+          ?.map((poi, index) => mapPoiToCandidate(poi, index, keyword))
           .filter((item): item is LocationCandidate => item !== null) ?? [];
       setCandidates(nextCandidates);
       setSearchStatus(nextCandidates.length > 0 ? 'idle' : 'empty');
@@ -229,9 +411,7 @@ export function PublishLocationPickerClient() {
     goBack();
   };
 
-  const mapUnavailable = mapStatus === 'missing_key' || mapStatus === 'load_failed';
-  const unavailableDescription =
-    mapStatus === 'missing_key' ? copy.missingKeyDescription : copy.loadFailedDescription;
+  const canConfirm = draft !== null && selection !== null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg pb-32">
@@ -287,132 +467,22 @@ export function PublishLocationPickerClient() {
         </div>
       </section>
 
-      {/* 三维超大圆角地图容器 */}
-      <section className="mt-4 px-4">
-        <div
-          aria-label={copy.mapContainerLabel}
-          className="relative h-[290px] overflow-hidden rounded-3xl bg-sy-brand-bg shadow-sy-sm ring-1 ring-sy-border/50 transition-shadow duration-300 hover:shadow-sy-md"
-          ref={mapContainerRef}
-          role="application"
-        >
-          {mapStatus === 'loading' ? (
-            <div className="flex h-full animate-pulse items-center justify-center text-[12px] font-medium text-sy-text-secondary">
-              {copy.locatingLabel}
-            </div>
-          ) : null}
-          {mapUnavailable ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 bg-white/95 px-8 text-center">
-              <AlertCircle aria-hidden="true" className="size-7 animate-bounce text-sy-warning" />
-              <h2 className="text-[14px] font-bold text-sy-text">{copy.fallbackTitle}</h2>
-              <p className="max-w-xs text-[11px] leading-relaxed text-sy-text-secondary">
-                {unavailableDescription}
-              </p>
-            </div>
-          ) : null}
-          {mapStatus === 'ready' ? (
-            <button
-              className="absolute right-4 bottom-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-4 text-[11px] font-semibold text-sy-text shadow-sy-md ring-1 ring-sy-primary/10 transition-all hover:shadow-lg active:scale-95"
-              onClick={handleLocate}
-              type="button"
-            >
-              <LocateFixed
-                aria-hidden="true"
-                className={`size-3.5 text-sy-primary ${locating ? 'animate-spin' : 'animate-pulse'}`}
-              />
-              <span>{locating ? copy.locatingLabel : copy.currentLocationAction}</span>
-            </button>
-          ) : null}
-        </div>
-      </section>
+      <LocationMapPanel
+        locating={locating}
+        mapContainerRef={mapContainerRef}
+        mapStatus={mapStatus}
+        onLocate={handleLocate}
+      />
 
-      {/* 高颜值“已选地址浮动气泡卡片” */}
-      <section className="mt-4 px-4">
-        <div className="rounded-2xl bg-gradient-to-br from-sy-primary/[0.02] to-sy-primary/[0.08] p-4 shadow-sy-sm ring-1 ring-sy-primary/10 transition-all duration-300 hover:shadow-sy-md active:scale-[0.99]">
-          <div className="flex items-start gap-3.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full border border-white/60 bg-sy-primary-light text-sy-primary shadow-sy-sm">
-              <MapPin aria-hidden="true" className="size-4 animate-bounce" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold tracking-wider text-sy-primary uppercase">
-                {copy.selectedLabel}
-              </p>
-              <h2 className="mt-0.5 truncate text-[15px] font-bold text-sy-text">
-                {selection?.name ?? copy.selectedPlaceholder}
-              </h2>
-              <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-sy-text-secondary">
-                {selection?.address ?? copy.manualHint}
-              </p>
-            </div>
-          </div>
-          {locationHint ? (
-            <div className="mt-3.5 rounded-xl border border-sy-warning/10 bg-sy-warning/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-sy-warning">
-              {locationHint}
-            </div>
-          ) : null}
-        </div>
-      </section>
+      <SelectedLocationCard locationHint={locationHint} selection={selection} />
 
-      {/* POI 搜索推荐列表，支持淡入和活性按压微动 */}
-      {candidates.length > 0 || searchStatus === 'empty' || searchStatus === 'failed' ? (
-        <section
-          aria-label={copy.candidateListLabel}
-          className="animate-fadeIn mt-4 px-4 transition-all duration-300"
-        >
-          {candidates.length > 0 ? (
-            <ul className="divide-y divide-sy-border/30 overflow-hidden rounded-2xl bg-sy-bg-card shadow-sy-sm ring-1 ring-sy-border/50">
-              {candidates.map((candidate) => (
-                <li key={candidate.id}>
-                  <button
-                    className="flex w-full items-start gap-3.5 px-4.5 py-3.5 text-left transition-all duration-150 active:scale-[0.99] active:bg-sy-primary/[0.04]"
-                    onClick={() => {
-                      handleCandidateClick(candidate);
-                    }}
-                    type="button"
-                  >
-                    <MapPin
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0 text-sy-primary/80"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] leading-snug font-bold text-sy-text">
-                        {candidate.name}
-                      </span>
-                      <span className="mt-1 line-clamp-1 block text-[11px] leading-normal text-sy-text-secondary">
-                        {candidate.address}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="rounded-2xl bg-sy-bg-card p-5 text-center shadow-sy-sm ring-1 ring-sy-border/50">
-              <h2 className="text-[13px] font-bold text-sy-text">{copy.searchEmptyTitle}</h2>
-              <p className="mt-1 text-[11px] leading-relaxed text-sy-text-secondary">
-                {searchStatus === 'failed'
-                  ? copy.loadFailedDescription
-                  : copy.searchEmptyDescription}
-              </p>
-            </div>
-          )}
-        </section>
-      ) : null}
+      <LocationCandidateSection
+        candidates={candidates}
+        onCandidateClick={handleCandidateClick}
+        searchStatus={searchStatus}
+      />
 
-      {/* 带有毛玻璃高光的高颜值吸底确认按钮 */}
-      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-sy-border/40 bg-white/80 px-4 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] backdrop-blur-md">
-        <button
-          className={
-            draft && selection
-              ? 'h-12 w-full rounded-full bg-gradient-to-r from-sy-primary to-rose-400 text-[14px] font-semibold text-sy-primary-foreground shadow-sy-sm transition-all duration-200 active:scale-[0.98]'
-              : 'h-12 w-full cursor-not-allowed rounded-full bg-sy-primary/20 text-[14px] font-semibold text-sy-primary-foreground/60 transition-all duration-200'
-          }
-          disabled={!draft || !selection}
-          onClick={handleConfirm}
-          type="button"
-        >
-          {copy.confirmAction}
-        </button>
-      </div>
+      <LocationConfirmBar canConfirm={canConfirm} onConfirm={handleConfirm} />
     </div>
   );
 }
