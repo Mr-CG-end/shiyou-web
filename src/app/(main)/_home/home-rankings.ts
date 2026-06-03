@@ -59,19 +59,25 @@ type HomeRankingsView = {
  * 用独立的 react-query 查询、较长 staleTime 缓存，与首页信息流解耦——下拉刷新 / 触底翻页 /
  * 切换分类都不会重复拉榜单（榜单是后端定时任务算出的慢变数据）。两张卡片各自独立的
  * loading / error，互不影响。
+ * @returns 首页榜单视图模型。
  */
 export function useHomeRankings(): HomeRankingsView {
   const storesQuery = useQuery({
-    queryFn: async () => getShopRankings({ size: HOME_RANKING_PREVIEW_SIZE }),
+    queryFn: async () => {
+      const rankings = await getShopRankings({ size: HOME_RANKING_PREVIEW_SIZE });
+      return rankings;
+    },
     queryKey: queryKeys.homeShopRankings(HOME_RANKING_PREVIEW_SIZE),
     staleTime: QUERY_STALE_TIME.homeRankings,
   });
   const reviewsQuery = useQuery({
-    queryFn: async () =>
-      getReviewRankings({
+    queryFn: async () => {
+      const rankings = await getReviewRankings({
         reviewSubType: HOME_REVIEW_RANKING_SUB_TYPE,
         size: HOME_RANKING_PREVIEW_SIZE,
-      }),
+      });
+      return rankings;
+    },
     queryKey: queryKeys.homeReviewRankings(HOME_REVIEW_RANKING_SUB_TYPE, HOME_RANKING_PREVIEW_SIZE),
     staleTime: QUERY_STALE_TIME.homeRankings,
   });

@@ -23,6 +23,10 @@ type Status = 'normal' | 'loading' | 'empty' | 'error';
 
 const copy = appCopy.rankingPage;
 
+function noopCleanup(): void {
+  /* no-op cleanup used when the current ranking tab is inactive */
+}
+
 // 开发态状态覆盖：URL 上加 ?_state=empty|error|loading|normal 可手动
 // 触发各类状态以便评审。仅在 Env.NODE_ENV === 'development' 下生效，生产路由行为不受影响。
 function readDevStatusOverride(): Status | null {
@@ -98,19 +102,20 @@ export function RankingsClient({
   // 店铺评分榜：接入真实 API
   useEffect(() => {
     if (rankingType !== 'shop_score') {
-      return;
+      return noopCleanup;
     }
 
     const devOverride = readDevStatusOverride();
     if (devOverride) {
       setStatus(devOverride);
-      return;
+      return noopCleanup;
     }
 
     let cancelled = false;
     setStatus('loading');
 
-    getShopRankings({ page: 1, size: 10 }).then((result) => {
+    async function loadShopRankings() {
+      const result = await getShopRankings({ page: 1, size: 10 });
       if (cancelled) {
         return;
       }
@@ -122,7 +127,9 @@ export function RankingsClient({
       setShopRankingName(result.data.rankingInfo.rankingName);
       setShopCalculatedAt(result.data.rankingInfo.calculatedAt);
       setStatus(result.data.items.length > 0 ? 'normal' : 'empty');
-    });
+    }
+
+    void loadShopRankings();
 
     return () => {
       cancelled = true;
@@ -132,13 +139,13 @@ export function RankingsClient({
   // 评价热度榜：接入真实 API
   useEffect(() => {
     if (rankingType !== 'review_hot') {
-      return;
+      return noopCleanup;
     }
 
     const devOverride = readDevStatusOverride();
     if (devOverride) {
       setStatus(devOverride);
-      return;
+      return noopCleanup;
     }
 
     let cancelled = false;
@@ -146,7 +153,8 @@ export function RankingsClient({
 
     const subTypeValue: ReviewSubTypeValue = reviewSubType === 'weekly_selected' ? 2 : 1;
 
-    getReviewRankings({ page: 1, size: 10, reviewSubType: subTypeValue }).then((result) => {
+    async function loadReviewRankings() {
+      const result = await getReviewRankings({ page: 1, size: 10, reviewSubType: subTypeValue });
       if (cancelled) {
         return;
       }
@@ -158,7 +166,9 @@ export function RankingsClient({
       setReviewRankingName(result.data.rankingInfo.rankingName);
       setReviewCalculatedAt(result.data.rankingInfo.calculatedAt);
       setStatus(result.data.items.length > 0 ? 'normal' : 'empty');
-    });
+    }
+
+    void loadReviewRankings();
 
     return () => {
       cancelled = true;
@@ -179,6 +189,10 @@ export function RankingsClient({
   }, [pathname, rankingType, reviewSubType, router]);
 
   const showList = status === 'normal';
+  const calculatedAt = rankingType === 'shop_score' ? shopCalculatedAt : reviewCalculatedAt;
+  const updateTimeText = copy.updateTimeTemplate(
+    calculatedAt ? calculatedAt.replace(/^\d{4}-/, '').replace(/:\d{2}$/, '') : '--',
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-sy-bg">
@@ -267,19 +281,7 @@ export function RankingsClient({
               {rankingType === 'shop_score' ? copy.rules.shopScore : copy.rules.reviewHot}
             </span>
           </div>
-          <span className="shrink-0">
-            {rankingType === 'shop_score'
-              ? (shopCalculatedAt
-                ? copy.updateTimeTemplate(
-                    shopCalculatedAt.replace(/^\d{4}-/, '').replace(/:\d{2}$/, ''),
-                  )
-                : copy.updateTimeTemplate('--'))
-              : (reviewCalculatedAt
-                ? copy.updateTimeTemplate(
-                    reviewCalculatedAt.replace(/^\d{4}-/, '').replace(/:\d{2}$/, ''),
-                  )
-                : copy.updateTimeTemplate('--'))}
-          </span>
+          <span className="shrink-0">{updateTimeText}</span>
         </div>
 
         {status === 'error' ? (

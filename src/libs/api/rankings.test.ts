@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 describe('getReviewRankings', () => {
-  it('maps review rankings when an item omits commentCount', async () => {
+  it('maps review rankings when an item omits interaction counts', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
         code: 200,
@@ -58,7 +58,6 @@ describe('getReviewRankings', () => {
               publishTimeText: '05-30 16:00',
               isVerified: true,
               contentExcerpt: '工学部清真食堂的拉面真的太好吃了',
-              likeCount: 2,
               viewCount: 696,
             },
           ],
@@ -80,7 +79,7 @@ describe('getReviewRankings', () => {
           {
             id: '5',
             comments: 0,
-            likes: 2,
+            likes: 0,
             storeName: '工学部清真食堂',
             views: 696,
           },

@@ -62,7 +62,7 @@ export type BackendReviewRankingItem = {
   publishTimeText: string;
   isVerified: boolean;
   contentExcerpt: string;
-  likeCount: number;
+  likeCount?: number;
   commentCount?: number;
   viewCount: number;
   authorName?: string;

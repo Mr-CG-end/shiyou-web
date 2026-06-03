@@ -160,7 +160,7 @@ function isBackendReviewRankingItem(value: unknown): value is BackendReviewRanki
     typeof value.publishTimeText === 'string' &&
     typeof value.isVerified === 'boolean' &&
     typeof value.contentExcerpt === 'string' &&
-    typeof value.likeCount === 'number' &&
+    (value.likeCount === undefined || typeof value.likeCount === 'number') &&
     (value.commentCount === undefined || typeof value.commentCount === 'number') &&
     typeof value.viewCount === 'number'
   );
@@ -216,7 +216,7 @@ function mapReviewRankingItem(item: BackendReviewRankingItem): ReviewRankingItem
     timeAgo: item.publishTimeText,
     isVerified: item.isVerified,
     summary: item.contentExcerpt,
-    likes: item.likeCount,
+    likes: item.likeCount ?? 0,
     comments: item.commentCount ?? 0,
     views: item.viewCount,
     authorName: item.authorName,
