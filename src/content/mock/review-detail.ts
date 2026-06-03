@@ -1,6 +1,6 @@
 export type ReviewViewerRole = 'guest' | 'user' | 'owner';
 
-export type ReviewInteractionState = 'none' | 'liked' | 'disliked';
+export type ReviewInteractionState = 'none' | 'liked';
 
 export type ReviewComment = {
   id: string;
@@ -53,7 +53,6 @@ export type ReviewDetailData = {
   };
   metrics: {
     likes: number;
-    dislikes: number;
     commentsCount: number;
   };
   comments: ReviewComment[];

@@ -60,7 +60,7 @@ type ReviewFeedAuthor = {
 
 export type ReviewFeedItem = {
   id: string;
-  interactionState?: 'none' | 'liked' | 'disliked';
+  interactionState?: 'none' | 'liked';
   storeName: string;
   storeType: string;
   storeThumb: string;

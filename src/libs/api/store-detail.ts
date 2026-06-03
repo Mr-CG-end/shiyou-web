@@ -56,7 +56,6 @@ export type BackendShopReviewItem = {
   tags: BackendShopReviewItemTag[] | null;
   verified_status: number; // 2 代表已验证
   like_count: number;
-  dislike_count: number;
   comment_count: number;
   created_at: string;
 };
@@ -107,7 +106,6 @@ function isBackendShopReviewItem(value: unknown): value is BackendShopReviewItem
     typeof value.overall_score === 'number' &&
     typeof value.verified_status === 'number' &&
     typeof value.like_count === 'number' &&
-    typeof value.dislike_count === 'number' &&
     typeof value.comment_count === 'number' &&
     typeof value.created_at === 'string'
   );
@@ -191,7 +189,6 @@ function mapBackendShopReviewItem(item: BackendShopReviewItem): StoreDetailRevie
     imagesTotalCount: imageUrls.length,
     metrics: {
       likes: item.like_count,
-      dislikes: item.dislike_count,
       comments: item.comment_count,
     },
   };

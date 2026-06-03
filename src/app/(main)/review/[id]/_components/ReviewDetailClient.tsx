@@ -5,7 +5,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { ActionSheet, Modal, Popup, Toast } from 'antd-mobile';
 import { MoreHorizontal, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type {
@@ -114,8 +114,14 @@ async function loadReviewState(
   reviewId: string,
   queryClient?: QueryClient,
 ): Promise<LoadedReviewState> {
-  const getDetail = async () => getReviewDetail(reviewId);
-  const getComments = async () => getReviewComments(reviewId);
+  const getDetail = async () => {
+    const result = await getReviewDetail(reviewId);
+    return result;
+  };
+  const getComments = async () => {
+    const result = await getReviewComments(reviewId);
+    return result;
+  };
   const [detailResult, commentsResult] = await Promise.all([
     queryClient
       ? queryClient.fetchQuery({
@@ -241,6 +247,7 @@ export function ReviewDetailClient({
   const [reportDetail, setReportDetail] = useState('');
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
   const [activeCommentDeleteVisible, setActiveCommentDeleteVisible] = useState(false);
+  const localCommentVersionRef = useRef(0);
   const [viewerContext, setViewerContext] = useState(() =>
     resolveReviewDetailViewerContext(getSession(), initialData?.author.id, getCachedCurrentUser()),
   );
@@ -250,6 +257,7 @@ export function ReviewDetailClient({
 
   useEffect(() => {
     let isActive = true;
+    const startedCommentVersion = localCommentVersionRef.current;
 
     async function syncViewerContext() {
       const currentUser = await getCurrentUser();
@@ -268,8 +276,24 @@ export function ReviewDetailClient({
       }
       setPageStatus(loaded.status);
       if (loaded.status === 'normal') {
-        setData(loaded.data);
-        setCommentPagination(loaded.pagination);
+        const shouldPreserveLocalComments =
+          localCommentVersionRef.current !== startedCommentVersion;
+        setData((current) => {
+          if (!shouldPreserveLocalComments || !current) {
+            return loaded.data;
+          }
+          return {
+            ...loaded.data,
+            comments: current.comments,
+            metrics: {
+              ...loaded.data.metrics,
+              commentsCount: current.metrics.commentsCount,
+            },
+          };
+        });
+        if (!shouldPreserveLocalComments) {
+          setCommentPagination(loaded.pagination);
+        }
       }
     }
 
@@ -328,15 +352,15 @@ export function ReviewDetailClient({
     setIsSubmittingComment(false);
   };
 
-  const handleReviewVote = async (nextState: Exclude<ReviewInteractionState, 'none'>) => {
+  const handleReviewVote = async () => {
     if (!ensureAuthenticated() || !data || isSubmittingReviewVote) {
       return;
     }
 
     setIsSubmittingReviewVote(true);
     const currentState = data.interactionState ?? 'none';
-    const willCancel = currentState === nextState;
-    const updatedState: ReviewInteractionState = willCancel ? 'none' : nextState;
+    const willCancel = currentState === 'liked';
+    const updatedState: ReviewInteractionState = willCancel ? 'none' : 'liked';
 
     setData((current) => {
       if (!current) {
@@ -347,24 +371,18 @@ export function ReviewDetailClient({
         current.metrics.likes +
         (currentState === 'liked' ? -1 : 0) +
         (updatedState === 'liked' ? 1 : 0);
-      const dislikes =
-        current.metrics.dislikes +
-        (currentState === 'disliked' ? -1 : 0) +
-        (updatedState === 'disliked' ? 1 : 0);
 
       return {
         ...current,
         interactionState: updatedState,
         metrics: {
           ...current.metrics,
-          dislikes: Math.max(0, dislikes),
           likes: Math.max(0, likes),
         },
       };
     });
 
-    const action = nextState === 'liked' ? 'like' : 'dislike';
-    const result = await voteReview(reviewId, action);
+    const result = await voteReview(reviewId, 'like');
 
     if (!result.ok) {
       setData((current) => {
@@ -376,17 +394,12 @@ export function ReviewDetailClient({
           current.metrics.likes +
           (updatedState === 'liked' ? -1 : 0) +
           (currentState === 'liked' ? 1 : 0);
-        const dislikes =
-          current.metrics.dislikes +
-          (updatedState === 'disliked' ? -1 : 0) +
-          (currentState === 'disliked' ? 1 : 0);
 
         return {
           ...current,
           interactionState: currentState,
           metrics: {
             ...current.metrics,
-            dislikes: Math.max(0, dislikes),
             likes: Math.max(0, likes),
           },
         };
@@ -407,19 +420,12 @@ export function ReviewDetailClient({
         interactionState: updatedData.interactionState,
         metrics: {
           ...current.metrics,
-          dislikes: updatedData.dislikeCount,
           likes: updatedData.likeCount,
         },
       };
     });
 
-    if (nextState === 'liked') {
-      Toast.show({ content: willCancel ? copy.reviewUnlikedToast : copy.reviewLikedToast });
-      setIsSubmittingReviewVote(false);
-      return;
-    }
-
-    Toast.show({ content: willCancel ? copy.reviewUndislikedToast : copy.reviewDislikedToast });
+    Toast.show({ content: willCancel ? copy.reviewUnlikedToast : copy.reviewLikedToast });
     setIsSubmittingReviewVote(false);
   };
 
@@ -473,11 +479,13 @@ export function ReviewDetailClient({
 
     const nextCommentPage = commentPagination.page + 1;
     const result = await queryClient.fetchQuery({
-      queryFn: async () =>
-        getReviewComments(reviewId, {
+      queryFn: async () => {
+        const commentsResult = await getReviewComments(reviewId, {
           page: nextCommentPage,
           size: commentPagination.pageSize,
-        }),
+        });
+        return commentsResult;
+      },
       queryKey: queryKeys.comments(reviewId, nextCommentPage, commentPagination.pageSize),
       staleTime: QUERY_STALE_TIME.comments,
     });
@@ -522,6 +530,7 @@ export function ReviewDetailClient({
     }
 
     setIsSubmittingComment(true);
+    localCommentVersionRef.current += 1;
 
     const tempId = `local-${Date.now()}`;
     const newComment: ReviewComment = {
@@ -605,7 +614,10 @@ export function ReviewDetailClient({
     }
     invalidateReviewRelatedCaches(queryClient, reviewId);
 
-    const realComment = apiResult.data;
+    const realComment =
+      composerMode.type === 'reply' && !apiResult.data.replyTo
+        ? { ...apiResult.data, replyTo: composerMode.replyToName }
+        : apiResult.data;
     setData((current) => {
       if (!current) {
         return current;
@@ -832,11 +844,8 @@ export function ReviewDetailClient({
             interactionState={data.interactionState ?? 'none'}
             metrics={data.metrics}
             onComment={openCommentComposer}
-            onDislike={() => {
-              void handleReviewVote('disliked');
-            }}
             onLike={() => {
-              void handleReviewVote('liked');
+              void handleReviewVote();
             }}
           />
         </div>

@@ -1,4 +1,4 @@
-import { Edit3, MessageSquare, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Edit3, MessageSquare, ThumbsUp } from 'lucide-react';
 import { appCopy } from '@/content/copy';
 import type { ReviewInteractionState } from '@/content/mock/review-detail';
 
@@ -6,18 +6,15 @@ export function BottomActionBar({
   interactionState,
   metrics,
   onComment,
-  onDislike,
   onLike,
 }: {
   interactionState: ReviewInteractionState;
-  metrics: { likes: number; dislikes: number; commentsCount: number };
+  metrics: { likes: number; commentsCount: number };
   onComment: () => void;
-  onDislike: () => void;
   onLike: () => void;
 }) {
   const copy = appCopy.reviewDetailPage;
   const liked = interactionState === 'liked';
-  const disliked = interactionState === 'disliked';
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md">
@@ -45,20 +42,6 @@ export function BottomActionBar({
             >
               <ThumbsUp aria-hidden="true" className={`size-5 ${liked ? 'fill-current' : ''}`} />
               <span className="text-[13px]">{metrics.likes}</span>
-            </button>
-
-            <button
-              aria-label={copy.bottomBar.dislikeAriaLabel}
-              aria-pressed={disliked}
-              className={`flex min-w-8 items-center gap-1.5 ${disliked ? 'text-sy-primary' : ''}`}
-              onClick={onDislike}
-              type="button"
-            >
-              <ThumbsDown
-                aria-hidden="true"
-                className={`size-5 ${disliked ? 'fill-current' : ''}`}
-              />
-              <span className="text-[13px]">{metrics.dislikes}</span>
             </button>
 
             <button

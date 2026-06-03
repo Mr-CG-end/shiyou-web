@@ -72,8 +72,8 @@ async function getCachedAccessToken(): Promise<string | null> {
 }
 
 async function restoreAccessToken(): Promise<string | null> {
-  const { restoreSession } = await import('@/libs/auth/session');
-  const session = await restoreSession();
+  const { refreshSession } = await import('@/libs/auth/session');
+  const session = await refreshSession();
   return session?.token ?? null;
 }
 

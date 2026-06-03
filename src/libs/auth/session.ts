@@ -45,22 +45,7 @@ export function clearSession(): void {
   }
 }
 
-/**
- * Restore the access-token session through the backend refresh-token Cookie.
- * @returns The restored auth session, or null when refresh is unavailable.
- */
-export async function restoreSession(): Promise<AuthSession | null> {
-  if (currentSession !== null) {
-    return currentSession;
-  }
-  if (restorePromise !== null) {
-    return restorePromise;
-  }
-  if (hasRestoreAttempted) {
-    return null;
-  }
-
-  hasRestoreAttempted = true;
+async function requestSessionRefresh(): Promise<AuthSession | null> {
   restorePromise = (async () => {
     const result = await refreshAuthToken({});
     if (!result.ok) {
@@ -82,4 +67,39 @@ export async function restoreSession(): Promise<AuthSession | null> {
   } finally {
     restorePromise = null;
   }
+}
+
+/**
+ * Restore the access-token session through the backend refresh-token Cookie.
+ * @returns The restored auth session, or null when refresh is unavailable.
+ */
+export async function restoreSession(): Promise<AuthSession | null> {
+  if (currentSession !== null) {
+    return currentSession;
+  }
+  if (restorePromise !== null) {
+    return restorePromise;
+  }
+  if (hasRestoreAttempted) {
+    return null;
+  }
+
+  hasRestoreAttempted = true;
+  const session = await requestSessionRefresh();
+  return session;
+}
+
+/**
+ * Force-refresh the access token even when an in-memory token exists.
+ * Use this after the backend reports the current access token is expired.
+ * @returns The refreshed auth session, or null when refresh is unavailable.
+ */
+export async function refreshSession(): Promise<AuthSession | null> {
+  if (restorePromise !== null) {
+    return restorePromise;
+  }
+
+  hasRestoreAttempted = true;
+  const session = await requestSessionRefresh();
+  return session;
 }

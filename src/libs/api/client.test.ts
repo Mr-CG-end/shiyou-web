@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getSession, restoreSession } from '@/libs/auth/session';
+import { getSession, refreshSession } from '@/libs/auth/session';
 import { getBackendJson, postBackendJson, putBackendJson } from './client';
 
 vi.mock('@/libs/auth/session', () => ({
   getSession: vi.fn(),
-  restoreSession: vi.fn(),
+  refreshSession: vi.fn(),
 }));
 
 const fetchMock = vi.fn<typeof fetch>();
 const getSessionMock = vi.mocked(getSession);
-const restoreSessionMock = vi.mocked(restoreSession);
+const refreshSessionMock = vi.mocked(refreshSession);
 
 function backendResponse(payload: unknown): Response {
   return Response.json(payload);
@@ -18,7 +18,7 @@ function backendResponse(payload: unknown): Response {
 beforeEach(() => {
   fetchMock.mockReset();
   getSessionMock.mockReset();
-  restoreSessionMock.mockReset();
+  refreshSessionMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -56,7 +56,7 @@ describe('backend API client auth headers', () => {
       accessTokenExpire: 900,
       issuedAt: 1,
     });
-    restoreSessionMock.mockResolvedValueOnce({
+    refreshSessionMock.mockResolvedValueOnce({
       token: 'fresh-token',
       accessTokenExpire: 900,
       issuedAt: 2,
@@ -70,7 +70,7 @@ describe('backend API client auth headers', () => {
       data: { code: 200, message: '成功', data: 7 },
     });
 
-    expect(restoreSessionMock).toHaveBeenCalledTimes(1);
+    expect(refreshSessionMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining('/api/v1/notifications/unread'),
@@ -102,8 +102,8 @@ describe('backend API client auth headers', () => {
       data: { code: 10_002, message: '登录身份无效', data: null },
     });
 
-    // The refresh request must not loop back into restoreSession (single-flight deadlock).
-    expect(restoreSessionMock).not.toHaveBeenCalled();
+    // The refresh request must not loop back into refreshSession (single-flight deadlock).
+    expect(refreshSessionMock).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

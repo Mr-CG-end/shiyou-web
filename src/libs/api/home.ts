@@ -17,7 +17,6 @@ const HOME_SNAPSHOT_DEFAULT_PAGE_SIZE = 20;
 const HOME_SNAPSHOT_MAX_PAGE_SIZE = 20;
 
 const REACTION_LIKED = 1;
-const REACTION_DISLIKED = 2;
 
 const HOME_CATEGORY_INTERNAL_SHOP_TYPE: Record<Exclude<ReviewCategoryKey, 'overall'>, number> = {
   canteen: 1,
@@ -268,9 +267,6 @@ function mapReviewInteractionState(
 ): ReviewFeedItem['interactionState'] {
   if (reaction === REACTION_LIKED) {
     return 'liked';
-  }
-  if (reaction === REACTION_DISLIKED) {
-    return 'disliked';
   }
   return 'none';
 }

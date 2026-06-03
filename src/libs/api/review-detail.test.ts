@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBackendJson, postBackendJson } from './client';
-import { getReviewComments, getReviewDetail, voteReview } from './review-detail';
+import {
+  getReviewComments,
+  getReviewDetail,
+  publishComment,
+  publishReply,
+  voteReview,
+} from './review-detail';
 
 vi.mock('./client', () => ({
   deleteBackendJson: vi.fn(),
@@ -38,7 +44,6 @@ function makeDetailPayload(overrides: Record<string, unknown> = {}) {
     avg_price: 12,
     verified_status: 2,
     like_count: 46,
-    dislike_count: 2,
     comment_count: 9,
     created_at: '1天前',
     user_reaction: null,
@@ -85,7 +90,7 @@ describe('getReviewDetail', () => {
         images: ['http://img/a.webp', 'http://img/b.webp'],
         tags: ['香辣过瘾', '清淡健康'],
         subRatings: { taste: 4.8, value: 4.5, environment: 4.2, service: 4 },
-        metrics: { likes: 46, dislikes: 2, commentsCount: 9 },
+        metrics: { likes: 46, commentsCount: 9 },
         comments: [],
       },
     });
@@ -163,18 +168,15 @@ describe('getReviewDetail', () => {
     });
   });
 
-  it.each([
-    [1, 'liked'],
-    [2, 'disliked'],
-  ])('maps user_reaction %s into interactionState %s', async (reaction, expected) => {
+  it('maps liked user_reaction into interactionState liked', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
-      data: { code: 200, message: '成功', data: makeDetailPayload({ user_reaction: reaction }) },
+      data: { code: 200, message: '成功', data: makeDetailPayload({ user_reaction: 1 }) },
     });
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
-      data: { interactionState: expected },
+      data: { interactionState: 'liked' },
     });
   });
 
@@ -421,7 +423,6 @@ describe('voteReview', () => {
         message: '成功',
         data: {
           like_count: 2,
-          dislike_count: 0,
           user_reaction: 1,
         },
       },
@@ -429,8 +430,98 @@ describe('voteReview', () => {
 
     await expect(voteReview('5', 'like')).resolves.toEqual({
       ok: true,
-      data: { dislikeCount: 0, interactionState: 'liked', likeCount: 2 },
+      data: { interactionState: 'liked', likeCount: 2 },
     });
     expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/5/like', {});
+  });
+});
+
+describe('publishComment / publishReply', () => {
+  it('maps the backend write response shape for a new first-level comment', async () => {
+    postBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          id: 15,
+          review_id: 1,
+          user_id: 3,
+          parent_id: 0,
+          root_id: 0,
+          reply_user_id: 0,
+          content: '接口联调验证评论发布',
+          like_count: 0,
+          status: 0,
+          created_at: '2026-06-03T08:39:01.338+08:00',
+          updated_at: '2026-06-03T08:39:01.338+08:00',
+          User: {
+            ID: 0,
+            Nickname: '',
+            Avatar: '',
+          },
+          ReplyUser: null,
+        },
+      },
+    });
+
+    await expect(publishComment('1', '接口联调验证评论发布')).resolves.toEqual({
+      ok: true,
+      data: {
+        id: '15',
+        author: { id: '3', name: '我', tag: '同校食友' },
+        content: '接口联调验证评论发布',
+        timeAgo: '刚刚',
+        likes: 0,
+        isLiked: false,
+      },
+    });
+    expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/1/comment', {
+      content: '接口联调验证评论发布',
+    });
+  });
+
+  it('maps the backend write response shape for a new reply', async () => {
+    postBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          id: 16,
+          review_id: 1,
+          user_id: 3,
+          parent_id: 1,
+          root_id: 1,
+          reply_user_id: 15,
+          content: '接口联调验证回复发布',
+          like_count: 0,
+          status: 0,
+          created_at: '2026-06-03T08:39:53.116+08:00',
+          updated_at: '2026-06-03T08:39:53.116+08:00',
+          User: {
+            ID: 0,
+            Nickname: '',
+            Avatar: '',
+          },
+          ReplyUser: null,
+        },
+      },
+    });
+
+    await expect(publishReply('1', '接口联调验证回复发布')).resolves.toEqual({
+      ok: true,
+      data: {
+        id: '16',
+        author: { id: '3', name: '我', tag: '同校食友' },
+        content: '接口联调验证回复发布',
+        timeAgo: '刚刚',
+        likes: 0,
+        isLiked: false,
+      },
+    });
+    expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/review-comment/1/reply', {
+      content: '接口联调验证回复发布',
+    });
   });
 });

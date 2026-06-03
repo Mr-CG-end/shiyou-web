@@ -10,7 +10,6 @@ export type StoreDetailReviewItem = {
   imagesTotalCount?: number;
   metrics: {
     likes: number;
-    dislikes: number;
     comments: number;
   };
   isLatest?: boolean;
@@ -90,7 +89,7 @@ const RETAO_STORE_DETAIL: StoreDetailData = {
         '/assets/mock/mobile-home/food/food-glazed-fried-chicken.webp',
       ],
       imagesTotalCount: 4,
-      metrics: { likes: 128, dislikes: 4, comments: 32 },
+      metrics: { likes: 128, comments: 32 },
       isLatest: true,
     },
     {
@@ -107,7 +106,7 @@ const RETAO_STORE_DETAIL: StoreDetailData = {
         '/assets/mock/mobile-home/food/food-tomato-beef-rice.webp',
       ],
       imagesTotalCount: 2,
-      metrics: { likes: 76, dislikes: 1, comments: 12 },
+      metrics: { likes: 76, comments: 12 },
     },
     {
       id: 'review-retao-3',
@@ -118,7 +117,7 @@ const RETAO_STORE_DETAIL: StoreDetailData = {
       rating: 4.5,
       contentSummary: '环境比较干净，餐盘是陶瓷的不是塑料盘，吃起来体验更好。中午人多记得早点去。',
       images: [],
-      metrics: { likes: 41, dislikes: 0, comments: 6 },
+      metrics: { likes: 41, comments: 6 },
     },
   ],
 };

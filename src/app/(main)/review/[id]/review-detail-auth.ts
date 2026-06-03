@@ -7,6 +7,10 @@ type ReviewDetailViewerContext = {
   viewerRole: ReviewViewerRole;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
 function parseJwtPayload(token: string): Record<string, unknown> | undefined {
   const [, payload] = token.split('.');
   if (!payload || typeof atob !== 'function') {
@@ -17,9 +21,7 @@ function parseJwtPayload(token: string): Record<string, unknown> | undefined {
     const normalized = payload.replaceAll('-', '+').replaceAll('_', '/');
     const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
     const parsed: unknown = JSON.parse(atob(padded));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : undefined;
+    return isRecord(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }

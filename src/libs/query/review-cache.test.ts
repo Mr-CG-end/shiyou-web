@@ -6,18 +6,15 @@ describe('review cache helpers', () => {
     expect(
       applyReviewInteraction(
         {
-          dislikes: 1,
           interactionState: 'none',
           likes: 4,
         },
         {
-          dislikeCount: 1,
           likeCount: 5,
           state: 'liked',
         },
       ),
     ).toEqual({
-      dislikes: 1,
       interactionState: 'liked',
       likes: 5,
     });
@@ -25,7 +22,6 @@ describe('review cache helpers', () => {
 
   it('detects whether a review should be removed from liked lists', () => {
     expect(shouldRemoveFromLikedList('none')).toBe(true);
-    expect(shouldRemoveFromLikedList('disliked')).toBe(true);
     expect(shouldRemoveFromLikedList('liked')).toBe(false);
   });
 });

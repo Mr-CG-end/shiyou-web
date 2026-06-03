@@ -18,7 +18,6 @@ const VERIFIED_STATUS_DONE = 2;
 
 // user_reaction → 互动态映射。枚举待后端确认（见阶段计划）。
 const REACTION_LIKED = 1;
-const REACTION_DISLIKED = 2;
 
 type BackendReviewUser = {
   id: number;
@@ -58,7 +57,6 @@ type BackendReviewDetail = {
   avg_price: number;
   verified_status: number;
   like_count: number;
-  dislike_count: number;
   comment_count: number;
   created_at: string;
   user_reaction: number | null;
@@ -73,6 +71,18 @@ type BackendReviewComment = {
   created_at: string;
   reply_to?: BackendReviewUser | null;
   replies?: BackendReviewComment[];
+};
+
+type BackendReviewCommentWritePayload = {
+  id: number;
+  user?: unknown;
+  user_id?: unknown;
+  content: string;
+  like_count: number;
+  created_at: string;
+  reply_to?: unknown;
+  User?: unknown;
+  ReplyUser?: unknown;
 };
 
 type BackendReviewCommentsPayload = {
@@ -154,7 +164,6 @@ function isBackendReviewDetail(value: unknown): value is BackendReviewDetail {
     isFiniteNumber(value.avg_price) &&
     typeof value.verified_status === 'number' &&
     typeof value.like_count === 'number' &&
-    typeof value.dislike_count === 'number' &&
     typeof value.comment_count === 'number' &&
     typeof value.created_at === 'string'
   );
@@ -171,8 +180,45 @@ function isBackendReviewComment(value: unknown): value is BackendReviewComment {
   );
 }
 
+function isBackendReviewCommentWritePayload(
+  value: unknown,
+): value is BackendReviewCommentWritePayload {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'number' &&
+    typeof value.content === 'string' &&
+    typeof value.like_count === 'number' &&
+    typeof value.created_at === 'string'
+  );
+}
+
 function resolveAuthorName(user: BackendReviewUser | null): string {
   return user?.nickname ?? appCopy.reviewDetailPage.author.anonymousName;
+}
+
+function normalizeBackendWriteUser(value: unknown): BackendReviewUser | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  if (isBackendReviewUserOrNull(value)) {
+    return value;
+  }
+  if (!isRecord(value)) {
+    return undefined;
+  }
+
+  const id = typeof value.id === 'number' ? value.id : value.ID;
+  const nickname = typeof value.nickname === 'string' ? value.nickname : value.Nickname;
+  if (typeof id !== 'number' || typeof nickname !== 'string' || nickname.trim().length === 0) {
+    return undefined;
+  }
+
+  const avatar = typeof value.avatar === 'string' ? value.avatar : value.Avatar;
+  return {
+    id,
+    nickname,
+    ...(typeof avatar === 'string' ? { avatar } : {}),
+  };
 }
 
 function mapBackendAuthor(user: BackendReviewUser | null): ReviewComment['author'] {
@@ -182,6 +228,31 @@ function mapBackendAuthor(user: BackendReviewUser | null): ReviewComment['author
     name: resolveAuthorName(user),
     ...(avatarUrl ? { avatarUrl } : {}),
   };
+}
+
+function mapPublishedCommentAuthor(
+  comment: BackendReviewCommentWritePayload,
+): ReviewComment['author'] {
+  const normalizedUser = normalizeBackendWriteUser(comment.user ?? comment.User);
+  if (normalizedUser !== undefined) {
+    return mapBackendAuthor(normalizedUser);
+  }
+
+  return {
+    id: typeof comment.user_id === 'number' ? String(comment.user_id) : '',
+    name: appCopy.reviewDetailPage.comments.currentUserName,
+    tag: appCopy.reviewDetailPage.comments.currentUserTag,
+  };
+}
+
+function resolvePublishedReplyTo(comment: BackendReviewCommentWritePayload): string | undefined {
+  const normalizedReplyTo = normalizeBackendWriteUser(comment.reply_to);
+  if (normalizedReplyTo) {
+    return normalizedReplyTo.nickname;
+  }
+
+  const normalizedReplyUser = normalizeBackendWriteUser(comment.ReplyUser);
+  return normalizedReplyUser?.nickname;
 }
 
 function mapImages(detail: BackendReviewDetail): string[] {
@@ -204,9 +275,6 @@ function resolveStoreCoverUrl(detail: BackendReviewDetail, images: string[]): st
 function mapInteractionState(reaction: number | null): ReviewInteractionState {
   if (reaction === REACTION_LIKED) {
     return 'liked';
-  }
-  if (reaction === REACTION_DISLIKED) {
-    return 'disliked';
   }
   return 'none';
 }
@@ -242,7 +310,6 @@ function mapBackendReviewDetail(detail: BackendReviewDetail): ReviewDetailData {
     },
     metrics: {
       likes: detail.like_count,
-      dislikes: detail.dislike_count,
       commentsCount: detail.comment_count,
     },
     comments: [],
@@ -263,6 +330,19 @@ function mapBackendComment(comment: BackendReviewComment): ReviewComment {
     isLiked: comment.is_liked ?? false,
     ...(comment.reply_to ? { replyTo: comment.reply_to.nickname } : {}),
     ...(replies.length > 0 ? { replies } : {}),
+  };
+}
+
+function mapBackendPublishedComment(comment: BackendReviewCommentWritePayload): ReviewComment {
+  const replyTo = resolvePublishedReplyTo(comment);
+  return {
+    id: String(comment.id),
+    author: mapPublishedCommentAuthor(comment),
+    content: comment.content,
+    timeAgo: appCopy.reviewDetailPage.comments.justNow,
+    likes: comment.like_count,
+    isLiked: false,
+    ...(replyTo ? { replyTo } : {}),
   };
 }
 
@@ -363,16 +443,14 @@ export async function getReviewComments(
 
 export type BackendReviewVoteResult = {
   like_count: number;
-  dislike_count: number;
   user_reaction: number | null;
 };
 
 export async function voteReview(
   id: string,
-  action: 'like' | 'dislike',
+  action: 'like',
 ): Promise<
   AuthApiResult<{
-    dislikeCount: number;
     interactionState: ReviewInteractionState;
     likeCount: number;
   }>
@@ -388,18 +466,13 @@ export async function voteReview(
   }
 
   const payload = result.data.data;
-  if (
-    !payload ||
-    typeof payload.like_count !== 'number' ||
-    typeof payload.dislike_count !== 'number'
-  ) {
+  if (!payload || typeof payload.like_count !== 'number') {
     return makeUnknownError();
   }
 
   return {
     ok: true,
     data: {
-      dislikeCount: payload.dislike_count,
       interactionState: mapInteractionState(payload.user_reaction),
       likeCount: payload.like_count,
     },
@@ -421,11 +494,11 @@ export async function publishComment(
   }
 
   const payload = result.data.data;
-  if (!payload || !isBackendReviewComment(payload)) {
+  if (!payload || !isBackendReviewCommentWritePayload(payload)) {
     return makeUnknownError();
   }
 
-  return { ok: true, data: mapBackendComment(payload) };
+  return { ok: true, data: mapBackendPublishedComment(payload) };
 }
 
 export async function publishReply(
@@ -445,11 +518,11 @@ export async function publishReply(
   }
 
   const payload = result.data.data;
-  if (!payload || !isBackendReviewComment(payload)) {
+  if (!payload || !isBackendReviewCommentWritePayload(payload)) {
     return makeUnknownError();
   }
 
-  return { ok: true, data: mapBackendComment(payload) };
+  return { ok: true, data: mapBackendPublishedComment(payload) };
 }
 
 export async function toggleCommentLike(commentId: string): Promise<AuthApiResult<boolean>> {

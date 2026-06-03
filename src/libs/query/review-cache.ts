@@ -1,13 +1,11 @@
 import type { ReviewInteractionState } from '@/content/mock/review-detail';
 
 export type ReviewInteractionPatch = {
-  dislikeCount: number;
   likeCount: number;
   state: ReviewInteractionState;
 };
 
 export type ReviewInteractionTarget = {
-  dislikes: number;
   interactionState: ReviewInteractionState;
   likes: number;
 };
@@ -18,7 +16,6 @@ export function applyReviewInteraction<T extends ReviewInteractionTarget>(
 ): T {
   return {
     ...target,
-    dislikes: patch.dislikeCount,
     interactionState: patch.state,
     likes: patch.likeCount,
   };
