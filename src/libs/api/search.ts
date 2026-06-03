@@ -18,6 +18,8 @@ type SearchQuery = {
   page?: number;
   pageSize?: number;
   sort?: SearchReviewSort;
+  // 店铺搜索按校内/校外筛选：1 校内 / 2 校外；不传表示不限。
+  shopScope?: 1 | 2;
 };
 
 type SearchResults =
@@ -128,6 +130,10 @@ function buildSearchEndpoint(query: SearchQuery): string {
   const reviewSort = query.tab === 'review' ? normalizeReviewSort(query.sort) : null;
   if (reviewSort) {
     params.set('sort', reviewSort);
+  }
+
+  if (query.tab === 'shop' && (query.shopScope === 1 || query.shopScope === 2)) {
+    params.set('shop_scope', String(query.shopScope));
   }
 
   return `${SEARCH_ENDPOINT}?${params.toString()}`;

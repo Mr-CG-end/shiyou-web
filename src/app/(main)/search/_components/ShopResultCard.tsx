@@ -21,7 +21,9 @@ export function ShopResultCard(props: { item: SearchShopResult }) {
               alt={copy.thumbAltTemplate(item.name)}
               className="object-cover"
               fill
-              onError={() =>{  setThumbFailed(true); }}
+              onError={() => {
+                setThumbFailed(true);
+              }}
               sizes="80px"
               src={item.thumb}
             />

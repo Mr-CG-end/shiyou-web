@@ -133,14 +133,16 @@ export default function SearchPage() {
 
       void (async () => {
         const result = await queryClient.fetchQuery({
-          queryFn: async () =>
-            getSearchResults({
+          queryFn: async () => {
+            const searchResult = await getSearchResults({
               keyword: val,
               tab: 'review',
               page,
               pageSize: SEARCH_RESULTS_PAGE_SIZE,
               sort,
-            }),
+            });
+            return searchResult;
+          },
           queryKey: queryKeys.searchResults({
             keyword: val,
             page,
@@ -204,13 +206,15 @@ export default function SearchPage() {
 
       void (async () => {
         const result = await queryClient.fetchQuery({
-          queryFn: async () =>
-            getSearchResults({
+          queryFn: async () => {
+            const searchResult = await getSearchResults({
               keyword: val,
               tab: 'shop',
               page,
               pageSize: SEARCH_RESULTS_PAGE_SIZE,
-            }),
+            });
+            return searchResult;
+          },
           queryKey: queryKeys.searchResults({
             keyword: val,
             page,

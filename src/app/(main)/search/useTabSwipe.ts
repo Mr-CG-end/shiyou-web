@@ -9,6 +9,10 @@ const DIRECTION_LOCK_PX = 10;
 // 拖到首/末分栏之外时的橡皮筋阻尼。
 const EDGE_RESISTANCE = 0.3;
 
+function noopCleanup(): void {
+  /* no-op cleanup used when swipe listeners are inactive */
+}
+
 // 让一组横向排列的面板支持手指拖拽切换（帖子 ⇄ 店铺）：
 // - 仅当横向位移占优时才接管手势并阻止纵向滚动，纵向滑动照常滚页面。
 // - 拖拽期间直接操作 DOM transform（不触发 React 重渲染），松手按位移/速度吸附。
@@ -43,7 +47,7 @@ export function useTabSwipe(options: {
     const container = containerRef.current;
     const track = trackRef.current;
     if (!container || !track || !enabled) {
-      return;
+      return noopCleanup;
     }
 
     let startX = 0;
