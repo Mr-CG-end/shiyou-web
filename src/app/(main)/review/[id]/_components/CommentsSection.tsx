@@ -11,6 +11,35 @@ type ReplyTarget = {
   replyToName: string;
 };
 
+function CommentAvatar({ isReply, name, src }: { isReply: boolean; name: string; src?: string }) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  return (
+    <div
+      className={`relative ${
+        isReply ? 'size-6' : 'size-8'
+      } shrink-0 overflow-hidden rounded-sy-full bg-sy-border`}
+    >
+      {src && !avatarFailed ? (
+        <Image
+          alt={appCopy.reviewDetailPage.author.avatarAltTemplate(name)}
+          className="object-cover"
+          fill
+          onError={() => {
+            setAvatarFailed(true);
+          }}
+          sizes={isReply ? '24px' : '32px'}
+          src={src}
+        />
+      ) : (
+        <span className="flex size-full items-center justify-center text-[10px] text-sy-text-secondary">
+          {name.slice(0, 1)}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function CommentItem({
   comment,
   currentUserId,
@@ -36,25 +65,7 @@ function CommentItem({
 
   return (
     <div className={`flex items-start gap-2.5 ${isReply ? 'mt-3 mb-1' : 'mb-5'}`}>
-      <div
-        className={`relative ${
-          isReply ? 'size-6' : 'size-8'
-        } shrink-0 overflow-hidden rounded-sy-full bg-sy-border`}
-      >
-        {comment.author.avatarUrl ? (
-          <Image
-            alt={appCopy.reviewDetailPage.author.avatarAltTemplate(comment.author.name)}
-            className="object-cover"
-            fill
-            sizes={isReply ? '24px' : '32px'}
-            src={comment.author.avatarUrl}
-          />
-        ) : (
-          <span className="flex size-full items-center justify-center text-[10px] text-sy-text-secondary">
-            {comment.author.name.slice(0, 1)}
-          </span>
-        )}
-      </div>
+      <CommentAvatar isReply={isReply} name={comment.author.name} src={comment.author.avatarUrl} />
 
       <div className="min-w-0 flex-1">
         <div className="mb-0.5 flex items-center justify-between gap-2">
@@ -148,22 +159,75 @@ function CommentItem({
   );
 }
 
+function CommentsLoadMoreControl({
+  hasMore,
+  isLoadingMore,
+  loadMoreError,
+  onLoadMore,
+}: {
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMoreError: boolean;
+  onLoadMore: () => void;
+}) {
+  const copy = appCopy.reviewDetailPage.comments;
+
+  if (isLoadingMore) {
+    return <p className="text-xs text-sy-text-placeholder">{copy.loadingMore}</p>;
+  }
+
+  if (loadMoreError) {
+    return (
+      <button
+        className="rounded-sy-full bg-sy-primary-light px-4 py-1.5 text-xs font-medium text-sy-primary active:opacity-70"
+        onClick={onLoadMore}
+        type="button"
+      >
+        {copy.loadMoreError}
+      </button>
+    );
+  }
+
+  if (!hasMore) {
+    return null;
+  }
+
+  return (
+    <button
+      className="rounded-sy-full bg-sy-primary-light px-4 py-1.5 text-xs font-medium text-sy-primary active:opacity-70"
+      onClick={onLoadMore}
+      type="button"
+    >
+      {copy.loadMore}
+    </button>
+  );
+}
+
 export function CommentsSection({
   comments,
   commentsCount,
   currentUserId,
+  hasMore,
+  isLoadingMore,
+  loadMoreError,
   onDeleteComment,
+  onLoadMore,
   onReply,
   onToggleCommentLike,
 }: {
   comments: ReviewComment[];
   commentsCount: number;
   currentUserId: string;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMoreError: boolean;
   onDeleteComment: (commentId: string) => void;
+  onLoadMore: () => void;
   onReply: (target: ReplyTarget) => void;
   onToggleCommentLike: (commentId: string) => void;
 }) {
   const copy = appCopy.reviewDetailPage.comments;
+  const shouldShowUnavailableState = comments.length === 0 && commentsCount > 0;
 
   return (
     <div className="m-3 mt-0 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
@@ -185,8 +249,22 @@ export function CommentsSection({
         ))}
         {comments.length === 0 ? (
           <div className="py-8 text-center">
-            <div className="text-sm font-medium text-sy-text-secondary">{copy.emptyTitle}</div>
-            <div className="mt-1 text-xs text-sy-text-placeholder">{copy.emptyDescription}</div>
+            <div className="text-sm font-medium text-sy-text-secondary">
+              {shouldShowUnavailableState ? copy.unavailableTitle : copy.emptyTitle}
+            </div>
+            <div className="mt-1 text-xs text-sy-text-placeholder">
+              {shouldShowUnavailableState ? copy.unavailableDescription : copy.emptyDescription}
+            </div>
+          </div>
+        ) : null}
+        {comments.length > 0 ? (
+          <div className="pt-1 text-center">
+            <CommentsLoadMoreControl
+              hasMore={hasMore}
+              isLoadingMore={isLoadingMore}
+              loadMoreError={loadMoreError}
+              onLoadMore={onLoadMore}
+            />
           </div>
         ) : null}
       </div>

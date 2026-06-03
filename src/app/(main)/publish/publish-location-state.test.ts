@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyPublishLocationSelection,
   formatPublishLocationSummary,
+  isWechatUserAgent,
   isValidPublishCoordinatePair,
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
@@ -30,16 +31,15 @@ function createStorage(initial?: Record<string, string>): Storage {
 
 const baseDraft: PublishPendingStoreDraft = {
   address: '',
-  category: '夜宵小吃',
-  locationDescription: '',
+  categories: ['炸鸡·汉堡'],
+  locationNote: '二楼左侧靠近楼梯口',
   name: '西门阿姨烤冷面',
-  scope: 'out',
+  storeKind: 3,
 };
 
 const selectedLocation: PublishLocationSelection = {
   address: '河南省新乡市牧野区建设东路46号',
   latitude: 35.332_31,
-  locationDescription: '河南师范大学东区食堂二楼附近',
   longitude: 113.912_45,
   name: '河南师范大学东区食堂',
 };
@@ -53,6 +53,24 @@ describe('isValidPublishCoordinatePair', () => {
     expect(isValidPublishCoordinatePair(Number.NaN, 113.912_45)).toBe(false);
     expect(isValidPublishCoordinatePair(91, 113.912_45)).toBe(false);
     expect(isValidPublishCoordinatePair(35.332_31, 181)).toBe(false);
+  });
+});
+
+describe('isWechatUserAgent', () => {
+  it('detects WeChat built-in browser user agents', () => {
+    expect(
+      isWechatUserAgent(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0.48',
+      ),
+    ).toBe(true);
+  });
+
+  it('ignores ordinary browser user agents', () => {
+    expect(
+      isWechatUserAgent(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+      ),
+    ).toBe(false);
   });
 });
 
@@ -89,11 +107,16 @@ describe('applyPublishLocationSelection', () => {
     const next = applyPublishLocationSelection(baseDraft, selectedLocation);
 
     expect(next.address).toBe(selectedLocation.address);
-    expect(next.locationDescription).toBe(selectedLocation.locationDescription);
     expect(next.poiName).toBe(selectedLocation.name);
     expect(next.mapAddress).toBe(selectedLocation.address);
     expect(next.latitude).toBe(selectedLocation.latitude);
     expect(next.longitude).toBe(selectedLocation.longitude);
+  });
+
+  it('does not overwrite the independently-entered location note', () => {
+    const next = applyPublishLocationSelection(baseDraft, selectedLocation);
+
+    expect(next.locationNote).toBe(baseDraft.locationNote);
   });
 });
 

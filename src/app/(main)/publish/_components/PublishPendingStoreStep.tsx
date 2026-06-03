@@ -1,19 +1,34 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { appCopy } from '@/content/copy';
+import { getSchools } from '@/libs/api/publish-review';
+import type { PublishNamedOption } from '@/libs/api/publish-review';
 import { formatPublishLocationSummary } from '../publish-location-state';
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   PUBLISH_PENDING_STORE_NAME_MAX,
   PUBLISH_PENDING_STORE_NAME_MIN,
+  storeKindToScope,
 } from '../publish-review-state';
+import type { PublishStoreKind } from '../publish-review-state';
 import { PublishStepHeader } from './PublishStepHeader';
 
 const copy = appCopy.publishReviewPage;
 const pendingCopy = copy.pendingStore;
 
-type Errors = Partial<Record<keyof PublishPendingStoreDraft, string>>;
+function noopCleanup(): void {
+  /* no-op cleanup used when school options are inactive */
+}
+
+type ErrorKey = 'name' | 'storeKind' | 'categories' | 'schoolName' | 'location';
+type Errors = Partial<Record<ErrorKey, string>>;
+
+type SchoolsState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'success'; schools: PublishNamedOption[] }
+  | { status: 'error' };
 
 type PublishPendingStoreStepProps = {
   draft: PublishPendingStoreDraft;
@@ -50,17 +65,73 @@ export function PublishPendingStoreStep({
   onSubmit,
 }: PublishPendingStoreStepProps) {
   const [errors, setErrors] = useState<Errors>({});
+  const [schools, setSchools] = useState<SchoolsState>({ status: 'idle' });
+  const [schoolsRetryToken, setSchoolsRetryToken] = useState(0);
   const titleId = useId();
 
-  const update = <K extends keyof PublishPendingStoreDraft>(
-    key: K,
-    value: PublishPendingStoreDraft[K],
-  ) => {
-    onChange({ ...draft, [key]: value });
+  const isCampus = draft.storeKind !== undefined && storeKindToScope(draft.storeKind) === 'in';
+
+  useEffect(() => {
+    if (!isCampus) {
+      return noopCleanup;
+    }
+    let active = true;
+    setSchools({ status: 'loading' });
+    void (async () => {
+      const result = await getSchools();
+      if (!active) {
+        return;
+      }
+      setSchools(result.ok ? { status: 'success', schools: result.data } : { status: 'error' });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isCampus, schoolsRetryToken]);
+
+  const clearError = (key: ErrorKey) => {
     if (errors[key]) {
       setErrors((prev) => ({ ...prev, [key]: undefined }));
     }
   };
+
+  const handleStoreKindChange = (storeKind: PublishStoreKind) => {
+    if (storeKindToScope(storeKind) === 'out') {
+      // 切到校外时清空学校字段，避免再切回校内时残留。
+      onChange({ ...draft, storeKind, schoolName: undefined, schoolId: undefined });
+    } else {
+      onChange({ ...draft, storeKind });
+    }
+    clearError('storeKind');
+  };
+
+  // 严格按 schoolId 选择：选项 value 为学校 id，只能从 /api/v1/web/schools 返回的列表里选。
+  const handleSchoolChange = (idValue: string) => {
+    const matched =
+      schools.status === 'success'
+        ? schools.schools.find((item) => String(item.id) === idValue)
+        : undefined;
+    onChange({
+      ...draft,
+      schoolId: matched?.id,
+      schoolName: matched?.name,
+    });
+    clearError('schoolName');
+  };
+
+  const toggleCategory = (category: string) => {
+    const next = draft.categories.includes(category)
+      ? draft.categories.filter((item) => item !== category)
+      : [...draft.categories, category];
+    onChange({ ...draft, categories: next });
+    clearError('categories');
+  };
+
+  const hasSelectedLocation =
+    draft.latitude !== undefined &&
+    draft.longitude !== undefined &&
+    draft.address.trim().length > 0;
+  const locationSummary = hasSelectedLocation ? formatPublishLocationSummary(draft) : null;
 
   const validate = (): Errors => {
     const next: Errors = {};
@@ -73,16 +144,17 @@ export function PublishPendingStoreStep({
     ) {
       next.name = pendingCopy.validation.nameLength;
     }
-    if (draft.category.trim().length === 0) {
-      next.category = pendingCopy.validation.categoryRequired;
+    if (draft.storeKind === undefined) {
+      next.storeKind = pendingCopy.validation.storeKindRequired;
     }
-    if (draft.scope === 'in') {
-      if (!draft.university || draft.university.trim().length === 0) {
-        next.university = pendingCopy.validation.universityRequired;
-      }
-      if (!draft.campusType || draft.campusType.trim().length === 0) {
-        next.campusType = pendingCopy.validation.campusTypeRequired;
-      }
+    if (draft.categories.length === 0) {
+      next.categories = pendingCopy.validation.categoryRequired;
+    }
+    if (isCampus && draft.schoolId === undefined) {
+      next.schoolName = pendingCopy.validation.universityRequired;
+    }
+    if (!hasSelectedLocation) {
+      next.location = pendingCopy.validation.locationRequired;
     }
     return next;
   };
@@ -95,51 +167,32 @@ export function PublishPendingStoreStep({
     }
   };
 
-  const universityOptions = useMemo(() => copy.universityOptions, []);
-  const hasSelectedLocation =
-    draft.latitude !== undefined &&
-    draft.longitude !== undefined &&
-    draft.address.trim().length > 0;
-  const locationSummary = hasSelectedLocation ? formatPublishLocationSummary(draft) : null;
-
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg pb-24">
       <PublishStepHeader onBack={onBack} title={copy.navTitle} />
 
-      <section className="px-4 py-4" aria-labelledby={titleId}>
+      <section aria-labelledby={titleId} className="px-4 py-4">
         <h1 className="text-[17px] font-bold text-sy-text" id={titleId}>
           {pendingCopy.title}
         </h1>
       </section>
 
       <section className="mx-4 flex flex-col gap-4 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
-        <FieldGroup label={pendingCopy.scopeLabel}>
-          <div className="flex gap-2">
-            {[
-              { value: 'in' as const, label: pendingCopy.scopeIn },
-              { value: 'out' as const, label: pendingCopy.scopeOut },
-            ].map((option) => {
-              const active = draft.scope === option.value;
+        <FieldGroup error={errors.storeKind} label={pendingCopy.storeKindLabel}>
+          <div className="grid grid-cols-2 gap-2">
+            {pendingCopy.storeKindOptions.map((option) => {
+              const active = draft.storeKind === option.value;
               return (
                 <button
                   aria-pressed={active}
                   className={
                     active
-                      ? 'h-10 flex-1 rounded-sy-full bg-sy-primary text-[13px] font-medium text-sy-primary-foreground shadow-sy-sm'
-                      : 'h-10 flex-1 rounded-sy-full bg-sy-bg text-[13px] text-sy-text-secondary ring-1 ring-sy-border'
+                      ? 'h-10 rounded-sy-full bg-sy-primary text-[13px] font-medium text-sy-primary-foreground shadow-sy-sm'
+                      : 'h-10 rounded-sy-full bg-sy-bg text-[13px] text-sy-text-secondary ring-1 ring-sy-border'
                   }
                   key={option.value}
                   onClick={() => {
-                    update('scope', option.value);
-                    if (option.value === 'out') {
-                      // 切到校外时清空学校/校内类型，避免再返回时残留校内字段。
-                      onChange({
-                        ...draft,
-                        scope: 'out',
-                        university: undefined,
-                        campusType: undefined,
-                      });
-                    }
+                    handleStoreKindChange(option.value);
                   }}
                   type="button"
                 >
@@ -150,42 +203,42 @@ export function PublishPendingStoreStep({
           </div>
         </FieldGroup>
 
-        {draft.scope === 'in' ? (
-          <>
-            <FieldGroup error={errors.university} label={pendingCopy.universityLabel}>
-              <select
-                className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary"
-                onChange={(event) => {
-                  update('university', event.target.value);
+        {isCampus ? (
+          <FieldGroup error={errors.schoolName} label={pendingCopy.universityLabel}>
+            {schools.status === 'error' ? (
+              <button
+                className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-left text-[14px] text-sy-error outline-none"
+                onClick={() => {
+                  setSchoolsRetryToken((token) => token + 1);
                 }}
-                value={draft.university ?? ''}
+                type="button"
               >
-                <option value="">{pendingCopy.universityPlaceholder}</option>
-                {universityOptions.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </FieldGroup>
-
-            <FieldGroup error={errors.campusType} label={pendingCopy.campusTypeLabel}>
+                {pendingCopy.universityErrorHint}
+              </button>
+            ) : (
               <select
-                className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary"
+                className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary disabled:opacity-60"
+                disabled={schools.status !== 'success'}
                 onChange={(event) => {
-                  update('campusType', event.target.value);
+                  handleSchoolChange(event.target.value);
                 }}
-                value={draft.campusType ?? ''}
+                value={draft.schoolId === undefined ? '' : String(draft.schoolId)}
               >
-                <option value="">{pendingCopy.campusTypePlaceholder}</option>
-                {pendingCopy.campusTypeOptions.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
+                <option value="">
+                  {schools.status === 'success'
+                    ? pendingCopy.universityPlaceholder
+                    : pendingCopy.universityLoadingPlaceholder}
+                </option>
+                {schools.status === 'success'
+                  ? schools.schools.map((school) => (
+                      <option key={school.id} value={String(school.id)}>
+                        {school.name}
+                      </option>
+                    ))
+                  : null}
               </select>
-            </FieldGroup>
-          </>
+            )}
+          </FieldGroup>
         ) : null}
 
         <FieldGroup error={errors.name} label={pendingCopy.nameLabel}>
@@ -193,7 +246,8 @@ export function PublishPendingStoreStep({
             className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary"
             maxLength={PUBLISH_PENDING_STORE_NAME_MAX}
             onChange={(event) => {
-              update('name', event.target.value);
+              onChange({ ...draft, name: event.target.value });
+              clearError('name');
             }}
             placeholder={pendingCopy.namePlaceholder}
             type="text"
@@ -201,17 +255,31 @@ export function PublishPendingStoreStep({
           />
         </FieldGroup>
 
-        <FieldGroup error={errors.category} label={pendingCopy.categoryLabel}>
-          <input
-            className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary"
-            maxLength={30}
-            onChange={(event) => {
-              update('category', event.target.value);
-            }}
-            placeholder={pendingCopy.categoryPlaceholder}
-            type="text"
-            value={draft.category}
-          />
+        <FieldGroup error={errors.categories} label={pendingCopy.categoryLabel}>
+          <span className="text-[11px] text-sy-text-placeholder">{pendingCopy.categoryHint}</span>
+          <ul className="flex flex-wrap gap-2">
+            {pendingCopy.categoryOptions.map((category) => {
+              const active = draft.categories.includes(category);
+              return (
+                <li key={category}>
+                  <button
+                    aria-pressed={active}
+                    className={
+                      active
+                        ? 'rounded-sy-full bg-sy-primary px-3 py-1 text-[12px] font-medium text-sy-primary-foreground'
+                        : 'rounded-sy-full bg-sy-bg px-3 py-1 text-[12px] text-sy-text-secondary ring-1 ring-sy-border'
+                    }
+                    onClick={() => {
+                      toggleCategory(category);
+                    }}
+                    type="button"
+                  >
+                    {category}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </FieldGroup>
 
         <section aria-label={pendingCopy.locationCardLabel}>
@@ -247,6 +315,9 @@ export function PublishPendingStoreStep({
                 : pendingCopy.locationCardAction}
             </span>
           </button>
+          {errors.location ? (
+            <span className="mt-1 block text-[11px] text-sy-error">{errors.location}</span>
+          ) : null}
         </section>
 
         <FieldGroup label={pendingCopy.locationLabel}>
@@ -254,10 +325,10 @@ export function PublishPendingStoreStep({
             className="min-h-16 w-full resize-none rounded-sy-md border border-sy-border bg-sy-bg-card px-3 py-2 text-[14px] leading-6 text-sy-text outline-none focus:border-sy-primary"
             maxLength={80}
             onChange={(event) => {
-              update('locationDescription', event.target.value);
+              onChange({ ...draft, locationNote: event.target.value });
             }}
             placeholder={pendingCopy.locationPlaceholder}
-            value={draft.locationDescription}
+            value={draft.locationNote}
           />
         </FieldGroup>
       </section>

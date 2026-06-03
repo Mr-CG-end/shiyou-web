@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getNotificationHref } from '@/content/mock/notifications';
 import type { Notification, NotificationTab } from '@/content/mock/notifications';
 import {
@@ -9,6 +9,7 @@ import {
   getUnreadNotificationCount,
   markNotificationAsRead,
 } from '@/libs/api/notifications';
+import type { NotificationsPagination } from '@/libs/api/notifications';
 import { restoreSession } from '@/libs/auth/session';
 import { useNotifications } from '../_notifications/NotificationsContext';
 import { NotificationsHeader } from './_components/NotificationsHeader';
@@ -16,10 +17,20 @@ import { NotificationsList } from './_components/NotificationsList';
 import type { NotificationsStatus } from './_components/NotificationsList';
 import { NotificationsTabs } from './_components/NotificationsTabs';
 import { resolveNotificationsLoadResult } from './notifications-load-state';
+import {
+  NOTIFICATIONS_PAGE_SIZE,
+  appendNotificationPage,
+  canAutoLoadNotificationsMore,
+  getNextNotificationsPage,
+} from './notifications-pagination';
 
 type Props = {
   initialTab: NotificationTab;
 };
+
+function noopCleanup(): void {
+  /* no-op cleanup used when pagination listeners are inactive */
+}
 
 export function NotificationsClient({ initialTab }: Props) {
   const router = useRouter();
@@ -27,7 +38,14 @@ export function NotificationsClient({ initialTab }: Props) {
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeTab, setActiveTab] = useState<NotificationTab>(initialTab);
   const [status, setStatus] = useState<NotificationsStatus>('loading');
+  const [pagination, setPagination] = useState<NotificationsPagination | null>(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasPaginationError, setHasPaginationError] = useState(false);
+  const [hasUserScrolledForPagination, setHasUserScrolledForPagination] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const listRequestIdRef = useRef(0);
+  const isLoadingMoreRef = useRef(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,9 +70,16 @@ export function NotificationsClient({ initialTab }: Props) {
 
   useEffect(() => {
     let active = true;
+    const requestId = listRequestIdRef.current + 1;
+    listRequestIdRef.current = requestId;
 
     async function loadNotifications() {
       setStatus('loading');
+      setPagination(null);
+      setIsLoadingMore(false);
+      setHasPaginationError(false);
+      setHasUserScrolledForPagination(false);
+      isLoadingMoreRef.current = false;
       const unreadResult = await getUnreadNotificationCount();
       if (!active) {
         return;
@@ -63,8 +88,12 @@ export function NotificationsClient({ initialTab }: Props) {
         setUnreadCount(unreadResult.data);
       }
 
-      const listResult = await getNotifications({ page: 1, pageSize: 10, tab: activeTab });
-      if (!active) {
+      const listResult = await getNotifications({
+        page: 1,
+        pageSize: NOTIFICATIONS_PAGE_SIZE,
+        tab: activeTab,
+      });
+      if (!active || listRequestIdRef.current !== requestId) {
         return;
       }
       const loadResult = resolveNotificationsLoadResult({
@@ -80,6 +109,7 @@ export function NotificationsClient({ initialTab }: Props) {
         setUnreadCount(loadResult.unreadCount);
       }
       setItems(loadResult.list.items);
+      setPagination(loadResult.list.pagination);
       setStatus('normal');
     }
 
@@ -90,6 +120,113 @@ export function NotificationsClient({ initialTab }: Props) {
       active = false;
     };
   }, [activeTab, isAuthChecked, retryKey, setItems, setUnreadCount]);
+
+  const loadMoreNotifications = useCallback(
+    async (force = false) => {
+      const currentPagination = pagination;
+      if (
+        isLoadingMoreRef.current ||
+        currentPagination === null ||
+        (!force &&
+          !canAutoLoadNotificationsMore({
+            hasPaginationError,
+            hasUserScrolled: hasUserScrolledForPagination,
+            isLoadingMore,
+            pagination: currentPagination,
+            status,
+          }))
+      ) {
+        return;
+      }
+
+      const requestId = listRequestIdRef.current;
+      const nextPage = getNextNotificationsPage(currentPagination);
+      isLoadingMoreRef.current = true;
+      setIsLoadingMore(true);
+      setHasPaginationError(false);
+
+      const listResult = await getNotifications({
+        page: nextPage,
+        pageSize: currentPagination.pageSize,
+        tab: activeTab,
+      });
+
+      isLoadingMoreRef.current = false;
+      if (listRequestIdRef.current !== requestId) {
+        return;
+      }
+      setIsLoadingMore(false);
+
+      if (!listResult.ok) {
+        setHasPaginationError(true);
+        return;
+      }
+
+      setItems((currentItems) => appendNotificationPage(currentItems, listResult.data.items));
+      setPagination(listResult.data.pagination);
+    },
+    [
+      activeTab,
+      hasPaginationError,
+      hasUserScrolledForPagination,
+      isLoadingMore,
+      pagination,
+      setItems,
+      status,
+    ],
+  );
+
+  useEffect(() => {
+    if (status !== 'normal' || hasUserScrolledForPagination || !pagination?.hasMore) {
+      return noopCleanup;
+    }
+
+    const handleScroll = () => {
+      setHasUserScrolledForPagination(true);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [hasUserScrolledForPagination, pagination?.hasMore, status]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (
+      !sentinel ||
+      !canAutoLoadNotificationsMore({
+        hasPaginationError,
+        hasUserScrolled: hasUserScrolledForPagination,
+        isLoadingMore,
+        pagination,
+        status,
+      })
+    ) {
+      return noopCleanup;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadMoreNotifications();
+        }
+      },
+      { rootMargin: '0px 0px 64px 0px' },
+    );
+    observer.observe(sentinel);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    hasPaginationError,
+    hasUserScrolledForPagination,
+    isLoadingMore,
+    loadMoreNotifications,
+    pagination,
+    status,
+  ]);
 
   function handleTabChange(next: NotificationTab) {
     setActiveTab(next);
@@ -134,11 +271,18 @@ export function NotificationsClient({ initialTab }: Props) {
       <NotificationsHeader />
       <NotificationsTabs activeTab={activeTab} onTabChange={handleTabChange} />
       <NotificationsList
+        hasPaginationError={hasPaginationError}
+        isLoadingMore={isLoadingMore}
         isGlobalEmpty={isGlobalEmpty}
         isTabEmpty={isTabEmpty}
         items={filteredItems}
         onCardClick={handleCardClick}
+        onLoadMoreRetry={() => {
+          void loadMoreNotifications(true);
+        }}
         onRetry={handleRetry}
+        pagination={pagination}
+        sentinelRef={sentinelRef}
         status={status}
       />
     </>

@@ -1,15 +1,39 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SyDialog } from '@/components/ui/SyDialog';
 import { appCopy } from '@/content/copy';
+import type { Notification } from '@/content/mock/notifications';
 import { getUnreadNotificationCount } from '@/libs/api/notifications';
-import { clearSession, restoreSession } from '@/libs/auth/session';
+import { clearSession, restoreSession, subscribeSessionClear } from '@/libs/auth/session';
 import { buildNotificationsWsUrl, parseNotificationWsMessage } from '@/libs/notifications/ws';
 import { useNotifications } from './NotificationsContext';
 
 const RECONNECT_DELAY_MS = 3000;
+
+export function shouldRefreshUnreadBaseline(params: {
+  hasAuthChecked: boolean;
+  isAuthenticated: boolean;
+}): boolean {
+  return params.hasAuthChecked && params.isAuthenticated;
+}
+
+type NotificationAuthStateActions = {
+  setHasAuthChecked: (value: boolean) => void;
+  setIsAuthenticated: (value: boolean) => void;
+  setItems: (value: readonly Notification[]) => void;
+  setSessionToken: (value: string | null) => void;
+  setUnreadCount: (value: number) => void;
+};
+
+export function resetNotificationAuthState(actions: NotificationAuthStateActions): void {
+  actions.setHasAuthChecked(true);
+  actions.setIsAuthenticated(false);
+  actions.setItems([]);
+  actions.setSessionToken(null);
+  actions.setUnreadCount(0);
+}
 
 type AccountAlert =
   | {
@@ -24,7 +48,6 @@ type AccountAlert =
     };
 
 export function NotificationsRealtimeBridge() {
-  const pathname = usePathname() ?? '/';
   const router = useRouter();
   const {
     hasAuthChecked,
@@ -46,11 +69,13 @@ export function NotificationsRealtimeBridge() {
       const session = await restoreSession();
       if (disposed || session === null) {
         if (!disposed) {
-          setHasAuthChecked(true);
-          setIsAuthenticated(false);
-          setItems([]);
-          setSessionToken(null);
-          setUnreadCount(0);
+          resetNotificationAuthState({
+            setHasAuthChecked,
+            setIsAuthenticated,
+            setItems,
+            setSessionToken,
+            setUnreadCount,
+          });
         }
         return;
       }
@@ -66,6 +91,20 @@ export function NotificationsRealtimeBridge() {
     };
   }, [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
 
+  useEffect(
+    () =>
+      subscribeSessionClear(() => {
+        resetNotificationAuthState({
+          setHasAuthChecked,
+          setIsAuthenticated,
+          setItems,
+          setSessionToken,
+          setUnreadCount,
+        });
+      }),
+    [setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount],
+  );
+
   useEffect(() => {
     let active = true;
 
@@ -76,18 +115,14 @@ export function NotificationsRealtimeBridge() {
       }
     }
 
-    if (
-      hasAuthChecked &&
-      isAuthenticated &&
-      (pathname === '/' || pathname.startsWith('/notifications'))
-    ) {
+    if (shouldRefreshUnreadBaseline({ hasAuthChecked, isAuthenticated })) {
       void refreshUnreadBaseline();
     }
 
     return () => {
       active = false;
     };
-  }, [hasAuthChecked, isAuthenticated, pathname, setUnreadCount]);
+  }, [hasAuthChecked, isAuthenticated, setUnreadCount]);
 
   useEffect(() => {
     let disposed = false;
@@ -126,10 +161,13 @@ export function NotificationsRealtimeBridge() {
 
         shouldReconnect = false;
         clearSession();
-        setHasAuthChecked(true);
-        setIsAuthenticated(false);
-        setItems([]);
-        setUnreadCount(0);
+        resetNotificationAuthState({
+          setHasAuthChecked,
+          setIsAuthenticated,
+          setItems,
+          setSessionToken,
+          setUnreadCount,
+        });
         socket.close();
 
         if (message.type === 'ban_alert') {

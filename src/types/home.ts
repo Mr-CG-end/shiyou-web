@@ -60,10 +60,10 @@ type ReviewFeedAuthor = {
 
 export type ReviewFeedItem = {
   id: string;
+  interactionState?: 'none' | 'liked';
   storeName: string;
   storeType: string;
   storeThumb: string;
-  distanceMeters: number;
   verified: boolean;
   rating: number;
   pricePerPerson: string;
@@ -101,7 +101,7 @@ export type HomeSnapshotQuery = {
   latitude?: number;
   /** 必须为有限 `number`;否则视为缺失,在 body 中省略。 */
   longitude?: number;
-  /** 首页筛选状态。当前真实信息流接口只接入综合视图，不下发分类或标签筛选。 */
+  /** 首页筛选状态。非 `overall` 分类会映射为后端 `internal_shop_type` 查询参数。 */
   dishCategory?: ReviewCategoryKey;
   /** 必须是 `Number.isInteger(page) && page >= 1` 的整数;否则使用默认值 `1`。 */
   page?: number;

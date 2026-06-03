@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { refreshAuthToken } from '@/libs/api/auth';
 import type { AuthSession } from '@/types/auth';
-import { clearSession, getSession, restoreSession, setSession } from './session';
+import {
+  clearSession,
+  getSession,
+  refreshSession,
+  restoreSession,
+  setSession,
+  subscribeSessionClear,
+} from './session';
 
 vi.mock('@/libs/api/auth', () => ({
   refreshAuthToken: vi.fn(),
@@ -36,10 +43,43 @@ describe('session helpers', () => {
     expect(getSession()).toBeNull();
   });
 
+  it('notifies subscribers when the session is cleared', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeSessionClear(listener);
+
+    clearSession();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
   it('returns the cached session without refreshing again', async () => {
     setSession(sample);
     await expect(restoreSession()).resolves.toEqual(sample);
     expect(refreshAuthTokenMock).not.toHaveBeenCalled();
+  });
+
+  it('force-refreshes a cached session when requested', async () => {
+    setSession(sample);
+    refreshAuthTokenMock.mockResolvedValue({
+      ok: true,
+      data: {
+        token: 'mock.access.forced-refresh',
+        accessTokenExpire: 900,
+      },
+    });
+
+    await expect(refreshSession()).resolves.toEqual({
+      token: 'mock.access.forced-refresh',
+      accessTokenExpire: 900,
+      issuedAt: expect.any(Number),
+    });
+    expect(getSession()).toEqual({
+      token: 'mock.access.forced-refresh',
+      accessTokenExpire: 900,
+      issuedAt: expect.any(Number),
+    });
+    expect(refreshAuthTokenMock).toHaveBeenCalledWith({});
   });
 
   it('restores a session through the refresh-token cookie', async () => {

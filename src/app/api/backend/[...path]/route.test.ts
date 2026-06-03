@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET, PUT, POST } from './route';
+import { DELETE, GET, PUT, POST } from './route';
 
 vi.mock('@/libs/Env', () => ({
   Env: {
@@ -86,6 +86,24 @@ describe('backend proxy route', () => {
     expect(init).toMatchObject({ method: 'POST' });
     expect(init?.body).toBe(JSON.stringify({}));
     expect(headers.get('content-type')).toBe('application/json');
+  });
+
+  it('proxies DELETE requests with auth headers and no body', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ code: 200, message: '成功', data: null }));
+
+    await DELETE(
+      new Request('http://localhost/api/backend/api/v1/review/review-comment/9', {
+        headers: { Authorization: 'Bearer access-token-1' },
+        method: 'DELETE',
+      }),
+      { params: Promise.resolve({ path: ['api', 'v1', 'review', 'review-comment', '9'] }) },
+    );
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    const headers = expectHeaders(init?.headers);
+    expect(init).toMatchObject({ method: 'DELETE' });
+    expect(init?.body).toBeUndefined();
+    expect(headers.get('authorization')).toBe('Bearer access-token-1');
   });
 
   it('proxies multipart/form-data POST requests with their arrayBuffer body', async () => {

@@ -1,13 +1,12 @@
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
 import type { AuthApiResult, AuthError } from '@/types/auth';
+import { normalizeBackendAvatarUrl } from './avatar';
 import { getBackendJson } from './client';
 
 const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
 // ⚠️ 评价列表必须以无斜杠结尾以防 301 重定向
 const SHOP_REVIEWS_ENDPOINT = '/api/v1/reviews/shops';
-
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
 
 export type BackendShopDetail = {
   id: number;
@@ -31,6 +30,7 @@ export type BackendShopDetail = {
 export type BackendShopReviewItemUser = {
   id: number;
   nickname: string;
+  avatar?: string;
 };
 
 export type BackendShopReviewItemImage = {
@@ -56,7 +56,6 @@ export type BackendShopReviewItem = {
   tags: BackendShopReviewItemTag[] | null;
   verified_status: number; // 2 代表已验证
   like_count: number;
-  dislike_count: number;
   comment_count: number;
   created_at: string;
 };
@@ -107,7 +106,6 @@ function isBackendShopReviewItem(value: unknown): value is BackendShopReviewItem
     typeof value.overall_score === 'number' &&
     typeof value.verified_status === 'number' &&
     typeof value.like_count === 'number' &&
-    typeof value.dislike_count === 'number' &&
     typeof value.comment_count === 'number' &&
     typeof value.created_at === 'string'
   );
@@ -134,7 +132,7 @@ function mapBackendShopDetail(detail: BackendShopDetail): StoreDetailData {
     : '';
 
   const imageUrls = Array.isArray(detail.images) ? detail.images.filter(Boolean) : [];
-  const primaryImageUrl = imageUrls[0] ?? DEFAULT_STORE_THUMB;
+  const primaryImageUrl = imageUrls[0] ?? '';
   const thumbnailUrls = imageUrls.length > 1 ? imageUrls.slice(1) : [];
 
   return {
@@ -177,9 +175,12 @@ function mapBackendShopReviewItem(item: BackendShopReviewItem): StoreDetailRevie
     imageUrls = [item.cover_image];
   }
 
+  const authorAvatarUrl = normalizeBackendAvatarUrl(item.user);
+
   return {
     id: String(item.id),
     authorName: item.user?.nickname ?? appCopy.reviewDetailPage.author.anonymousName,
+    ...(authorAvatarUrl ? { authorAvatarUrl } : {}),
     publishedAt: item.created_at,
     verified: item.verified_status === 2,
     rating: item.overall_score,
@@ -188,7 +189,6 @@ function mapBackendShopReviewItem(item: BackendShopReviewItem): StoreDetailRevie
     imagesTotalCount: imageUrls.length,
     metrics: {
       likes: item.like_count,
-      dislikes: item.dislike_count,
       comments: item.comment_count,
     },
   };

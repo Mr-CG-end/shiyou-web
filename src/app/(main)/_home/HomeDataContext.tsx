@@ -1,9 +1,12 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Toast } from 'antd-mobile';
 import { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import { appCopy } from '@/content/copy';
 import { getHomeSnapshot } from '@/libs/api/home';
+import { queryKeys } from '@/libs/query/keys';
+import { QUERY_STALE_TIME } from '@/libs/query/options';
 import type { AuthApiResult } from '@/types/auth';
 import type {
   HomeSnapshotResponse,
@@ -201,6 +204,7 @@ function dispatchSuccessOrFailure(
 }
 
 export function HomeDataProvider(props: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(homePageReducer, initialHomePageState);
 
   // reducer 切片在异步流程中的最新值。每次 render 都会同步刷新到当前 state;
@@ -252,15 +256,21 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
       });
     }
 
-    const result = await getHomeSnapshot(
-      buildHomeSnapshotQuery({
-        locationResult,
-        lastKnownLocation: stateRef.current.lastKnownLocation,
-        category: args.category,
-        page: args.page,
-        pageSize: HOME_FEED_PAGE_SIZE,
-      }),
-    );
+    const snapshotQuery = buildHomeSnapshotQuery({
+      locationResult,
+      lastKnownLocation: stateRef.current.lastKnownLocation,
+      category: args.category,
+      page: args.page,
+      pageSize: HOME_FEED_PAGE_SIZE,
+    });
+    const result = await queryClient.fetchQuery({
+      queryFn: async () => {
+        const snapshot = await getHomeSnapshot(snapshotQuery);
+        return snapshot;
+      },
+      queryKey: queryKeys.homeSnapshot(snapshotQuery),
+      staleTime: QUERY_STALE_TIME.homeFeed,
+    });
 
     // reducer 内部仍会用 token 自查;这里早返回只是减少冗余 dispatch。
     if (stateRef.current.inFlightToken !== token) {

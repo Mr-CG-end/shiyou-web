@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildPublishLoginReturnTo,
-  getRatingDimensions,
+  detailToTagsShopType,
   isPublishMainFormReady,
   parsePublishScopeFilter,
   parsePublishSheet,
@@ -11,6 +11,10 @@ import {
   PUBLISH_REVIEW_CONTENT_MAX,
   PUBLISH_REVIEW_CONTENT_MIN,
   PUBLISH_REVIEW_IMAGE_MAX_BYTES,
+  storeKindToInternalShopType,
+  storeKindToScope,
+  storeKindToShopScope,
+  storeKindToTagsShopType,
   validatePublishContent,
   validatePublishImage,
   validatePublishPerCapita,
@@ -151,19 +155,26 @@ describe('validatePublishPerCapita', () => {
 });
 
 describe('isPublishMainFormReady', () => {
-  it('requires a store id, sufficient content, at least one rating, and valid per-capita', () => {
+  it('requires a store id, sufficient content, at least one rating, valid per-capita, and no uploading image', () => {
     expect(
       isPublishMainFormReady({
         storeId: 'shop-1',
         contentLength: 20,
         ratingsCount: 1,
         perCapitaValid: true,
+        hasUploadingImage: false,
       }),
     ).toBe(true);
   });
 
-  it('blocks when missing store, when content is too short, when no rating, or per-capita invalid', () => {
-    const base = { storeId: 'shop-1', contentLength: 20, ratingsCount: 1, perCapitaValid: true };
+  it('blocks when missing store, content too short, no rating, per-capita invalid, or an image is uploading', () => {
+    const base = {
+      storeId: 'shop-1',
+      contentLength: 20,
+      ratingsCount: 1,
+      perCapitaValid: true,
+      hasUploadingImage: false,
+    };
     expect(isPublishMainFormReady({ ...base, storeId: undefined })).toBe(false);
     expect(isPublishMainFormReady({ ...base, contentLength: 5 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, contentLength: PUBLISH_REVIEW_CONTENT_MAX + 1 })).toBe(
@@ -171,6 +182,7 @@ describe('isPublishMainFormReady', () => {
     );
     expect(isPublishMainFormReady({ ...base, ratingsCount: 0 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, perCapitaValid: false })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, hasUploadingImage: true })).toBe(false);
   });
 });
 
@@ -197,24 +209,47 @@ describe('validatePublishImage', () => {
   });
 });
 
-describe('getRatingDimensions', () => {
-  it('returns canteen-friendly dimensions for in-campus 食堂档口', () => {
-    const dims = getRatingDimensions({ scope: 'in', campusType: '食堂档口' });
-    expect(dims).toContain('cookSpeed');
-    expect(dims).not.toContain('packaging');
-    expect(dims).not.toContain('delivery');
+describe('storeKind helpers', () => {
+  it('derives scope from storeKind (1/2 campus, 3/4 off-campus)', () => {
+    expect(storeKindToScope(1)).toBe('in');
+    expect(storeKindToScope(2)).toBe('in');
+    expect(storeKindToScope(3)).toBe('out');
+    expect(storeKindToScope(4)).toBe('out');
   });
 
-  it('returns delivery-friendly dimensions for off-campus takeaway/snacks', () => {
-    const dims = getRatingDimensions({ scope: 'out', category: '外卖小吃' });
-    expect(dims).toContain('packaging');
-    expect(dims).toContain('delivery');
+  it('maps storeKind to /shop/pending shopScope', () => {
+    expect(storeKindToShopScope(1)).toBe(1);
+    expect(storeKindToShopScope(2)).toBe(1);
+    expect(storeKindToShopScope(3)).toBe(2);
+    expect(storeKindToShopScope(4)).toBe(2);
   });
 
-  it('falls back to dine-in dimensions for other off-campus categories', () => {
-    const dims = getRatingDimensions({ scope: 'out', category: '正餐餐厅' });
-    expect(dims).toContain('service');
-    expect(dims).toContain('env');
-    expect(dims).not.toContain('delivery');
+  it('maps storeKind to internalShopType (campus only; off-campus omits it)', () => {
+    expect(storeKindToInternalShopType(1)).toBe(1);
+    expect(storeKindToInternalShopType(2)).toBe(2);
+    expect(storeKindToInternalShopType(3)).toBeUndefined();
+    expect(storeKindToInternalShopType(4)).toBeUndefined();
+  });
+
+  it('maps storeKind to /tags/applicable shopType (3/4 fall back to 4)', () => {
+    expect(storeKindToTagsShopType(1)).toBe(1);
+    expect(storeKindToTagsShopType(2)).toBe(2);
+    expect(storeKindToTagsShopType(3)).toBe(4);
+    expect(storeKindToTagsShopType(4)).toBe(4);
+  });
+});
+
+describe('detailToTagsShopType', () => {
+  it('maps off-campus shops to 4 regardless of internal type', () => {
+    expect(detailToTagsShopType(2, null)).toBe(4);
+    expect(detailToTagsShopType(2, 1)).toBe(4);
+  });
+
+  it('maps campus shops by internalShopType with a fallback of 2', () => {
+    expect(detailToTagsShopType(1, 1)).toBe(1);
+    expect(detailToTagsShopType(1, 2)).toBe(2);
+    expect(detailToTagsShopType(1, 3)).toBe(3);
+    expect(detailToTagsShopType(1, 4)).toBe(2);
+    expect(detailToTagsShopType(1, null)).toBe(2);
   });
 });

@@ -36,12 +36,14 @@ const rankingData = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock('./HomeDataContext', () => ({
-  useHomeData: () => ({
-    errorMessage: null,
-    isInitialLoading: false,
+vi.mock('./home-rankings', () => ({
+  useHomeRankings: () => ({
+    isReviewsLoading: false,
+    isStoresLoading: false,
     rankedReviews: rankingData.reviews,
     rankedStores: rankingData.stores,
+    reviewsError: null,
+    storesError: null,
   }),
 }));
 
@@ -83,6 +85,12 @@ describe('getHomeRankingPanelState', () => {
 });
 
 describe('HomeRankingPair', () => {
+  it('renders review ranking before store ranking', () => {
+    const html = renderToStaticMarkup(createElement(HomeRankingPair));
+
+    expect(html.indexOf('评价热度榜')).toBeLessThan(html.indexOf('热门店铺榜'));
+  });
+
   it('renders store ranking rows without visual rank badges', () => {
     const html = renderToStaticMarkup(createElement(HomeRankingPair));
 

@@ -1,6 +1,6 @@
 import type { AuthApiResult, AuthError } from '@/types/auth';
 import type { HomePagination, ReviewFeedItem } from '@/types/home';
-import type { SearchShopResult } from '@/types/search';
+import type { SearchReviewSort, SearchShopResult } from '@/types/search';
 import { getBackendJson } from './client';
 import { isBackendReviewListData, mapBackendPagination, mapBackendReviewToFeedItem } from './home';
 import type { BackendReviewListPayload } from './home';
@@ -10,8 +10,6 @@ const SEARCH_DEFAULT_PAGE = 1;
 const SEARCH_DEFAULT_PAGE_SIZE = 20;
 const SEARCH_MAX_PAGE_SIZE = 20;
 
-const DEFAULT_STORE_THUMB = '/assets/mock/mobile-home/stores/store-retao-canteen.webp';
-
 type SearchTab = 'review' | 'shop';
 
 type SearchQuery = {
@@ -19,6 +17,9 @@ type SearchQuery = {
   tab: SearchTab;
   page?: number;
   pageSize?: number;
+  sort?: SearchReviewSort;
+  // 店铺搜索按校内/校外筛选：1 校内 / 2 校外；不传表示不限。
+  shopScope?: 1 | 2;
 };
 
 type SearchResults =
@@ -88,7 +89,7 @@ function mapSearchShopItem(item: BackendSearchShopItem): SearchShopResult {
   return {
     id: String(item.id),
     name: item.name,
-    thumb: DEFAULT_STORE_THUMB,
+    thumb: '',
     location: item.address,
     rating: item.avg_score,
     reviewCount: item.effective_review_count,
@@ -111,6 +112,13 @@ function normalizePageSize(value: unknown): number {
     : SEARCH_DEFAULT_PAGE_SIZE;
 }
 
+function normalizeReviewSort(value: SearchReviewSort | undefined): 'latest' | 'hot' | null {
+  if (value === 'latest' || value === 'hot') {
+    return value;
+  }
+  return null;
+}
+
 function buildSearchEndpoint(query: SearchQuery): string {
   const params = new URLSearchParams({
     keyword: query.keyword,
@@ -118,13 +126,23 @@ function buildSearchEndpoint(query: SearchQuery): string {
     page: String(normalizePage(query.page)),
     size: String(normalizePageSize(query.pageSize)),
   });
+
+  const reviewSort = query.tab === 'review' ? normalizeReviewSort(query.sort) : null;
+  if (reviewSort) {
+    params.set('sort', reviewSort);
+  }
+
+  if (query.tab === 'shop' && (query.shopScope === 1 || query.shopScope === 2)) {
+    params.set('shop_scope', String(query.shopScope));
+  }
+
   return `${SEARCH_ENDPOINT}?${params.toString()}`;
 }
 
 function mapReviewTab(tab: BackendReviewListPayload): SearchResults {
   return {
     tab: 'review',
-    reviews: tab.list.map(mapBackendReviewToFeedItem),
+    reviews: tab.list.map((item) => mapBackendReviewToFeedItem(item)),
     pagination: mapBackendPagination(tab),
   };
 }

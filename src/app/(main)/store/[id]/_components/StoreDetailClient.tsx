@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Toast, DotLoading } from 'antd-mobile';
 import { Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -8,6 +9,8 @@ import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
 import { getStoreReviews } from '@/libs/api/store-detail';
+import { queryKeys } from '@/libs/query/keys';
+import { QUERY_STALE_TIME } from '@/libs/query/options';
 import { GuestLoginSheet } from '../../../_components/GuestLoginSheet';
 import type {
   StoreDetailSheet,
@@ -20,6 +23,7 @@ import {
 } from '../store-detail-state';
 import { StoreDetailEmptyReviews } from './StoreDetailEmptyReviews';
 import { StoreDetailErrorState } from './StoreDetailErrorState';
+import { StoreDetailReviewListSkeleton } from './StoreDetailReviewListSkeleton';
 import { StoreDetailSkeleton } from './StoreDetailSkeleton';
 import { StoreDetailUnavailable } from './StoreDetailUnavailable';
 import { StoreHeroSummary } from './StoreHeroSummary';
@@ -29,6 +33,10 @@ import { StoreReviewToolbar } from './StoreReviewToolbar';
 import { StoreScoreOverview } from './StoreScoreOverview';
 
 const copy = appCopy.storeDetailPage;
+
+function noopCleanup(): void {
+  /* no-op cleanup used when review pagination observer is inactive */
+}
 
 type StoreDetailClientProps = {
   storeId: string;
@@ -46,13 +54,21 @@ export function StoreDetailClient({
   viewerRole,
 }: StoreDetailClientProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const shouldLoadInitialReviews =
+    !!data &&
+    initialStatus !== 'unavailable' &&
+    initialStatus !== 'loading' &&
+    initialStatus !== 'error';
   const [pageStatus, setPageStatus] = useState<StoreDetailStatus>(initialStatus);
   const [sheet, setSheet] = useState<StoreDetailSheet | undefined>(initialSheet);
 
   // 评价列表与分页相关状态
   const [reviews, setReviews] = useState<StoreDetailReviewItem[]>([]);
+  const [reviewsTotal, setReviewsTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
+  const [isInitialReviewsLoading, setIsInitialReviewsLoading] = useState(shouldLoadInitialReviews);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasPaginationError, setHasPaginationError] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -67,46 +83,69 @@ export function StoreDetailClient({
         return;
       }
       isLoadingReviewsRef.current = true;
-      setIsLoadingMore(true);
+      if (isInitial) {
+        setIsInitialReviewsLoading(true);
+      } else {
+        setIsLoadingMore(true);
+      }
       setHasPaginationError(false);
 
-      const result = await getStoreReviews(storeId, { page: targetPage, size: PAGE_SIZE }).finally(
-        () => {
-          isLoadingReviewsRef.current = false;
-          setIsLoadingMore(false);
-        },
-      );
+      try {
+        const storeReviewsQuery = { page: targetPage, size: PAGE_SIZE };
+        const result = await queryClient.fetchQuery({
+          queryFn: async () => {
+            const storeReviews = await getStoreReviews(storeId, storeReviewsQuery);
+            return storeReviews;
+          },
+          queryKey: queryKeys.storeReviews(storeId, storeReviewsQuery),
+          staleTime: QUERY_STALE_TIME.storeReviews,
+        });
 
-      if (!result.ok) {
-        setHasPaginationError(true);
-        if (isInitial) {
-          setPageStatus('error');
+        if (!result.ok) {
+          setHasPaginationError(true);
+          if (isInitial) {
+            setPageStatus('error');
+          }
+          return;
         }
-        return;
-      }
 
-      const { list, hasMore: nextHasMore } = result.data;
-      setReviews((prev) => (isInitial ? list : [...prev, ...list]));
-      setHasMore(nextHasMore);
-      setPage(targetPage);
+        const { list, hasMore: nextHasMore, total } = result.data;
+        setReviews((prev) => (isInitial ? list : [...prev, ...list]));
+        setReviewsTotal(total);
+        setHasMore(nextHasMore);
+        setPage(targetPage);
 
-      if (isInitial) {
-        if (list.length === 0) {
-          setPageStatus('empty_reviews');
+        if (isInitial) {
+          if (list.length === 0) {
+            setPageStatus('empty_reviews');
+          } else {
+            setPageStatus('normal');
+          }
+        }
+      } finally {
+        isLoadingReviewsRef.current = false;
+        if (isInitial) {
+          setIsInitialReviewsLoading(false);
         } else {
-          setPageStatus('normal');
+          setIsLoadingMore(false);
         }
       }
     },
-    [storeId],
+    [queryClient, storeId],
   );
 
   // initialStatus 由服务端 searchParams 与数据可用性共同决定。当父组件因切换 URL 而重新渲染时，
   // 这里的 useEffect 把状态对齐回服务端意图，避免客户端旧状态盖住新意图。
   useEffect(() => {
     setPageStatus(initialStatus);
-    if (initialStatus !== 'unavailable' && initialStatus !== 'loading') {
+    if (
+      initialStatus !== 'unavailable' &&
+      initialStatus !== 'loading' &&
+      initialStatus !== 'error'
+    ) {
       void loadReviews(1, true);
+    } else {
+      setIsInitialReviewsLoading(false);
     }
   }, [initialStatus, storeId, loadReviews]);
 
@@ -114,7 +153,7 @@ export function StoreDetailClient({
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel || !hasMore || isLoadingMore || pageStatus !== 'normal' || hasPaginationError) {
-      return;
+      return noopCleanup;
     }
 
     const observer = new IntersectionObserver(
@@ -133,7 +172,9 @@ export function StoreDetailClient({
   }, [hasMore, isLoadingMore, pageStatus, hasPaginationError, page, loadReviews]);
 
   const showShareAction = pageStatus !== 'unavailable';
-  const totalReviewsCount = pageStatus === 'empty_reviews' ? 0 : (data?.reviewsCount ?? 0);
+  // 「共 N 条」用评价列表接口的 total（与列表项、触底翻页同源）；列表加载前先用店铺详情的有效评价数兜底。
+  const totalReviewsCount =
+    pageStatus === 'empty_reviews' ? 0 : reviewsTotal || (data?.reviewsCount ?? 0);
   const heroStore = data
     ? {
         ...data,
@@ -177,6 +218,9 @@ export function StoreDetailClient({
       return null;
     }
     const reviewSectionCopy = copy.reviewSection;
+    if (isInitialReviewsLoading) {
+      return <StoreDetailReviewListSkeleton />;
+    }
     if (pageStatus === 'empty_reviews' || (pageStatus !== 'loading' && reviews.length === 0)) {
       return <StoreDetailEmptyReviews />;
     }

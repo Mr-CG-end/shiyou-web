@@ -1,4 +1,3 @@
-import { findPublishStoreById } from '@/content/mock/publish-review';
 import { PublishReviewClient } from './_components/PublishReviewClient';
 import {
   parsePublishScopeFilter,
@@ -10,7 +9,6 @@ import {
 
 type PublishPageSearchParams = {
   step?: string | string[];
-  storeId?: string | string[];
   viewer?: string | string[];
   sheet?: string | string[];
   scope?: string | string[];
@@ -27,11 +25,8 @@ export default async function PublishPage(props: {
 }) {
   const searchParams = await props.searchParams;
 
-  const storeId = firstQueryValue(searchParams.storeId);
-  const initialStore = findPublishStoreById(storeId);
-  const queryStep = parsePublishStep(firstQueryValue(searchParams.step));
-  // 服务端意图：有 storeId 命中则进入主表单，否则停在店铺搜索；查询参数显式覆盖优先用于设计稿预览。
-  const initialStep = queryStep ?? (initialStore ? 'reviewForm' : 'storeSearch');
+  // 选店改为纯客户端搜索进入，服务端不再做 storeId 预选；查询参数仅用于设计稿预览。
+  const initialStep = parsePublishStep(firstQueryValue(searchParams.step)) ?? 'storeSearch';
   const viewerRole = parsePublishViewerRole(firstQueryValue(searchParams.viewer)) ?? 'user';
   const initialSheet = parsePublishSheet(firstQueryValue(searchParams.sheet));
   const initialScope = parsePublishScopeFilter(firstQueryValue(searchParams.scope)) ?? 'all';
@@ -44,7 +39,6 @@ export default async function PublishPage(props: {
       initialScope={initialScope}
       initialSheet={initialSheet}
       initialStep={initialStep}
-      initialStore={initialStore}
       initialSubmitStatus={initialSubmitStatus}
       previewVoucherUploaded={previewVoucherUploaded}
       viewerRole={viewerRole}

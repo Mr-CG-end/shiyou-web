@@ -1,30 +1,39 @@
-import { AlertCircle, ChevronRight, Heart, Star, Trophy } from 'lucide-react';
+import { AlertCircle, ChevronRight, Heart, ImageOff, Star, Trophy } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useState } from 'react';
 import { appCopy } from '@/content/copy';
 import type { RankedReview, RankedStore } from '@/types/home';
 import { getHomeRankingPanelState } from './home-ranking-state';
 import type { HomeRankingPanelState } from './home-ranking-state';
-import { useHomeData } from './HomeDataContext';
+import { useHomeRankings } from './home-rankings';
 
 const SKELETON_ROWS = ['ranking-skeleton-1', 'ranking-skeleton-2', 'ranking-skeleton-3'] as const;
 
 function StoreEntry(props: { item: RankedStore }) {
   const copy = appCopy.homePage.rankings.stores;
+  const [thumbFailed, setThumbFailed] = useState(false);
   return (
     <li>
       <Link
         className="-mx-1 flex items-center gap-2 rounded-sy-md px-1 py-0.5 transition-colors hover:bg-sy-primary-light/40"
         href={`/store/${props.item.id}`}
       >
-        <div className="relative size-8 overflow-hidden rounded-sy-md bg-sy-primary-light">
-          <Image
-            alt={props.item.name}
-            className="object-cover"
-            fill
-            sizes="32px"
-            src={props.item.thumb}
-          />
+        <div className="bg-sy-bg-secondary relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-sy-md border border-sy-border">
+          {!props.item.thumb || thumbFailed ? (
+            <ImageOff className="size-3.5 text-sy-text-placeholder opacity-60" strokeWidth={1.5} />
+          ) : (
+            <Image
+              alt={props.item.name}
+              className="object-cover"
+              fill
+              onError={() => {
+                setThumbFailed(true);
+              }}
+              sizes="32px"
+              src={props.item.thumb}
+            />
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <p
@@ -57,7 +66,7 @@ function ReviewEntry(props: { item: RankedReview }) {
         className="-mx-1 flex items-center gap-2 rounded-sy-md px-1 py-0.5 transition-colors hover:bg-sy-primary-light/40"
         href={`/review/${props.item.id}`}
       >
-        <div className="relative size-8 shrink-0 overflow-hidden rounded-sy-full bg-sy-primary-light">
+        <div className="relative size-8 shrink-0 overflow-hidden rounded-sy-md bg-sy-primary-light">
           <Image
             alt={props.item.authorName}
             className="object-cover"
@@ -201,23 +210,30 @@ function ReviewRankingBody(props: {
 
 export function HomeRankingPair() {
   const copy = appCopy.homePage.rankings;
-  const { errorMessage, isInitialLoading, rankedReviews, rankedStores } = useHomeData();
+  const {
+    isReviewsLoading,
+    isStoresLoading,
+    rankedReviews,
+    rankedStores,
+    reviewsError,
+    storesError,
+  } = useHomeRankings();
 
   return (
     <section className="px-4">
       <div className="grid grid-cols-2 gap-3">
-        <RankingCardShell href="/rankings?type=shop_score" title={copy.stores.title}>
-          <StoreRankingBody
-            errorMessage={errorMessage}
-            isLoading={isInitialLoading}
-            items={rankedStores}
-          />
-        </RankingCardShell>
         <RankingCardShell href="/rankings?type=review_hot" title={copy.reviews.title}>
           <ReviewRankingBody
-            errorMessage={errorMessage}
-            isLoading={isInitialLoading}
+            errorMessage={reviewsError}
+            isLoading={isReviewsLoading}
             items={rankedReviews}
+          />
+        </RankingCardShell>
+        <RankingCardShell href="/rankings?type=shop_score" title={copy.stores.title}>
+          <StoreRankingBody
+            errorMessage={storesError}
+            isLoading={isStoresLoading}
+            items={rankedStores}
           />
         </RankingCardShell>
       </div>

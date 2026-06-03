@@ -1,0 +1,505 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createPendingShop,
+  getApplicableTags,
+  getDishCategories,
+  getPublishStoreDetail,
+  getSchools,
+  submitReview,
+  uploadReviewImage,
+  uploadVoucher,
+} from './publish-review';
+
+const fetchMock = vi.fn<typeof fetch>();
+
+function backendResponse(payload: unknown): Response {
+  return Response.json(payload);
+}
+
+function sampleImage(): File {
+  return new File([new Uint8Array([1, 2, 3])], 'food.png', { type: 'image/png' });
+}
+
+function requestUrlAt(callIndex = 0): URL {
+  const requestUrl = fetchMock.mock.calls[callIndex]?.[0];
+  if (typeof requestUrl !== 'string') {
+    throw new TypeError('expected fetch to be called with a URL string');
+  }
+  return new URL(requestUrl, 'http://localhost');
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function requestBodyAt(callIndex = 0): Record<string, unknown> {
+  const body = fetchMock.mock.calls[callIndex]?.[1]?.body;
+  if (typeof body !== 'string') {
+    throw new TypeError('expected fetch body to be a JSON string');
+  }
+  const parsed: unknown = JSON.parse(body);
+  if (!isRecord(parsed)) {
+    throw new TypeError('expected fetch body to be a JSON object');
+  }
+  return parsed;
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('publish-review upload adapter', () => {
+  it('posts multipart form data and returns the first url', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: { urls: ['http://192.168.10.7:9000/review-images/a.png'] },
+      }),
+    );
+
+    const result = await uploadReviewImage(sampleImage());
+
+    const [requestUrl, init] = fetchMock.mock.calls[0] ?? [];
+    if (typeof requestUrl !== 'string') {
+      throw new TypeError('expected fetch to be called with a URL string');
+    }
+    expect(new URL(requestUrl, 'http://localhost').pathname).toBe(
+      '/api/v1/reviews/upload/review-images',
+    );
+    expect(init?.method).toBe('POST');
+    const body = init?.body;
+    expect(body).toBeInstanceOf(FormData);
+    if (body instanceof FormData) {
+      expect(body.get('images')).toBeInstanceOf(File);
+    }
+
+    expect(result).toEqual({
+      ok: true,
+      data: 'http://192.168.10.7:9000/review-images/a.png',
+    });
+  });
+
+  it('maps code !== 200 to an unknown error', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 5000, message: '上传失败', data: null }),
+    );
+
+    const result = await uploadReviewImage(sampleImage());
+
+    expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '上传失败' } });
+  });
+
+  it('treats an empty urls payload as a format error', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { urls: [] } }),
+    );
+
+    const result = await uploadReviewImage(sampleImage());
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('unknown');
+    }
+  });
+
+  it('returns a normalized error when fetch rejects, never throws', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    const result = await uploadReviewImage(sampleImage());
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('network_error');
+    }
+  });
+});
+
+describe('uploadVoucher', () => {
+  it('posts multipart form data with field "voucher" and returns the url', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: { url: 'http://192.168.10.7:9000/voucher/a.png' },
+      }),
+    );
+
+    const result = await uploadVoucher(sampleImage());
+
+    expect(requestUrlAt().pathname).toBe('/api/v1/reviews/upload/voucher');
+    const body = fetchMock.mock.calls[0]?.[1]?.body;
+    expect(body).toBeInstanceOf(FormData);
+    if (body instanceof FormData) {
+      expect(body.get('voucher')).toBeInstanceOf(File);
+    }
+    expect(result).toEqual({ ok: true, data: 'http://192.168.10.7:9000/voucher/a.png' });
+  });
+
+  it('maps code !== 200 to an unknown error', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 5000, message: '上传失败', data: null }),
+    );
+
+    const result = await uploadVoucher(sampleImage());
+
+    expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '上传失败' } });
+  });
+
+  it('treats a missing url as a format error', async () => {
+    fetchMock.mockResolvedValueOnce(backendResponse({ code: 200, message: '成功', data: {} }));
+
+    const result = await uploadVoucher(sampleImage());
+
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('submitReview', () => {
+  it('maps camelCase payload to snake_case body and returns the reviewID', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { reviewID: 42 } }),
+    );
+
+    const result = await submitReview({
+      shopId: 7,
+      content: '味道很好分量足环境干净服务热情',
+      tasteScore: 5,
+      priceScore: 4,
+      environmentScore: 4,
+      serviceScore: 5,
+      avgPrice: 25,
+      images: ['http://img/a.png'],
+      tagIds: [1, 2],
+      dishCategoryIds: [3],
+      voucherUrl: 'http://voucher/b.png',
+    });
+
+    expect(requestUrlAt().pathname).toBe('/api/v1/reviews');
+    expect(requestBodyAt()).toEqual({
+      shop_id: 7,
+      content: '味道很好分量足环境干净服务热情',
+      taste_score: 5,
+      price_score: 4,
+      environment_score: 4,
+      service_score: 5,
+      avg_price: 25,
+      images: ['http://img/a.png'],
+      tag_ids: [1, 2],
+      dish_category_ids: [3],
+      voucher_url: 'http://voucher/b.png',
+    });
+    expect(result).toEqual({ ok: true, data: '42' });
+  });
+
+  it('omits optional fields when not provided', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { reviewID: 1 } }),
+    );
+
+    await submitReview({
+      shopId: 7,
+      content: '内容内容内容内容内容',
+      images: [],
+      tagIds: [],
+      dishCategoryIds: [],
+    });
+
+    const body = requestBodyAt();
+    expect(body).not.toHaveProperty('taste_score');
+    expect(body).not.toHaveProperty('avg_price');
+    expect(body).not.toHaveProperty('voucher_url');
+  });
+
+  it('passes the business message through on code !== 200 (for duplicate/limit dialogs)', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 3007, message: '7天内不能对该店铺重复发布评价', data: null }),
+    );
+
+    const result = await submitReview({
+      shopId: 7,
+      content: '内容内容内容内容内容',
+      images: [],
+      tagIds: [],
+      dishCategoryIds: [],
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'unknown', message: '7天内不能对该店铺重复发布评价' },
+    });
+  });
+
+  it('returns a normalized error when fetch rejects, never throws', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    const result = await submitReview({
+      shopId: 7,
+      content: '内容内容内容内容内容',
+      images: [],
+      tagIds: [],
+      dishCategoryIds: [],
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('network_error');
+    }
+  });
+});
+
+describe('createPendingShop', () => {
+  it('submits schoolId (not schoolName) + categories[] and returns the shopId (campus)', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { shopId: 88 } }),
+    );
+
+    const result = await createPendingShop({
+      name: '热涛食堂二楼',
+      shopScope: 1,
+      internalShopType: 1,
+      schoolId: 3,
+      categories: ['食堂快餐'],
+      address: '河南师范大学东区食堂二楼',
+      locationNote: '二楼右侧',
+      longitude: 113.9,
+      latitude: 35.3,
+    });
+
+    expect(requestUrlAt().pathname).toBe('/api/v1/web/shop/pending');
+    expect(requestBodyAt()).toEqual({
+      name: '热涛食堂二楼',
+      shopScope: 1,
+      internalShopType: 1,
+      schoolId: 3,
+      categories: ['食堂快餐'],
+      address: '河南师范大学东区食堂二楼',
+      locationNote: '二楼右侧',
+      longitude: 113.9,
+      latitude: 35.3,
+    });
+    expect(requestBodyAt()).not.toHaveProperty('schoolName');
+    expect(result).toEqual({ ok: true, data: 88 });
+  });
+
+  it('omits internalShopType for off-campus shops', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { shopId: 9 } }),
+    );
+
+    await createPendingShop({
+      name: '校外炸鸡',
+      shopScope: 2,
+      categories: ['炸鸡·汉堡'],
+      address: '建设路',
+      locationNote: '',
+      longitude: 113.9,
+      latitude: 35.3,
+    });
+
+    const body = requestBodyAt();
+    expect(body).not.toHaveProperty('internalShopType');
+    expect(body).not.toHaveProperty('schoolName');
+  });
+
+  it('passes the business message through on code !== 200 (for the daily limit dialog)', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 4002, message: '今日新增店铺数量已达上限', data: null }),
+    );
+
+    const result = await createPendingShop({
+      name: '校外炸鸡',
+      shopScope: 2,
+      categories: ['炸鸡·汉堡'],
+      address: '建设路',
+      locationNote: '',
+      longitude: 113.9,
+      latitude: 35.3,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'unknown', message: '今日新增店铺数量已达上限' },
+    });
+  });
+});
+
+describe('getSchools / getDishCategories', () => {
+  it('maps schools to {id, name}[]', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: [
+          { id: 1, name: '河南师范大学' },
+          { id: 2, name: '新乡医学院' },
+        ],
+      }),
+    );
+
+    const result = await getSchools();
+
+    expect(requestUrlAt().pathname).toBe('/api/v1/web/schools');
+    expect(result).toEqual({
+      ok: true,
+      data: [
+        { id: 1, name: '河南师范大学' },
+        { id: 2, name: '新乡医学院' },
+      ],
+    });
+  });
+
+  it('returns an empty list when dish categories payload is not an array', async () => {
+    fetchMock.mockResolvedValueOnce(backendResponse({ code: 200, message: '成功', data: null }));
+
+    const result = await getDishCategories();
+
+    expect(requestUrlAt().pathname).toBe('/api/v1/web/dish-categories');
+    expect(result).toEqual({ ok: true, data: [] });
+  });
+
+  it('maps code !== 200 to an unknown error', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 5000, message: '服务繁忙', data: null }),
+    );
+
+    const result = await getSchools();
+
+    expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '服务繁忙' } });
+  });
+});
+
+describe('getApplicableTags', () => {
+  it('requires shopType in the query and parses the flat data.tags[] shape', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          tags: [
+            { id: 4, name: '咸鲜适中', categoryId: 1 },
+            { id: 5, name: '酸爽开胃', categoryId: 1 },
+          ],
+          total: 2,
+          hasMore: false,
+        },
+      }),
+    );
+
+    const result = await getApplicableTags({ shopType: 4, limit: 10, excludeIds: [1, 2] });
+
+    const url = requestUrlAt();
+    expect(url.pathname).toBe('/api/v1/web/tags/applicable');
+    expect(url.searchParams.get('shopType')).toBe('4');
+    expect(url.searchParams.get('limit')).toBe('10');
+    expect(url.searchParams.get('excludeIds')).toBe('1,2');
+    expect(result).toEqual({
+      ok: true,
+      data: [
+        { id: 4, name: '咸鲜适中' },
+        { id: 5, name: '酸爽开胃' },
+      ],
+    });
+  });
+
+  it('flattens the grouped object shape into {id, name}[]', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          taste: [{ id: 1, name: '口味好' }],
+          price_ratio: [{ id: 2, name: '划算' }],
+          weakness: [],
+        },
+      }),
+    );
+
+    const result = await getApplicableTags({ shopType: 1 });
+
+    expect(result).toEqual({
+      ok: true,
+      data: [
+        { id: 1, name: '口味好' },
+        { id: 2, name: '划算' },
+      ],
+    });
+  });
+
+  it('maps code !== 200 to an unknown error', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 5000, message: '服务繁忙', data: null }),
+    );
+
+    const result = await getApplicableTags({ shopType: 2 });
+
+    expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '服务繁忙' } });
+  });
+});
+
+describe('getPublishStoreDetail', () => {
+  it('derives scope label, joined category, note and tags shopType for a campus canteen', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          shopScope: 1,
+          internalShopType: 1,
+          categories: ['食堂快餐', '面食·粉类'],
+          locationNote: '二楼右侧',
+        },
+      }),
+    );
+
+    const result = await getPublishStoreDetail('7');
+
+    expect(requestUrlAt().pathname).toBe('/api/v1/shop/detail/7');
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        scopeLabel: '校内 · 食堂',
+        category: '食堂快餐 · 面食·粉类',
+        locationNote: '二楼右侧',
+        tagsShopType: 1,
+      },
+    });
+  });
+
+  it('maps an off-campus shop with null internalShopType to tags shopType 4', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          shopScope: 2,
+          internalShopType: null,
+          categories: null,
+          locationNote: null,
+        },
+      }),
+    );
+
+    const result = await getPublishStoreDetail('9');
+
+    expect(result).toEqual({
+      ok: true,
+      data: { scopeLabel: '校外', category: '', locationNote: '', tagsShopType: 4 },
+    });
+  });
+
+  it('returns a format error when the detail shape is malformed', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { foo: 'bar' } }),
+    );
+
+    const result = await getPublishStoreDetail('9');
+
+    expect(result.ok).toBe(false);
+  });
+});

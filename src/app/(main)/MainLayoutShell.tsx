@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { createContext, use, useEffect, useState } from 'react';
+import { getCurrentUser } from '@/libs/auth/current-user';
 import { MainBottomNav } from './_components/MainBottomNav';
 import { NotificationsProvider, useNotifications } from './_notifications/NotificationsContext';
 import { NotificationsRealtimeBridge } from './_notifications/NotificationsRealtimeBridge';
@@ -36,11 +37,19 @@ function ShellInner(props: { children: ReactNode }) {
   const isReviewRoute = pathname.startsWith('/review/');
   const isStoreRoute = pathname.startsWith('/store/');
   const isPublishRoute = pathname.startsWith('/publish');
+  const isSearchRoute = pathname.startsWith('/search');
+  const isProfileSubRoute = pathname.startsWith('/profile/');
   const isRankingsRoute = pathname.startsWith('/rankings');
   const { hasAuthChecked, isAuthenticated, unreadCount } = useNotifications();
   const [hiddenByPage, setHiddenByPage] = useState(false);
 
-  const showBottomNav = !isReviewRoute && !isStoreRoute && !isPublishRoute && !hiddenByPage;
+  const showBottomNav =
+    !isReviewRoute &&
+    !isStoreRoute &&
+    !isPublishRoute &&
+    !isSearchRoute &&
+    !isProfileSubRoute &&
+    !hiddenByPage;
   const isProtectedPath = isAuthRequiredPath(pathname);
   const shouldBlockProtectedContent = isProtectedPath && (!hasAuthChecked || !isAuthenticated);
 
@@ -50,6 +59,12 @@ function ShellInner(props: { children: ReactNode }) {
       router.replace(buildLoginRedirectHref(pathname, searchSuffix));
     }
   }, [hasAuthChecked, isAuthenticated, isProtectedPath, pathname, router]);
+
+  useEffect(() => {
+    if (hasAuthChecked && isAuthenticated) {
+      void getCurrentUser();
+    }
+  }, [hasAuthChecked, isAuthenticated]);
 
   return (
     <BottomNavVisibilityContext.Provider value={setHiddenByPage}>

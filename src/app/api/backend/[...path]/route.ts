@@ -52,7 +52,7 @@ function backendProxyUnavailable(): Response {
 
 function readForwardBody(
   request: Request,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 ): Promise<BodyInit> | undefined {
   if (method === 'POST') {
     const contentType = request.headers.get('content-type') ?? '';
@@ -71,7 +71,7 @@ function readForwardBody(
 async function proxyBackendRequest(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 ): Promise<Response> {
   if (!Env.NEXT_PUBLIC_API_BASE_URL) {
     return backendProxyUnavailable();
@@ -80,6 +80,11 @@ async function proxyBackendRequest(
   const { path } = await context.params;
   const target = buildBackendUrl(path, request.url, Env.NEXT_PUBLIC_API_BASE_URL);
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, 10_000);
+
   try {
     const forwardBody = await readForwardBody(request, method);
     const response = await fetch(target, {
@@ -87,13 +92,18 @@ async function proxyBackendRequest(
       headers: buildRequestHeaders(request),
       ...(forwardBody === undefined ? {} : { body: forwardBody }),
       cache: 'no-store',
+      signal: controller.signal,
     });
 
-    return new Response(await response.arrayBuffer(), {
+    const buffer = await response.arrayBuffer();
+    clearTimeout(timeoutId);
+
+    return new Response(buffer, {
       status: response.status,
       headers: buildResponseHeaders(response),
     });
   } catch {
+    clearTimeout(timeoutId);
     return Response.json(
       {
         code: 500,
@@ -126,5 +136,13 @@ export async function PUT(
   context: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
   const response = await proxyBackendRequest(request, context, 'PUT');
+  return response;
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  const response = await proxyBackendRequest(request, context, 'DELETE');
   return response;
 }

@@ -5,10 +5,15 @@ import { ChevronLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
 
-const navBarStyle = {
+type NavBarCssVariables = CSSProperties & {
+  '--border-bottom': string;
+  '--height': string;
+};
+
+const navBarStyle: NavBarCssVariables = {
   '--border-bottom': '1px solid var(--sy-color-border)',
   '--height': '56px',
-} as CSSProperties;
+};
 
 type MobilePageHeaderProps = {
   title: ReactNode;
@@ -46,7 +51,11 @@ export function MobilePageHeader({
       <NavBar
         back=""
         backIcon={
-          <span aria-label={backLabel} className="inline-flex" role="img">
+          <span
+            aria-label={backLabel}
+            className="inline-flex size-9 items-center justify-center rounded-sy-full text-sy-text transition-colors active:bg-sy-primary-light"
+            role="img"
+          >
             <ChevronLeft aria-hidden="true" className="size-6" strokeWidth={1.9} />
           </span>
         }

@@ -1,7 +1,7 @@
 'use client';
 
 import { ImageViewer } from 'antd-mobile';
-import { MessageCircle, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
@@ -118,13 +118,6 @@ export function StoreReviewCard({
           >
             <ThumbsUp aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
             {review.metrics.likes}
-          </span>
-          <span
-            aria-label={copy.dislikesAriaLabel(review.metrics.dislikes)}
-            className="inline-flex items-center gap-1"
-          >
-            <ThumbsDown aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-            {review.metrics.dislikes}
           </span>
           <span
             aria-label={copy.commentsAriaLabel(review.metrics.comments)}

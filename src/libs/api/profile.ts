@@ -1,202 +1,195 @@
-import type {
-  ProfileDeleteResponse,
-  ProfileLikedReviewItem,
-  ProfileLikesResponse,
-  ProfileOverview,
-  ProfileReviewItem,
-  ProfileReviewsResponse,
-  ProfileUpdateInput,
-  ProfileUser,
-} from '@/types/profile';
+import { appCopy } from '@/content/copy';
+import type { AuthApiResult, AuthError } from '@/types/auth';
+import type { HomePagination, ReviewFeedItem } from '@/types/home';
+import type { ProfileUpdateInput, ProfileUser } from '@/types/profile';
+import { deleteBackendJson, getBackendJson, postBackendFormData, putBackendJson } from './client';
+import { isBackendReviewListData, mapBackendPagination, mapBackendReviewToFeedItem } from './home';
 
-const PROFILE_REVIEW_CATEGORY_KEYS = new Set<string>([
-  'canteen',
-  'campus-shop',
-  'off-campus-shop',
-  'delivery',
-]);
+const PROFILE_ENDPOINT = '/api/v1/users/profile';
+const AVATAR_ENDPOINT = '/api/v1/users/avatar';
+const MY_REVIEWS_ENDPOINT = '/api/v1/users/my_reviews';
+const MY_LIKES_ENDPOINT = '/api/v1/users/my_likes';
+const REVIEW_ENDPOINT = '/api/v1/reviews';
 
-async function requestJson(url: string, init?: RequestInit): Promise<unknown> {
-  const response = init ? await fetch(url, init) : await fetch(url);
-  if (!response.ok) {
-    throw new Error('Profile request failed');
-  }
-  const payload: unknown = await response.json();
-  return payload;
+const DEFAULT_PAGE = 1;
+const DEFAULT_PAGE_SIZE = 20;
+
+export type ProfileReviewList = {
+  items: ReviewFeedItem[];
+  pagination: HomePagination;
+};
+
+type BackendProfile = {
+  id: number;
+  created_at: string;
+  nickname: string;
+  avatar: string;
+  bio: string;
+  city: string;
+  like_count: number;
+  receive_like_count: number;
+  review_count: number;
+};
+
+function makeUnknownError(message = '服务返回格式异常，请稍后重试'): AuthApiResult<never> {
+  return { ok: false, error: { code: 'network_error', message } };
+}
+
+function makeBackendError(message: string): AuthError {
+  return { code: 'unknown', message };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
-function isOptionalString(value: unknown): boolean {
-  return value === undefined || typeof value === 'string';
-}
-
-function isProfileUser(value: unknown): value is ProfileUser {
-  if (!isRecord(value)) {
-    return false;
-  }
+function isBackendProfile(value: unknown): value is BackendProfile {
   return (
+    isRecord(value) &&
+    typeof value.id === 'number' &&
+    typeof value.created_at === 'string' &&
     typeof value.nickname === 'string' &&
+    typeof value.avatar === 'string' &&
     typeof value.bio === 'string' &&
     typeof value.city === 'string' &&
-    typeof value.joinDate === 'string' &&
-    typeof value.avatar === 'string' &&
-    typeof value.reviewsCount === 'number' &&
-    typeof value.likesReceived === 'number' &&
-    typeof value.likesGiven === 'number'
+    typeof value.like_count === 'number' &&
+    typeof value.receive_like_count === 'number' &&
+    typeof value.review_count === 'number'
   );
 }
 
-function isProfileOverview(value: unknown): value is ProfileOverview {
-  return isRecord(value) && isProfileUser(value.user) && isStringArray(value.avatarOptions);
-}
-
-function isProfileReviewImage(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
+function formatJoinDate(createdAt: string): string {
+  const match = /^(\d{4})-(\d{2})/.exec(createdAt);
+  if (!match?.[1] || !match[2]) {
+    return '';
   }
-  return (
-    typeof value.src === 'string' &&
-    isOptionalString(value.altSuffix) &&
-    isOptionalString(value.badge)
-  );
+  return appCopy.profilePage.joinDateTemplate(match[1], Number(match[2]));
 }
 
-function isProfileReviewAuthor(value: unknown): boolean {
-  if (!isRecord(value)) {
-    return false;
+function mapBackendProfile(data: BackendProfile): ProfileUser {
+  return {
+    id: String(data.id),
+    nickname: data.nickname,
+    avatar: data.avatar,
+    bio: data.bio,
+    city: data.city,
+    joinDate: formatJoinDate(data.created_at),
+    reviewsCount: data.review_count,
+    likesReceived: data.receive_like_count,
+    likesGiven: data.like_count,
+  };
+}
+
+export async function getProfile(): Promise<AuthApiResult<ProfileUser>> {
+  const result = await getBackendJson<unknown>(PROFILE_ENDPOINT);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
   }
-  return (
-    typeof value.name === 'string' &&
-    typeof value.avatar === 'string' &&
-    isOptionalString(value.tag)
-  );
-}
-
-function isProfileReviewCategory(value: unknown): value is ProfileReviewItem['categoryKey'] {
-  return typeof value === 'string' && PROFILE_REVIEW_CATEGORY_KEYS.has(value);
-}
-
-function isProfileReviewItem(value: unknown): value is ProfileReviewItem {
-  if (!isRecord(value)) {
-    return false;
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
   }
-  return (
-    typeof value.id === 'string' &&
-    typeof value.storeName === 'string' &&
-    typeof value.storeType === 'string' &&
-    typeof value.storeThumb === 'string' &&
-    typeof value.distanceMeters === 'number' &&
-    typeof value.verified === 'boolean' &&
-    typeof value.rating === 'number' &&
-    typeof value.pricePerPerson === 'string' &&
-    typeof value.body === 'string' &&
-    Array.isArray(value.images) &&
-    value.images.every(isProfileReviewImage) &&
-    isProfileReviewAuthor(value.author) &&
-    typeof value.publishedAt === 'string' &&
-    typeof value.likeCount === 'number' &&
-    typeof value.commentCount === 'number' &&
-    isStringArray(value.keyTags) &&
-    isProfileReviewCategory(value.categoryKey)
-  );
-}
-
-function isProfileReviewsResponse(value: unknown): value is ProfileReviewsResponse {
-  return (
-    isRecord(value) && Array.isArray(value.reviews) && value.reviews.every(isProfileReviewItem)
-  );
-}
-
-function isProfileLikedReviewItem(value: unknown): value is ProfileLikedReviewItem {
-  if (!isRecord(value)) {
-    return false;
+  if (!isBackendProfile(result.data.data)) {
+    return makeUnknownError();
   }
-  return (
-    typeof value.id === 'string' &&
-    typeof value.reviewId === 'string' &&
-    typeof value.storeName === 'string' &&
-    typeof value.authorName === 'string' &&
-    typeof value.summary === 'string' &&
-    typeof value.rating === 'number' &&
-    isOptionalString(value.thumb) &&
-    typeof value.likedAt === 'string' &&
-    typeof value.likeCount === 'number' &&
-    typeof value.dislikeCount === 'number' &&
-    typeof value.commentCount === 'number' &&
-    typeof value.viewCount === 'number'
-  );
+  return { ok: true, data: mapBackendProfile(result.data.data) };
 }
 
-function isProfileLikesResponse(value: unknown): value is ProfileLikesResponse {
-  return (
-    isRecord(value) && Array.isArray(value.likes) && value.likes.every(isProfileLikedReviewItem)
-  );
-}
-
-function isProfileDeleteResponse(value: unknown): value is ProfileDeleteResponse {
-  return isRecord(value) && typeof value.deletedId === 'string';
-}
-
-function requireProfileOverview(value: unknown): ProfileOverview {
-  if (!isProfileOverview(value)) {
-    throw new Error('Profile response format invalid');
+export async function updateProfile(input: ProfileUpdateInput): Promise<AuthApiResult<true>> {
+  const body: Record<string, unknown> = {};
+  if (input.nickname !== undefined) {
+    body.nickname = input.nickname;
   }
-  return value;
-}
-
-export async function getProfileOverview(): Promise<ProfileOverview> {
-  const result = await requestJson('/api/profile');
-  return requireProfileOverview(result);
-}
-
-export async function updateProfile(input: ProfileUpdateInput): Promise<ProfileOverview> {
-  const result = await requestJson('/api/profile', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  return requireProfileOverview(result);
-}
-
-export async function getMyReviews(): Promise<ProfileReviewItem[]> {
-  const result = await requestJson('/api/profile/reviews');
-  if (!isProfileReviewsResponse(result)) {
-    throw new Error('Profile reviews response format invalid');
+  if (input.bio !== undefined) {
+    body.bio = input.bio;
   }
-  return result.reviews;
+  if (input.city !== undefined) {
+    body.city = input.city;
+  }
+
+  const result = await putBackendJson<unknown>(PROFILE_ENDPOINT, body);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  return { ok: true, data: true };
 }
 
-export async function deleteMyReview(id: string): Promise<ProfileDeleteResponse> {
-  const result = await requestJson(`/api/profile/reviews/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  if (!isProfileDeleteResponse(result)) {
-    throw new Error('Profile delete response format invalid');
+export async function uploadAvatar(file: File): Promise<AuthApiResult<string>> {
+  const formData = new FormData();
+  formData.append('avatar', file);
+
+  const result = await postBackendFormData<unknown>(AVATAR_ENDPOINT, formData);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
   }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  const { data } = result.data;
+  if (isRecord(data) && typeof data.url === 'string' && data.url.length > 0) {
+    return { ok: true, data: data.url };
+  }
+  return makeUnknownError();
+}
+
+function buildPagedEndpoint(base: string, page: number, size: number): string {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  return `${base}?${params.toString()}`;
+}
+
+async function getReviewList(
+  endpoint: string,
+  page: number,
+  size: number,
+  options: { fallbackInteractionState?: ReviewFeedItem['interactionState'] } = {},
+): Promise<AuthApiResult<ProfileReviewList>> {
+  const result = await getBackendJson<unknown>(buildPagedEndpoint(endpoint, page, size));
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  if (!isBackendReviewListData(result.data.data)) {
+    return makeUnknownError();
+  }
+  const payload = result.data.data;
+  return {
+    ok: true,
+    data: {
+      items: payload.list.map((item) => mapBackendReviewToFeedItem(item, options)),
+      pagination: mapBackendPagination(payload),
+    },
+  };
+}
+
+export async function getMyReviews(
+  page = DEFAULT_PAGE,
+  size = DEFAULT_PAGE_SIZE,
+): Promise<AuthApiResult<ProfileReviewList>> {
+  const result = await getReviewList(MY_REVIEWS_ENDPOINT, page, size);
   return result;
 }
 
-export async function getMyLikedReviews(): Promise<ProfileLikedReviewItem[]> {
-  const result = await requestJson('/api/profile/likes');
-  if (!isProfileLikesResponse(result)) {
-    throw new Error('Profile likes response format invalid');
-  }
-  return result.likes;
+export async function getMyLikes(
+  page = DEFAULT_PAGE,
+  size = DEFAULT_PAGE_SIZE,
+): Promise<AuthApiResult<ProfileReviewList>> {
+  const result = await getReviewList(MY_LIKES_ENDPOINT, page, size, {
+    fallbackInteractionState: 'liked',
+  });
+  return result;
 }
 
-export async function unlikeReview(id: string): Promise<ProfileDeleteResponse> {
-  const result = await requestJson(`/api/profile/likes/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  if (!isProfileDeleteResponse(result)) {
-    throw new Error('Profile unlike response format invalid');
+export async function deleteMyReview(id: string): Promise<AuthApiResult<true>> {
+  const result = await deleteBackendJson<unknown>(`${REVIEW_ENDPOINT}/${encodeURIComponent(id)}`);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
   }
-  return result;
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  return { ok: true, data: true };
 }

@@ -70,7 +70,7 @@ export type LoginByPasswordResponse = {
   session: AuthSession;
 };
 
-export type CaptchaScene = 'login_sms' | 'login_password';
+export type CaptchaScene = 'login_sms' | 'login_password' | 'reset_pwd' | 'change_phone';
 
 export type RequestCaptchaChallengeRequest = {
   scene: CaptchaScene;

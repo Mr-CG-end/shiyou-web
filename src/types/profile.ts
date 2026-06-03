@@ -1,77 +1,25 @@
-import type { ReviewCategoryKey } from './home';
-
+/**
+ * 个人中心类型契约。`ProfileUser` 为 `GET /users/profile` 经 adapter 映射后的本人资料形状；
+ * 我的评价 / 我的点赞列表项复用首页 `ReviewFeedItem`，不在此重复声明。
+ */
 export type ProfileUser = {
+  id: string;
   nickname: string;
+  avatar: string;
   bio: string;
   city: string;
+  /** 已格式化的加入时间，如「2026 年 5 月加入」 */
   joinDate: string;
-  avatar: string;
+  /** 发布评价数（后端 review_count） */
   reviewsCount: number;
+  /** 获赞总数（后端 receive_like_count） */
   likesReceived: number;
+  /** 我的点赞数（后端 like_count） */
   likesGiven: number;
 };
 
-type ProfileReviewImage = {
-  src: string;
-  altSuffix?: string;
-  badge?: string;
-};
-
-type ProfileReviewAuthor = {
-  name: string;
-  avatar: string;
-  tag?: string;
-};
-
-export type ProfileReviewItem = {
-  id: string;
-  storeName: string;
-  storeType: string;
-  storeThumb: string;
-  distanceMeters: number;
-  verified: boolean;
-  rating: number;
-  pricePerPerson: string;
-  body: string;
-  images: ProfileReviewImage[];
-  author: ProfileReviewAuthor;
-  publishedAt: string;
-  likeCount: number;
-  commentCount: number;
-  keyTags: string[];
-  categoryKey: Exclude<ReviewCategoryKey, 'overall'>;
-};
-
-export type ProfileLikedReviewItem = {
-  id: string;
-  reviewId: string;
-  storeName: string;
-  authorName: string;
-  summary: string;
-  rating: number;
-  thumb?: string;
-  likedAt: string;
-  likeCount: number;
-  dislikeCount: number;
-  commentCount: number;
-  viewCount: number;
-};
-
-export type ProfileOverview = {
-  user: ProfileUser;
-  avatarOptions: readonly string[];
-};
-
-export type ProfileReviewsResponse = {
-  reviews: ProfileReviewItem[];
-};
-
-export type ProfileLikesResponse = {
-  likes: ProfileLikedReviewItem[];
-};
-
-export type ProfileUpdateInput = Partial<Pick<ProfileUser, 'avatar' | 'nickname' | 'bio' | 'city'>>;
-
-export type ProfileDeleteResponse = {
-  deletedId: string;
+export type ProfileUpdateInput = {
+  nickname?: string;
+  bio?: string;
+  city?: string;
 };

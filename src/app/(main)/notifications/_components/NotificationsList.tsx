@@ -1,9 +1,12 @@
 'use client';
 
+import type { RefObject } from 'react';
 import type { Notification } from '@/content/mock/notifications';
+import type { NotificationsPagination } from '@/libs/api/notifications';
 import { NotificationCard } from './NotificationCard';
 import { NotificationsEmpty } from './NotificationsEmpty';
 import { NotificationsErrorState } from './NotificationsErrorState';
+import { NotificationsPaginationFooter } from './NotificationsPaginationFooter';
 import { NotificationsSkeleton } from './NotificationsSkeleton';
 
 export type NotificationsStatus = 'loading' | 'normal' | 'empty' | 'error';
@@ -11,19 +14,29 @@ export type NotificationsStatus = 'loading' | 'normal' | 'empty' | 'error';
 type Props = {
   status: NotificationsStatus;
   items: Notification[];
+  pagination: NotificationsPagination | null;
+  isLoadingMore: boolean;
+  hasPaginationError: boolean;
   isGlobalEmpty: boolean;
   isTabEmpty: boolean;
   onCardClick: (n: Notification) => void;
   onRetry: () => void;
+  onLoadMoreRetry: () => void;
+  sentinelRef: RefObject<HTMLDivElement | null>;
 };
 
 export function NotificationsList({
   status,
   items,
+  pagination,
+  isLoadingMore,
+  hasPaginationError,
   isGlobalEmpty,
   isTabEmpty,
   onCardClick,
   onRetry,
+  onLoadMoreRetry,
+  sentinelRef,
 }: Props) {
   if (status === 'loading') {
     return <NotificationsSkeleton />;
@@ -48,6 +61,17 @@ export function NotificationsList({
           <NotificationCard notification={n} onClick={onCardClick} />
         </li>
       ))}
+      {pagination ? (
+        <li>
+          <NotificationsPaginationFooter
+            hasMore={pagination.hasMore}
+            hasPaginationError={hasPaginationError}
+            isLoadingMore={isLoadingMore}
+            onRetry={onLoadMoreRetry}
+            sentinelRef={sentinelRef}
+          />
+        </li>
+      ) : null}
     </ul>
   );
 }

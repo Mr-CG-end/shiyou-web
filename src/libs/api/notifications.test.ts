@@ -158,6 +158,61 @@ describe('notifications API adapter', () => {
     });
   });
 
+  it('accepts notification items without optional sub_type from the backend', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          list: [
+            {
+              id: 4,
+              receiver_id: 9,
+              sender_id: 0,
+              type: 2,
+              title: '账号安全提醒',
+              content: '检测到你的账号在新设备登录，请注意账号安全。',
+              related_type: 0,
+              related_id: 0,
+              is_read: false,
+              created_at: '2026-05-25T07:54:31+08:00',
+            },
+          ],
+          total: 1,
+          page: 1,
+          size: 10,
+          total_page: 1,
+        },
+      },
+    });
+
+    await expect(getNotifications({ page: 1, pageSize: 10, tab: 'all' })).resolves.toEqual({
+      ok: true,
+      data: {
+        items: [
+          {
+            id: '4',
+            type: 'account_status',
+            title: '账号安全提醒',
+            content: '检测到你的账号在新设备登录，请注意账号安全。',
+            related_id: '0',
+            read_status: false,
+            created_at: '2026-05-25T07:54:31+08:00',
+            time_display: '2026-05-25',
+          },
+        ],
+        pagination: {
+          page: 1,
+          pageSize: 10,
+          total: 1,
+          totalPage: 1,
+          hasMore: false,
+        },
+      },
+    });
+  });
+
   it('loads unread notification count from the backend count endpoint', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
