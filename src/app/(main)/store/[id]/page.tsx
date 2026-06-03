@@ -1,6 +1,7 @@
 import { getStoreDetail } from '@/libs/api/store-detail';
 import { StoreDetailClient } from './_components/StoreDetailClient';
 import {
+  isBackendShopId,
   parseStoreDetailSheet,
   parseStoreDetailStatus,
   parseStoreDetailViewerRole,
@@ -25,17 +26,21 @@ export default async function StoreDetailPage(props: {
   const { id } = await props.params;
   const searchParams = await props.searchParams;
 
-  const result = await getStoreDetail(id);
-
   let data;
   let status: StoreDetailStatus = 'normal';
 
-  if (result.ok) {
-    data = result.data ?? undefined;
-    const queryStatus = parseStoreDetailStatus(firstQueryValue(searchParams.status));
-    status = resolveStoreDetailStatus(data, queryStatus);
+  if (isBackendShopId(id)) {
+    const result = await getStoreDetail(id);
+
+    if (result.ok) {
+      data = result.data ?? undefined;
+      const queryStatus = parseStoreDetailStatus(firstQueryValue(searchParams.status));
+      status = resolveStoreDetailStatus(data, queryStatus);
+    } else {
+      status = 'error';
+    }
   } else {
-    status = 'error';
+    status = 'unavailable';
   }
 
   const viewerRole = parseStoreDetailViewerRole(firstQueryValue(searchParams.viewer)) ?? 'user';

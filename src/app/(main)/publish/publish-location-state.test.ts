@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyPublishLocationSelection,
   formatPublishLocationSummary,
+  isPendingStoreLocationNoteReady,
   isWechatUserAgent,
   isValidPublishCoordinatePair,
   readPublishPendingStoreDraft,
@@ -117,6 +118,17 @@ describe('applyPublishLocationSelection', () => {
     const next = applyPublishLocationSelection(baseDraft, selectedLocation);
 
     expect(next.locationNote).toBe(baseDraft.locationNote);
+  });
+});
+
+describe('isPendingStoreLocationNoteReady', () => {
+  it('rejects empty or whitespace-only location notes before creating a pending shop', () => {
+    expect(isPendingStoreLocationNoteReady('')).toBe(false);
+    expect(isPendingStoreLocationNoteReady('   ')).toBe(false);
+  });
+
+  it('accepts a non-empty location note after trimming', () => {
+    expect(isPendingStoreLocationNoteReady(' 二楼左侧靠近楼梯口 ')).toBe(true);
   });
 });
 

@@ -287,7 +287,7 @@ describe('createPendingShop', () => {
     expect(result).toEqual({ ok: true, data: 88 });
   });
 
-  it('omits internalShopType for off-campus shops', async () => {
+  it('submits internalShopType for off-campus shops', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({ code: 200, message: '成功', data: { shopId: 9 } }),
     );
@@ -295,16 +295,36 @@ describe('createPendingShop', () => {
     await createPendingShop({
       name: '校外炸鸡',
       shopScope: 2,
+      internalShopType: 4,
       categories: ['炸鸡·汉堡'],
       address: '建设路',
-      locationNote: '',
+      locationNote: '建设路东侧',
       longitude: 113.9,
       latitude: 35.3,
     });
 
     const body = requestBodyAt();
-    expect(body).not.toHaveProperty('internalShopType');
+    expect(body).toHaveProperty('internalShopType', 4);
     expect(body).not.toHaveProperty('schoolName');
+  });
+
+  it('trims locationNote before creating a pending shop', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { shopId: 10 } }),
+    );
+
+    await createPendingShop({
+      name: '校外炸鸡',
+      shopScope: 2,
+      internalShopType: 4,
+      categories: ['炸鸡·汉堡'],
+      address: '建设路',
+      locationNote: ' 建设路东侧 ',
+      longitude: 113.9,
+      latitude: 35.3,
+    });
+
+    expect(requestBodyAt()).toHaveProperty('locationNote', '建设路东侧');
   });
 
   it('passes the business message through on code !== 200 (for the daily limit dialog)', async () => {
@@ -315,9 +335,10 @@ describe('createPendingShop', () => {
     const result = await createPendingShop({
       name: '校外炸鸡',
       shopScope: 2,
+      internalShopType: 4,
       categories: ['炸鸡·汉堡'],
       address: '建设路',
-      locationNote: '',
+      locationNote: '建设路东侧',
       longitude: 113.9,
       latitude: 35.3,
     });

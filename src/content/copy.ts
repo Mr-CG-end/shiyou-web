@@ -915,6 +915,7 @@ export const appCopy = {
         categoryRequired: '请选择经营品类',
         universityRequired: '校内店铺请选择所属学校',
         locationRequired: '请在地图上选择店铺位置',
+        locationNoteRequired: '请填写位置说明',
       },
       limitErrorTitle: '今日新增店铺数量已达上限',
       limitErrorDescription: '今日新增店铺数量已达上限，请明天再试。',

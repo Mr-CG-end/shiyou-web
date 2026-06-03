@@ -4,7 +4,10 @@ import { useEffect, useId, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getSchools } from '@/libs/api/publish-review';
 import type { PublishNamedOption } from '@/libs/api/publish-review';
-import { formatPublishLocationSummary } from '../publish-location-state';
+import {
+  formatPublishLocationSummary,
+  isPendingStoreLocationNoteReady,
+} from '../publish-location-state';
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   PUBLISH_PENDING_STORE_NAME_MAX,
@@ -21,7 +24,13 @@ function noopCleanup(): void {
   /* no-op cleanup used when school options are inactive */
 }
 
-type ErrorKey = 'name' | 'storeKind' | 'categories' | 'schoolName' | 'location';
+type ErrorKey =
+  | 'name'
+  | 'storeKind'
+  | 'categories'
+  | 'schoolName'
+  | 'location'
+  | 'locationNote';
 type Errors = Partial<Record<ErrorKey, string>>;
 
 type SchoolsState =
@@ -156,6 +165,9 @@ export function PublishPendingStoreStep({
     if (!hasSelectedLocation) {
       next.location = pendingCopy.validation.locationRequired;
     }
+    if (!isPendingStoreLocationNoteReady(draft.locationNote)) {
+      next.locationNote = pendingCopy.validation.locationNoteRequired;
+    }
     return next;
   };
 
@@ -163,7 +175,7 @@ export function PublishPendingStoreStep({
     const nextErrors = validate();
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length === 0) {
-      onSubmit(draft);
+      onSubmit({ ...draft, locationNote: draft.locationNote.trim() });
     }
   };
 
@@ -320,12 +332,13 @@ export function PublishPendingStoreStep({
           ) : null}
         </section>
 
-        <FieldGroup label={pendingCopy.locationLabel}>
+        <FieldGroup error={errors.locationNote} label={pendingCopy.locationLabel}>
           <textarea
             className="min-h-16 w-full resize-none rounded-sy-md border border-sy-border bg-sy-bg-card px-3 py-2 text-[14px] leading-6 text-sy-text outline-none focus:border-sy-primary"
             maxLength={80}
             onChange={(event) => {
               onChange({ ...draft, locationNote: event.target.value });
+              clearError('locationNote');
             }}
             placeholder={pendingCopy.locationPlaceholder}
             value={draft.locationNote}
