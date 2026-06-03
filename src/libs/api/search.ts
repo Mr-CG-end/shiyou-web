@@ -36,7 +36,7 @@ type BackendSearchShopItem = {
   id: number;
   name: string;
   address: string;
-  avg_score: number;
+  avg_score: number | null;
   effective_review_count: number;
   avg_price: number | null;
 };
@@ -67,7 +67,7 @@ function isBackendSearchShopItem(value: unknown): value is BackendSearchShopItem
     typeof value.id === 'number' &&
     typeof value.name === 'string' &&
     typeof value.address === 'string' &&
-    typeof value.avg_score === 'number' &&
+    (value.avg_score === null || typeof value.avg_score === 'number') &&
     typeof value.effective_review_count === 'number' &&
     (value.avg_price === null || typeof value.avg_price === 'number')
   );
@@ -91,7 +91,7 @@ function mapSearchShopItem(item: BackendSearchShopItem): SearchShopResult {
     name: item.name,
     thumb: '',
     location: item.address,
-    rating: item.avg_score,
+    rating: item.avg_score ?? 0,
     reviewCount: item.effective_review_count,
     pricePerPerson: typeof item.avg_price === 'number' ? String(item.avg_price) : '',
   };

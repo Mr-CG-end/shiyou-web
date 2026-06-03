@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_STORE_DETAIL } from '@/content/mock/store-detail';
 import {
+  isBackendShopId,
   resolveStoreHeroImageUrl,
   resolveStoreReviewPaginationFooterState,
   parseStoreDetailSheet,
@@ -44,6 +45,22 @@ describe('parseStoreDetailSheet', () => {
   it('rejects unknown sheet keys', () => {
     expect(parseStoreDetailSheet('report')).toBeUndefined();
     expect(parseStoreDetailSheet()).toBeUndefined();
+  });
+});
+
+describe('isBackendShopId', () => {
+  it('keeps positive integer ids accepted by the backend shop detail API', () => {
+    expect(isBackendShopId('1')).toBe(true);
+    expect(isBackendShopId('6')).toBe(true);
+    expect(isBackendShopId('001')).toBe(true);
+  });
+
+  it('rejects old mock ids and non-integer path params before calling the backend', () => {
+    expect(isBackendShopId('shop-1')).toBe(false);
+    expect(isBackendShopId('store-retao')).toBe(false);
+    expect(isBackendShopId('1.5')).toBe(false);
+    expect(isBackendShopId('0')).toBe(false);
+    expect(isBackendShopId('-1')).toBe(false);
   });
 });
 

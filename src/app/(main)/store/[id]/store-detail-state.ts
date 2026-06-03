@@ -13,6 +13,14 @@ export type StoreDetailViewerRole = 'guest' | 'user';
 export type StoreDetailSheet = 'login';
 export type StoreReviewPaginationFooterState = 'idle' | 'loading' | 'error' | 'end';
 
+export function isBackendShopId(value: string): boolean {
+  if (!/^\d+$/.test(value)) {
+    return false;
+  }
+  const numericValue = Number(value);
+  return Number.isSafeInteger(numericValue) && numericValue > 0;
+}
+
 export function parseStoreDetailStatus(value?: string): StoreDetailStatus | undefined {
   if (
     value === 'loading' ||

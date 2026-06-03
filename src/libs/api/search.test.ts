@@ -346,6 +346,37 @@ describe('search API adapter', () => {
     expect(result.data.shops[0]?.pricePerPerson).toBe('');
   });
 
+  it('maps a null shop avg_score to zero instead of rejecting the shop tab', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          keyword: '食堂',
+          shop_tab: {
+            list: [{ ...backendShop, avg_score: null, effective_review_count: 0 }],
+            total: 1,
+            page: 1,
+            size: 20,
+            total_page: 1,
+          },
+        },
+      }),
+    );
+
+    const result = await getSearchResults({ keyword: '食堂', tab: 'shop' });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.data.tab !== 'shop') {
+      throw new Error('expected a shop tab result');
+    }
+    expect(result.data.shops[0]).toMatchObject({
+      id: '1',
+      rating: 0,
+      reviewCount: 0,
+    });
+  });
+
   it('returns an empty list when the backend returns no matches', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
