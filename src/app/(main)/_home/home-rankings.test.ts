@@ -3,7 +3,7 @@ import type { ReviewRankingItem, ShopRankingItem } from '@/types/ranking';
 import { mapReviewRankingToRankedReview, mapShopRankingToRankedStore } from './home-rankings';
 
 describe('mapShopRankingToRankedStore', () => {
-  it('extracts price digits, falls back to default thumb, and uses finalScore as rating', () => {
+  it('extracts price digits, falls back to the default store cover, and uses finalScore as rating', () => {
     const item: ShopRankingItem = {
       id: '6',
       rank: 1,
@@ -19,7 +19,7 @@ describe('mapShopRankingToRankedStore', () => {
       id: '6',
       rank: 1,
       name: '校门口奶茶店',
-      thumb: '',
+      thumb: '/assets/defaults/default-store-cover.webp',
       rating: 4.8,
       pricePerPerson: '20',
     });
@@ -59,7 +59,7 @@ describe('mapShopRankingToRankedStore', () => {
 });
 
 describe('mapReviewRankingToRankedReview', () => {
-  it('uses store name as title, content excerpt as description, and the default avatar', () => {
+  it('uses store name as title, content excerpt as description, and the review cover image', () => {
     const item: ReviewRankingItem = {
       id: '5',
       rank: 1,
@@ -80,7 +80,7 @@ describe('mapReviewRankingToRankedReview', () => {
       rank: 1,
       title: '工学部清真食堂',
       authorName: '用户8f9f42',
-      authorAvatar: 'http://img/r.webp',
+      coverImage: 'http://img/r.webp',
       description: '拉面真的太好吃了',
       likeCount: 145,
     });
@@ -102,5 +102,25 @@ describe('mapReviewRankingToRankedReview', () => {
     };
 
     expect(mapReviewRankingToRankedReview(item).authorName).toBe('匿名食友');
+  });
+
+  it('falls back to the default review cover when the ranking cover is missing', () => {
+    const item: ReviewRankingItem = {
+      id: '9',
+      rank: 2,
+      storeName: 's',
+      coverUrl: '',
+      finalScore: 1,
+      timeAgo: 't',
+      isVerified: false,
+      summary: 'x',
+      likes: 0,
+      comments: 0,
+      views: 0,
+    };
+
+    expect(mapReviewRankingToRankedReview(item).coverImage).toBe(
+      '/assets/defaults/default-review-cover.webp',
+    );
   });
 });

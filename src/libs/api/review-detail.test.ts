@@ -152,7 +152,7 @@ describe('getReviewDetail', () => {
     });
   });
 
-  it('keeps the default store card cover when no review image exists', async () => {
+  it('uses the default store cover when no review image exists', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -164,7 +164,10 @@ describe('getReviewDetail', () => {
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
-      data: { images: [], store: { coverUrl: '' } },
+      data: {
+        images: [],
+        store: { coverUrl: '/assets/defaults/default-store-cover.webp' },
+      },
     });
   });
 

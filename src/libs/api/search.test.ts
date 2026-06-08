@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSearchResults } from './search';
 
 const fetchMock = vi.fn<typeof fetch>();
-const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
+const DEFAULT_AUTHOR_AVATAR = '/assets/defaults/default-avatar.webp';
 
 const backendReview = {
   id: 5,

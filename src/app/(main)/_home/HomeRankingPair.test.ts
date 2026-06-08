@@ -11,7 +11,7 @@ const rankingData = vi.hoisted(() => ({
       rank: 1,
       title: '芝士奶盖好喝',
       authorName: '芝士奶盖好喝',
-      authorAvatar: '/assets/mock/mobile-home/avatars/avatar-review-bluehair.webp',
+      coverImage: '/assets/defaults/default-review-cover.webp',
       description: '学校隐藏的宝藏小店',
       likeCount: 862,
     },

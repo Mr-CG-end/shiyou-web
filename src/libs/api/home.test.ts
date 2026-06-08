@@ -3,7 +3,7 @@ import { homeRankedReviews, homeRankedStores } from '@/content/mock/mobile-home'
 import { getHomeSnapshot } from './home';
 
 const fetchMock = vi.fn<typeof fetch>();
-const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
+const DEFAULT_AUTHOR_AVATAR = '/assets/defaults/default-avatar.webp';
 
 const backendReview = {
   id: 2,
@@ -131,6 +131,7 @@ describe('home API adapter', () => {
             author: {
               name: '用户小红',
               avatar: '/assets/mock/mobile-home/avatars/avatar-author-girl.webp',
+              avatar: '/assets/defaults/default-avatar.webp',
             },
             publishedAt: '05-25 08:18',
             likeCount: 890,

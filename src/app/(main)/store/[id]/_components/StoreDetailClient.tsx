@@ -8,7 +8,7 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
-import { getStoreReviews } from '@/libs/api/store-detail';
+import { getStoreDetail, getStoreReviews } from '@/libs/api/store-detail';
 import { queryKeys } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
 import { GuestLoginSheet } from '../../../_components/GuestLoginSheet';
@@ -18,6 +18,7 @@ import type {
   StoreDetailViewerRole,
 } from '../store-detail-state';
 import {
+  resolveStoreDetailStatus,
   resolveStoreHeroImageUrl,
   resolveStoreReviewPaginationFooterState,
 } from '../store-detail-state';
@@ -62,6 +63,8 @@ export function StoreDetailClient({
     initialStatus !== 'error';
   const [pageStatus, setPageStatus] = useState<StoreDetailStatus>(initialStatus);
   const [sheet, setSheet] = useState<StoreDetailSheet | undefined>(initialSheet);
+  // 店铺详情主体。初始来自 SSR；SSR 直连后端失败时由客户端兜底重新拉取并就地覆盖。
+  const [detail, setDetail] = useState<StoreDetailData | undefined>(data);
 
   // 评价列表与分页相关状态
   const [reviews, setReviews] = useState<StoreDetailReviewItem[]>([]);
@@ -134,20 +137,45 @@ export function StoreDetailClient({
     [queryClient, storeId],
   );
 
+  // 客户端兜底：当 SSR 直连后端失败（pageStatus==='error'）时，浏览器侧经同源代理重新拉取店铺详情。
+  // 比整页刷新更可靠——刷新只会再次走失败的 SSR；客户端请求则能恢复首屏（与评价详情页行为对齐）。
+  const recoverStoreDetail = useCallback(async () => {
+    setPageStatus('loading');
+    const result = await getStoreDetail(storeId);
+    if (!result.ok) {
+      setPageStatus('error');
+      return;
+    }
+    if (result.data === null) {
+      setDetail(undefined);
+      setPageStatus('unavailable');
+      return;
+    }
+    setDetail(result.data);
+    setPageStatus(resolveStoreDetailStatus(result.data));
+    void loadReviews(1, true);
+  }, [storeId, loadReviews]);
+
+  // 父组件切换 URL 时同步 SSR 注入的详情，避免客户端旧值盖住新店铺数据。
+  useEffect(() => {
+    setDetail(data);
+  }, [data]);
+
   // initialStatus 由服务端 searchParams 与数据可用性共同决定。当父组件因切换 URL 而重新渲染时，
   // 这里的 useEffect 把状态对齐回服务端意图，避免客户端旧状态盖住新意图。
   useEffect(() => {
+    // SSR 取数失败时自动走一次客户端兜底拉取（由 recoverStoreDetail 内部接管 loading/恢复状态）。
+    if (initialStatus === 'error') {
+      void recoverStoreDetail();
+      return;
+    }
     setPageStatus(initialStatus);
-    if (
-      initialStatus !== 'unavailable' &&
-      initialStatus !== 'loading' &&
-      initialStatus !== 'error'
-    ) {
+    if (initialStatus !== 'unavailable' && initialStatus !== 'loading') {
       void loadReviews(1, true);
     } else {
       setIsInitialReviewsLoading(false);
     }
-  }, [initialStatus, storeId, loadReviews]);
+  }, [initialStatus, storeId, loadReviews, recoverStoreDetail]);
 
   // 触底加载 IntersectionObserver 监听
   useEffect(() => {
@@ -174,13 +202,13 @@ export function StoreDetailClient({
   const showShareAction = pageStatus !== 'unavailable';
   // 「共 N 条」用评价列表接口的 total（与列表项、触底翻页同源）；列表加载前先用店铺详情的有效评价数兜底。
   const totalReviewsCount =
-    pageStatus === 'empty_reviews' ? 0 : reviewsTotal || (data?.reviewsCount ?? 0);
-  const heroStore = data
+    pageStatus === 'empty_reviews' ? 0 : reviewsTotal || (detail?.reviewsCount ?? 0);
+  const heroStore = detail
     ? {
-        ...data,
+        ...detail,
         primaryImageUrl: resolveStoreHeroImageUrl({
-          hasPrimaryImage: data.hasPrimaryImage,
-          primaryImageUrl: data.primaryImageUrl,
+          hasPrimaryImage: detail.hasPrimaryImage,
+          primaryImageUrl: detail.primaryImageUrl,
           reviewImageUrls: reviews.flatMap((review) => review.images),
         }),
       }
@@ -191,14 +219,14 @@ export function StoreDetailClient({
   };
 
   const handleGoReview = () => {
-    if (!data) {
+    if (!detail) {
       return;
     }
     if (viewerRole === 'guest') {
       setSheet('login');
       return;
     }
-    router.push(`/publish?storeId=${data.id}`);
+    router.push(`/publish?storeId=${detail.id}`);
   };
 
   const handleLoginConfirm = () => {
@@ -206,15 +234,15 @@ export function StoreDetailClient({
   };
 
   const handleRetry = () => {
-    if (!data) {
-      window.location.reload();
+    if (!detail) {
+      void recoverStoreDetail();
       return;
     }
     void loadReviews(1, true);
   };
 
   const renderReviews = () => {
-    if (!data) {
+    if (!detail) {
       return null;
     }
     const reviewSectionCopy = copy.reviewSection;
@@ -234,7 +262,7 @@ export function StoreDetailClient({
       <>
         <ul className="mt-2 divide-y divide-sy-border">
           {reviews.map((review) => (
-            <StoreReviewCard key={review.id} review={review} storeName={data.name} />
+            <StoreReviewCard key={review.id} review={review} storeName={detail.name} />
           ))}
         </ul>
 
@@ -298,11 +326,11 @@ export function StoreDetailClient({
 
       {pageStatus === 'unavailable' ? <StoreDetailUnavailable /> : null}
 
-      {showStoreContent && data ? (
+      {showStoreContent && detail ? (
         <div className="pb-3">
-          <StoreHeroSummary onGoReview={handleGoReview} store={heroStore ?? data} />
-          <StoreScoreOverview scoreOverview={data.scoreOverview} />
-          <StoreInfoList info={data.info} />
+          <StoreHeroSummary onGoReview={handleGoReview} store={heroStore ?? detail} />
+          <StoreScoreOverview scoreOverview={detail.scoreOverview} />
+          <StoreInfoList info={detail.info} />
           <section className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-4 py-3 shadow-sy-sm">
             <StoreReviewToolbar totalReviewsCount={totalReviewsCount} />
             {renderReviews()}

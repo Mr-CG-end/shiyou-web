@@ -645,7 +645,7 @@ function makeRankedReview(id: string): RankedReview {
     rank: 1,
     title: '',
     authorName: '',
-    authorAvatar: '',
+    coverImage: '',
     description: '',
     likeCount: 0,
   };

@@ -2,7 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { appCopy } from '@/content/copy';
-import { DEFAULT_AUTHOR_AVATAR } from '@/libs/api/avatar';
 import { getReviewRankings, getShopRankings } from '@/libs/api/rankings';
 import { queryKeys } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
@@ -13,6 +12,8 @@ import type { ReviewRankingItem, ShopRankingItem } from '@/types/ranking';
 const HOME_RANKING_PREVIEW_SIZE = 3;
 // 评价热度榜子类型：1=全站热门，对应首页卡片跳转 of /rankings?type=review_hot.
 const HOME_REVIEW_RANKING_SUB_TYPE = 1;
+const DEFAULT_STORE_COVER = '/assets/defaults/default-store-cover.webp';
+const DEFAULT_REVIEW_COVER = '/assets/defaults/default-review-cover.webp';
 
 // perCapitaText 形如「20/人」，RankedStore.pricePerPerson 需要原始数字串交给 priceTemplate 包成「¥20/人」。
 function extractPriceDigits(text: string | undefined): string {
@@ -24,7 +25,7 @@ export function mapShopRankingToRankedStore(item: ShopRankingItem): RankedStore 
     id: item.id,
     rank: item.rank,
     name: item.name,
-    thumb: item.coverUrl.length > 0 ? item.coverUrl : '',
+    thumb: item.coverUrl.length > 0 ? item.coverUrl : DEFAULT_STORE_COVER,
     // 后端店铺评分榜的 score 即评分；ratingScore 缺省时用 finalScore 兜底。
     rating: item.ratingScore ?? item.finalScore,
     pricePerPerson: extractPriceDigits(item.perCapitaText),
@@ -37,8 +38,8 @@ export function mapReviewRankingToRankedReview(item: ReviewRankingItem): RankedR
     rank: item.rank,
     title: item.storeName,
     authorName: item.authorName ?? appCopy.homePage.feed.anonymousAuthor,
-    // 评价热度榜使用评价封面图，若为空则用默认头像兜底。
-    authorAvatar: item.coverUrl.length > 0 ? item.coverUrl : DEFAULT_AUTHOR_AVATAR,
+    // 评价热度榜使用评价封面图，若为空则用默认封面兜底。
+    coverImage: item.coverUrl.length > 0 ? item.coverUrl : DEFAULT_REVIEW_COVER,
     description: item.summary,
     likeCount: item.likes,
   };
