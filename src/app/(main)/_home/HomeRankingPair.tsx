@@ -72,7 +72,7 @@ function ReviewEntry(props: { item: RankedReview }) {
             className="object-cover"
             fill
             sizes="32px"
-            src={props.item.authorAvatar}
+            src={props.item.coverImage}
           />
         </div>
         <div className="min-w-0 flex-1">

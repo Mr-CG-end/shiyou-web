@@ -45,6 +45,7 @@ describe('getStoreDetail', () => {
       data: {
         id: '6',
         name: '校门口奶茶店',
+        primaryImageUrl: '/assets/defaults/default-store-cover.webp',
         scopeLabel: '校外',
       },
     });

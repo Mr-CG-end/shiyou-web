@@ -162,13 +162,13 @@ describe('resolveStoreHeroImageUrl', () => {
     ).toBe('http://img/review.webp');
   });
 
-  it('keeps the original fallback when there is no usable review image', () => {
+  it('falls back to the default store cover when there is no usable review image', () => {
     expect(
       resolveStoreHeroImageUrl({
         hasPrimaryImage: false,
         primaryImageUrl: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
         reviewImageUrls: [],
       }),
-    ).toBe('/assets/mock/mobile-home/stores/store-retao-canteen.webp');
+    ).toBe('/assets/defaults/default-store-cover.webp');
   });
 });

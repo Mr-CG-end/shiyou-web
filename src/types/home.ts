@@ -22,7 +22,7 @@ export type RankedReview = {
   rank: number;
   title: string;
   authorName: string;
-  authorAvatar: string;
+  coverImage: string;
   description: string;
   likeCount: number;
 };

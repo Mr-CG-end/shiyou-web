@@ -1,4 +1,4 @@
-import { ChevronRight, Flame, Star } from 'lucide-react';
+import { ChevronRight, Flame, ImageOff, Star } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { appCopy } from '@/content/copy';
@@ -22,14 +22,18 @@ export function ShopRankingCard({ shop }: ShopRankingCardProps) {
     >
       <RankBadge rank={shop.rank} />
 
-      <div className="relative h-[76px] w-[76px] shrink-0 overflow-hidden rounded-sy-md bg-sy-border">
-        <Image
-          alt={copy.shopCoverAltTemplate(shop.name)}
-          className="object-cover"
-          fill
-          sizes="76px"
-          src={shop.coverUrl}
-        />
+      <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-sy-md bg-sy-border">
+        {shop.coverUrl ? (
+          <Image
+            alt={copy.shopCoverAltTemplate(shop.name)}
+            className="object-cover"
+            fill
+            sizes="76px"
+            src={shop.coverUrl}
+          />
+        ) : (
+          <ImageOff className="size-5 text-sy-text-placeholder opacity-60" strokeWidth={1.5} />
+        )}
       </div>
 
       <div className="min-w-0 flex-1">
