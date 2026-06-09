@@ -211,6 +211,21 @@ describe('home API adapter', () => {
     });
   });
 
+  it('sends schoolId for the home school context without sending school names', async () => {
+    fetchMock.mockResolvedValueOnce(backendReviewsResponse());
+
+    await getHomeSnapshot({ schoolId: 4, page: 1, pageSize: 20 });
+
+    const requestUrl = requestUrlAt();
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      page: '1',
+      size: '20',
+      schoolId: '4',
+    });
+    expect(requestUrl.search).not.toContain('schoolName');
+    expect(requestUrl.search).not.toContain('school_id');
+  });
+
   it('accepts current backend reviews when tags or images are omitted', async () => {
     const reviewWithoutOptionalFields = {
       ...backendReview,

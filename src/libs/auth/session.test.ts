@@ -151,4 +151,69 @@ describe('session helpers', () => {
 
     expect(refreshAuthTokenMock).toHaveBeenCalledTimes(1);
   });
+
+  it('silently refreshes the cached session before the access token expires', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-08T08:00:00.000Z'));
+
+      refreshAuthTokenMock.mockResolvedValue({
+        ok: true,
+        data: {
+          token: 'mock.access.refreshed',
+          accessTokenExpire: 900,
+        },
+      });
+
+      setSession({
+        token: 'mock.access.original',
+        accessTokenExpire: 900,
+        issuedAt: Date.now(),
+      });
+
+      await vi.advanceTimersByTimeAsync(839_999);
+      expect(refreshAuthTokenMock).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(refreshAuthTokenMock).toHaveBeenCalledWith({});
+      expect(getSession()).toEqual({
+        token: 'mock.access.refreshed',
+        accessTokenExpire: 900,
+        issuedAt: expect.any(Number),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('notifies subscribers when a scheduled refresh expires the session', async () => {
+    vi.useFakeTimers();
+    const listener = vi.fn();
+    const unsubscribe = subscribeSessionClear(listener);
+    try {
+      vi.setSystemTime(new Date('2026-06-08T08:00:00.000Z'));
+      refreshAuthTokenMock.mockResolvedValue({
+        ok: false,
+        error: {
+          code: 'network_error',
+          message: '登录身份已过期',
+        },
+      });
+
+      setSession({
+        token: 'mock.access.original',
+        accessTokenExpire: 900,
+        issuedAt: Date.now(),
+      });
+
+      await vi.advanceTimersByTimeAsync(840_000);
+
+      expect(getSession()).toBeNull();
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+      vi.useRealTimers();
+    }
+  });
 });

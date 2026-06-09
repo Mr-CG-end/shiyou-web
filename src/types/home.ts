@@ -4,7 +4,7 @@
  * 本模块为首页快照、榜单、信息流、定位状态与分页的「单一事实来源」。`HomePageClient`
  * 与 `getHomeSnapshot` adapter 必须共享下列类型，不允许在调用方再次声明等价形状或扩展字段。
  *
- * 边界约束：本模块仅承载「用户自身定位」相关的类型，不引入与校园归属相关的字段或回执。
+ * 边界约束：本模块承载首页请求所需的用户定位、当前学校、分类与分页字段。
  */
 
 export type RankedStore = {
@@ -101,6 +101,8 @@ export type HomeSnapshotQuery = {
   latitude?: number;
   /** 必须为有限 `number`;否则视为缺失,在 body 中省略。 */
   longitude?: number;
+  /** 当前学校 ID。必须是正整数;否则视为缺失,在 query 中省略。 */
+  schoolId?: number;
   /** 首页筛选状态。非 `overall` 分类会映射为后端 `internal_shop_type` 查询参数。 */
   dishCategory?: ReviewCategoryKey;
   /** 必须是 `Number.isInteger(page) && page >= 1` 的整数;否则使用默认值 `1`。 */

@@ -2,11 +2,18 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { Toast } from 'antd-mobile';
-import { createContext, useContext, useEffect, useReducer, useRef } from 'react';
+import { createContext, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getHomeSnapshot } from '@/libs/api/home';
+import { getNearestSchool } from '@/libs/api/school';
+import type { SchoolOption } from '@/libs/api/school';
 import { queryKeys } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
+import {
+  readCurrentSchoolPreference,
+  saveCurrentSchoolPreference,
+} from '@/libs/school/current-school';
+import type { CurrentSchoolPreference } from '@/libs/school/current-school';
 import type { AuthApiResult } from '@/types/auth';
 import type {
   HomeSnapshotResponse,
@@ -29,20 +36,29 @@ type RefreshOptions = {
   silent?: boolean;
 };
 
+type SchoolSelectionResult = { ok: true } | { ok: false; message: string };
+
 type HomeDataContextValue = {
   activeCategory: ReviewCategoryKey;
+  currentSchool: CurrentSchoolPreference | null;
   errorMessage: string | null;
   feedItems: ReviewFeedItem[];
   hasMore: boolean;
+  isApplyingSchool: boolean;
   isInitialLoading: boolean;
   isLoadingMore: boolean;
+  isLocationSheetOpen: boolean;
   isRefreshing: boolean;
   location: HomeLocationState;
   rankedReviews: RankedReview[];
   rankedStores: RankedStore[];
+  closeLocationSheet: () => void;
   loadMore: () => void;
-  refreshWithLocation: (options?: RefreshOptions) => Promise<void>;
+  openLocationSheet: () => void;
+  refreshCurrentSchool: (options?: RefreshOptions) => Promise<void>;
   retryFeed: () => void;
+  selectManualSchool: (school: SchoolOption) => Promise<SchoolSelectionResult>;
+  selectNearestSchool: () => Promise<SchoolSelectionResult>;
   setActiveCategory: (category: ReviewCategoryKey) => void;
 };
 
@@ -65,7 +81,17 @@ function selectHomeDataView(
   state: HomePageState,
 ): Omit<
   HomeDataContextValue,
-  'loadMore' | 'refreshWithLocation' | 'retryFeed' | 'setActiveCategory'
+  | 'closeLocationSheet'
+  | 'currentSchool'
+  | 'isApplyingSchool'
+  | 'isLocationSheetOpen'
+  | 'loadMore'
+  | 'openLocationSheet'
+  | 'refreshCurrentSchool'
+  | 'retryFeed'
+  | 'selectManualSchool'
+  | 'selectNearestSchool'
+  | 'setActiveCategory'
 > {
   return {
     activeCategory: state.category,
@@ -206,29 +232,39 @@ function dispatchSuccessOrFailure(
 export function HomeDataProvider(props: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(homePageReducer, initialHomePageState);
+  const [currentSchool, setCurrentSchool] = useState<CurrentSchoolPreference | null>(null);
+  const [isLocationSheetOpen, setLocationSheetOpen] = useState(false);
+  const [isApplyingSchool, setApplyingSchool] = useState(false);
 
   // reducer 切片在异步流程中的最新值。每次 render 都会同步刷新到当前 state;
   // `startFlow` 在派发 Start 动作时也会用预演结果同步推进,以保证同一 microtask 内
   // 连续调用读到的都是最新切片。
   const stateRef = useRef<HomePageState>(state);
   stateRef.current = state;
+  const currentSchoolRef = useRef<CurrentSchoolPreference | null>(currentSchool);
 
   // token 由调用方先抢占再 dispatch,避免在 React 批处理下重复使用同一 token。
   const tokenCounterRef = useRef<number>(state.inFlightToken);
 
+  const applyCurrentSchoolPreference = (preference: CurrentSchoolPreference): void => {
+    currentSchoolRef.current = preference;
+    setCurrentSchool(preference);
+    if (typeof window !== 'undefined') {
+      saveCurrentSchoolPreference(window.localStorage, preference);
+    }
+  };
+
   /**
-   * 触发一次快照请求并把结果折叠回 reducer。`refreshLocation === true` 时,先派发
-   * Start(此时主状态切到 refreshing / loading),再尝试拿到新的定位结果;无论定位
-   * 成功与否,都使用 Property 16 决定的兜底坐标继续请求。
+   * 触发一次快照请求并把结果折叠回 reducer。
    * @param args 包含数据流类型、目标分类、页码与是否重定位等参数。
-   * @returns `args.refreshLocation === true` 时的本次定位结果;不重定位或被守卫拒绝时为 `null`。
    */
   const runSnapshot = async (args: {
     flow: SnapshotFlow;
     category: ReviewCategoryKey;
     page: number;
-    refreshLocation: boolean;
-  }): Promise<HomeLocationState | null> => {
+    currentSchoolId?: number | null;
+    locationResult?: HomeLocationState;
+  }): Promise<void> => {
     const { accepted, token } = startFlow(
       args.flow,
       args.category,
@@ -237,28 +273,13 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
       dispatch,
     );
     if (!accepted) {
-      return null;
-    }
-
-    let locationResult: HomeLocationState | undefined;
-    if (args.refreshLocation) {
-      // 进入 locating,但保留 lastKnownLocation 作为兜底。
-      dispatch({
-        type: 'locationStatusChange',
-        status: 'locating',
-        coordinates: stateRef.current.lastKnownLocation,
-      });
-      locationResult = await requestLocation();
-      dispatch({
-        type: 'locationStatusChange',
-        status: locationResult.status,
-        coordinates: locationResult.coordinates,
-      });
+      return;
     }
 
     const snapshotQuery = buildHomeSnapshotQuery({
-      locationResult,
+      locationResult: args.locationResult,
       lastKnownLocation: stateRef.current.lastKnownLocation,
+      currentSchoolId: args.currentSchoolId,
       category: args.category,
       page: args.page,
       pageSize: HOME_FEED_PAGE_SIZE,
@@ -274,41 +295,156 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
 
     // reducer 内部仍会用 token 自查;这里早返回只是减少冗余 dispatch。
     if (stateRef.current.inFlightToken !== token) {
-      return locationResult ?? null;
+      return;
     }
 
     dispatchSuccessOrFailure(args.flow, token, result, dispatch);
-    return locationResult ?? null;
+  };
+  const runSnapshotRef = useRef(runSnapshot);
+  runSnapshotRef.current = runSnapshot;
+
+  const locateNearestSchoolPreference = async (): Promise<
+    | { ok: true; locationResult: HomeLocationState; preference: CurrentSchoolPreference }
+    | { ok: false; locationResult: HomeLocationState; message: string }
+  > => {
+    dispatch({
+      type: 'locationStatusChange',
+      status: 'locating',
+      coordinates: stateRef.current.lastKnownLocation,
+    });
+    const locationResult = await requestLocation();
+    dispatch({
+      type: 'locationStatusChange',
+      status: locationResult.status,
+      coordinates: locationResult.coordinates,
+    });
+    if (locationResult.status === 'located') {
+      const coords = locationResult.coordinates;
+      if (coords) {
+        const nearest = await getNearestSchool({
+          lng: coords.longitude,
+          lat: coords.latitude,
+        });
+        if (nearest.ok) {
+          return {
+            ok: true,
+            locationResult,
+            preference: {
+              mode: 'auto',
+              schoolId: nearest.data.schoolId,
+              schoolName: nearest.data.name,
+              campusName: nearest.data.campusName,
+              updatedAt: Date.now(),
+            },
+          };
+        }
+      }
+    }
+    return {
+      ok: false,
+      locationResult,
+      message:
+        locationResult.status === 'denied'
+          ? appCopy.homePage.location.refreshDenied
+          : appCopy.homePage.location.nearestSchoolFailed,
+    };
   };
 
-  const refreshWithLocation = async (options: RefreshOptions = {}): Promise<void> => {
-    const locationResult = await runSnapshot({
+  const refreshCurrentSchool = async (options: RefreshOptions = {}): Promise<void> => {
+    const preference = currentSchoolRef.current;
+    if (!preference) {
+      setLocationSheetOpen(true);
+      return;
+    }
+    if (preference.mode === 'manual') {
+      await runSnapshot({
+        flow: 'refresh',
+        category: stateRef.current.category,
+        page: 1,
+        currentSchoolId: preference.schoolId,
+      });
+      return;
+    }
+
+    const nearest = await locateNearestSchoolPreference();
+    if (nearest.ok) {
+      applyCurrentSchoolPreference(nearest.preference);
+      await runSnapshot({
+        flow: 'refresh',
+        category: stateRef.current.category,
+        page: 1,
+        currentSchoolId: nearest.preference.schoolId,
+        locationResult: nearest.locationResult,
+      });
+      if (!options.silent) {
+        Toast.show({ content: appCopy.homePage.location.refreshSuccess });
+      }
+      return;
+    }
+
+    await runSnapshot({
       flow: 'refresh',
       category: stateRef.current.category,
       page: 1,
-      refreshLocation: true,
+      currentSchoolId: preference.schoolId,
+      locationResult: nearest.locationResult,
     });
-    if (options.silent || locationResult === null) {
-      return;
+    if (!options.silent) {
+      Toast.show({ content: nearest.message });
     }
-    if (locationResult.status === 'located') {
-      Toast.show({ content: appCopy.homePage.location.refreshSuccess });
-      return;
+  };
+
+  const selectNearestSchool = async (): Promise<SchoolSelectionResult> => {
+    setApplyingSchool(true);
+    try {
+      const nearest = await locateNearestSchoolPreference();
+      if (!nearest.ok) {
+        return { ok: false, message: nearest.message };
+      }
+      applyCurrentSchoolPreference(nearest.preference);
+      await runSnapshot({
+        flow: 'refresh',
+        category: stateRef.current.category,
+        page: 1,
+        currentSchoolId: nearest.preference.schoolId,
+        locationResult: nearest.locationResult,
+      });
+      setLocationSheetOpen(false);
+      return { ok: true };
+    } finally {
+      setApplyingSchool(false);
     }
-    Toast.show({
-      content:
-        locationResult.status === 'denied'
-          ? appCopy.homePage.location.refreshDenied
-          : appCopy.homePage.location.refreshFailed,
+  };
+
+  const selectManualSchool = async (school: SchoolOption): Promise<SchoolSelectionResult> => {
+    const preference: CurrentSchoolPreference = {
+      mode: 'manual',
+      schoolId: school.id,
+      schoolName: school.name,
+      updatedAt: Date.now(),
+    };
+    applyCurrentSchoolPreference(preference);
+    await runSnapshot({
+      flow: 'refresh',
+      category: stateRef.current.category,
+      page: 1,
+      currentSchoolId: school.id,
     });
+    setLocationSheetOpen(false);
+    return { ok: true };
   };
 
   const retryFeed = (): void => {
-    void runSnapshot({
+    const preference = currentSchoolRef.current;
+    if (!preference) {
+      setLocationSheetOpen(true);
+      return;
+    }
+    void runSnapshotRef.current({
       flow: 'load',
       category: stateRef.current.category,
       page: 1,
-      refreshLocation: false,
+      currentSchoolId: preference.schoolId,
     });
   };
 
@@ -320,7 +456,7 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
       flow: 'loadMore',
       category: stateRef.current.category,
       page: stateRef.current.pagination.page + 1,
-      refreshLocation: false,
+      currentSchoolId: currentSchoolRef.current?.schoolId,
     });
   };
 
@@ -332,23 +468,47 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
       flow: 'category',
       category,
       page: 1,
-      refreshLocation: false,
+      currentSchoolId: currentSchoolRef.current?.schoolId,
     });
   };
 
   useEffect(() => {
-    void refreshWithLocation({ silent: true });
-    // 仅在挂载时触发一次首屏定位 + 首屏请求;后续刷新由用户交互驱动。
-    // refreshWithLocation 通过 ref 读取最新状态,无需纳入依赖数组。
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const preference = readCurrentSchoolPreference(window.localStorage);
+    if (!preference) {
+      setLocationSheetOpen(true);
+      return;
+    }
+    currentSchoolRef.current = preference;
+    setCurrentSchool(preference);
+    void runSnapshotRef.current({
+      flow: 'load',
+      category: stateRef.current.category,
+      page: 1,
+      currentSchoolId: preference.schoolId,
+    });
   }, []);
 
   return (
     <HomeDataContext
       value={{
         ...selectHomeDataView(state),
+        currentSchool,
+        isApplyingSchool,
+        isLocationSheetOpen,
+        closeLocationSheet: () => {
+          setLocationSheetOpen(false);
+        },
         loadMore,
-        refreshWithLocation,
+        openLocationSheet: () => {
+          setLocationSheetOpen(true);
+        },
+        refreshCurrentSchool,
         retryFeed,
+        selectManualSchool,
+        selectNearestSchool,
         setActiveCategory,
       }}
     >

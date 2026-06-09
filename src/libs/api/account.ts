@@ -6,7 +6,7 @@ import { getBackendJson, postBackendJson } from './client';
 import type { BackendApiEnvelope } from './client';
 
 type SmsScene = 'reset_pwd' | 'change_phone';
-type EmailScene = 'reset_pwd' | 'bind_email';
+type EmailScene = 'reset_pwd' | 'bind_email' | 'find_phone';
 
 const ACCOUNT_INFO_ENDPOINT = '/api/v1/users/account_info';
 const LOGOUT_ENDPOINT = '/api/v1/auth/logout';

@@ -70,6 +70,12 @@ export type LoginByPasswordResponse = {
   session: AuthSession;
 };
 
+export type ChangePhoneByEmailRequest = {
+  email: string;
+  newPhone: string;
+  code: string;
+};
+
 export type CaptchaScene = 'login_sms' | 'login_password' | 'reset_pwd' | 'change_phone';
 
 export type RequestCaptchaChallengeRequest = {

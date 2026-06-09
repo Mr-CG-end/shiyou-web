@@ -7,6 +7,7 @@ import { HomeBrandHeader } from './HomeBrandHeader';
 import { HomeDataProvider, useHomeData } from './HomeDataContext';
 import { HomeFeedSection } from './HomeFeedSection';
 import { HomeGuideBanners } from './HomeGuideBanners';
+import { HomeLocationSheet } from './HomeLocationSheet';
 import { HomeRankingPair } from './HomeRankingPair';
 import { HomeSearchBar } from './HomeSearchBar';
 
@@ -37,16 +38,21 @@ function selectLocationStatusCopy(status: HomeLocationStatus): string {
 }
 
 function HomePullToRefreshFrame(props: { children: React.ReactNode }) {
-  const { location, refreshWithLocation } = useHomeData();
+  const { currentSchool, location, refreshCurrentSchool } = useHomeData();
   const copy = appCopy.homePage.pullToRefresh;
+  const locationCopy = appCopy.homePage.location;
 
   return (
     <PullToRefresh
       onRefresh={async () => {
-        await refreshWithLocation();
+        await refreshCurrentSchool();
       }}
       renderText={(status) => (
-        <span className="text-xs text-sy-text-secondary">{copy[status]}</span>
+        <span className="text-xs text-sy-text-secondary">
+          {status === 'refreshing' && currentSchool?.mode === 'manual'
+            ? locationCopy.manualRefreshText
+            : copy[status]}
+        </span>
       )}
     >
       {/*
@@ -78,6 +84,7 @@ export function HomePageClient() {
           <HomeGuideBanners />
           <HomeFeedSection />
         </div>
+        <HomeLocationSheet />
       </HomePullToRefreshFrame>
     </HomeDataProvider>
   );
