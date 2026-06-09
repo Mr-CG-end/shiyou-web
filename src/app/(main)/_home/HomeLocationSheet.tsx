@@ -1,8 +1,8 @@
 'use client';
 
 import { Popup } from 'antd-mobile';
-import { LocateFixed, MapPin, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { Check, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getSchools } from '@/libs/api/school';
 import type { SchoolOption } from '@/libs/api/school';
@@ -23,6 +23,7 @@ function noopCleanup(): void {
 export function HomeLocationSheet() {
   const {
     closeLocationSheet,
+    currentSchool,
     isApplyingSchool,
     isLocationSheetOpen,
     selectManualSchool,
@@ -33,6 +34,35 @@ export function HomeLocationSheet() {
   const [schools, setSchools] = useState<SchoolsState>({ status: 'idle' });
   const [retryToken, setRetryToken] = useState(0);
   const [selectionError, setSelectionError] = useState('');
+  const [searchKeyword, setSearchKeyword] = useState('');
+
+  useEffect(() => {
+    if (isLocationSheetOpen) {
+      setSearchKeyword('');
+    }
+  }, [isLocationSheetOpen]);
+
+  const displayedSchools = useMemo(() => {
+    if (schools.status !== 'success') {
+      return [];
+    }
+
+    const uniqueSchools: SchoolOption[] = [];
+    const seenNames = new Set<string>();
+    for (const school of schools.schools) {
+      if (!seenNames.has(school.name)) {
+        seenNames.add(school.name);
+        uniqueSchools.push(school);
+      }
+    }
+
+    if (!searchKeyword.trim()) {
+      return uniqueSchools;
+    }
+
+    const lowerKeyword = searchKeyword.toLowerCase();
+    return uniqueSchools.filter((school) => school.name.toLowerCase().includes(lowerKeyword));
+  }, [schools, searchKeyword]);
 
   useEffect(() => {
     if (!isLocationSheetOpen) {
@@ -77,7 +107,7 @@ export function HomeLocationSheet() {
       <section
         aria-describedby={descriptionId}
         aria-labelledby={titleId}
-        className="mx-auto flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-t-sy-xl bg-sy-bg-card pt-5 pb-[calc(18px+env(safe-area-inset-bottom))] shadow-sy-lg"
+        className="mx-auto flex h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-t-sy-xl bg-sy-bg-card pt-5 pb-[calc(18px+env(safe-area-inset-bottom))] shadow-sy-lg"
       >
         <div className="flex items-start justify-between gap-3 px-5">
           <div>
@@ -122,49 +152,99 @@ export function HomeLocationSheet() {
           ) : null}
         </div>
 
-        <div className="mt-5 flex-1 overflow-y-auto px-5">
-          <h3 className="mb-3 text-[13px] font-semibold text-sy-text">{copy.manualSectionTitle}</h3>
-          {schools.status === 'loading' || schools.status === 'idle' ? (
-            <div className="rounded-sy-lg bg-sy-bg p-4 text-center text-[13px] text-sy-text-secondary">
-              {copy.schoolListLoading}
+        <div className="mt-5 flex min-h-0 flex-1 flex-col overflow-hidden px-5">
+          <div className="mb-3 shrink-0">
+            <h3 className="text-[13px] font-semibold text-sy-text">{copy.manualSectionTitle}</h3>
+            <div className="relative mt-2">
+              <Search
+                aria-hidden="true"
+                className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-sy-text-placeholder"
+                strokeWidth={2}
+              />
+              <input
+                className="h-9 w-full rounded-sy-full bg-sy-bg pr-4 pl-9 text-[13px] text-sy-text ring-1 ring-sy-border transition-shadow outline-none placeholder:text-sy-text-placeholder focus:ring-sy-primary/50 disabled:opacity-50"
+                disabled={schools.status !== 'success'}
+                onChange={(e) => {
+                  setSearchKeyword(e.target.value);
+                }}
+                placeholder={copy.manualSearchPlaceholder}
+                type="text"
+                value={searchKeyword}
+              />
             </div>
-          ) : null}
-          {schools.status === 'error' ? (
-            <button
-              className="w-full rounded-sy-lg bg-sy-bg p-4 text-center text-[13px] text-sy-error ring-1 ring-sy-border"
-              onClick={() => {
-                setRetryToken((token) => token + 1);
-              }}
-              type="button"
-            >
-              {copy.schoolListError}
-            </button>
-          ) : null}
-          {schools.status === 'success' ? (
-            <ul className="space-y-2">
-              {schools.schools.map((school) => (
-                <li key={school.id}>
-                  <button
-                    className="flex w-full items-center gap-3 rounded-sy-lg bg-sy-bg p-3 text-left ring-1 ring-sy-border transition-colors active:bg-sy-primary-light disabled:opacity-70"
-                    disabled={isApplyingSchool}
-                    onClick={() => {
-                      void handleManualSelect(school);
-                    }}
-                    type="button"
-                  >
-                    <MapPin
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-sy-primary"
-                      strokeWidth={1.8}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-sy-text">
-                      {school.name}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          </div>
+
+          <div className="flex-1 overflow-y-auto pb-4">
+            {schools.status === 'loading' || schools.status === 'idle' ? (
+              <ul className="space-y-2">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <li key={i}>
+                    <div className="flex w-full items-center gap-3 rounded-sy-lg bg-sy-bg p-2.5 ring-1 ring-sy-border">
+                      <div className="size-4 shrink-0 animate-pulse rounded-sy-full bg-sy-border" />
+                      <div className="h-5 w-2/3 animate-pulse rounded-sy-md bg-sy-border" />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {schools.status === 'error' ? (
+              <button
+                className="w-full rounded-sy-lg bg-sy-bg p-4 text-center text-[13px] text-sy-error ring-1 ring-sy-border"
+                onClick={() => {
+                  setRetryToken((token) => token + 1);
+                }}
+                type="button"
+              >
+                {copy.schoolListError}
+              </button>
+            ) : null}
+            {schools.status === 'success' && displayedSchools.length > 0 ? (
+              <ul className="space-y-2">
+                {displayedSchools.map((school) => {
+                  const isActive = currentSchool?.schoolId === school.id;
+                  return (
+                    <li key={school.id}>
+                      <button
+                        className={`flex w-full items-center gap-3 rounded-sy-lg p-2.5 text-left ring-1 transition-colors disabled:opacity-70 ${
+                          isActive
+                            ? 'bg-sy-primary-light/30 text-sy-primary ring-sy-primary/40'
+                            : 'bg-sy-bg text-sy-text ring-sy-border active:bg-sy-primary-light'
+                        }`}
+                        disabled={isApplyingSchool}
+                        onClick={() => {
+                          void handleManualSelect(school);
+                        }}
+                        type="button"
+                      >
+                        <MapPin
+                          aria-hidden="true"
+                          className={`size-4 shrink-0 ${isActive ? 'text-sy-primary' : 'text-sy-text-secondary'}`}
+                          strokeWidth={1.8}
+                        />
+                        <span
+                          className={`min-w-0 flex-1 truncate text-[14px] ${isActive ? 'font-semibold' : 'font-medium'}`}
+                        >
+                          {school.name}
+                        </span>
+                        {isActive ? (
+                          <Check
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-sy-primary"
+                            strokeWidth={2}
+                          />
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {schools.status === 'success' && displayedSchools.length === 0 ? (
+              <div className="rounded-sy-lg bg-sy-bg p-6 text-center text-[13px] text-sy-text-secondary">
+                {copy.manualSearchEmpty}
+              </div>
+            ) : null}
+          </div>
         </div>
       </section>
     </Popup>
