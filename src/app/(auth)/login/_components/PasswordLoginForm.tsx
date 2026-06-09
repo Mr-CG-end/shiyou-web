@@ -1,6 +1,7 @@
 'use client';
 
 import { Eye, EyeOff, Loader2, Phone, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { SyFormError } from '@/components/ui/SyFormError';
 import { appCopy } from '@/content/copy';
 import { AccountBannedDialog } from './AccountBannedDialog';
@@ -118,15 +119,23 @@ export function PasswordLoginForm(props: {
           : appCopy.authPage.passwordForm.submit}
       </button>
 
-      <p className="text-center text-xs text-sy-text-secondary">
-        <span>{appCopy.authPage.passwordForm.forgotPassword}</span>
+      <p className="flex items-center justify-center gap-2 text-xs text-sy-text-secondary">
         <button
-          className="ml-1 font-medium text-sy-primary transition-colors hover:text-sy-primary-hover"
+          className="font-medium text-sy-primary transition-colors hover:text-sy-primary-hover"
           onClick={props.onForgotPassword}
           type="button"
         >
-          {appCopy.authPage.passwordForm.forgotPasswordLink}
+          {appCopy.authPage.passwordForm.forgotPassword}
         </button>
+        <span aria-hidden="true" className="text-sy-border">
+          |
+        </span>
+        <Link
+          className="font-medium text-sy-primary transition-colors hover:text-sy-primary-hover"
+          href="/login/recover-account"
+        >
+          {appCopy.authPage.accountRecovery.entry}
+        </Link>
       </p>
 
       <CaptchaDialog

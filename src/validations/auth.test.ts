@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canSendRecoverAccountCode,
   canSendVerificationCode,
   canSubmitPasswordLogin,
   canSubmitPhoneCodeLogin,
+  canSubmitRecoverAccount,
   codeSchema,
   isValidCode,
   isValidPhone,
@@ -110,6 +112,25 @@ describe('sanitizeCode', () => {
 });
 
 describe('auth form availability rules', () => {
+  it('allows sending a recovery email code only while the form is idle', () => {
+    expect(
+      canSendRecoverAccountCode({
+        email: 'student@qq.com',
+        countdown: 0,
+        isSendingCode: false,
+        isSubmitting: false,
+      }),
+    ).toBe(true);
+    expect(
+      canSendRecoverAccountCode({
+        email: 'student@qq.com',
+        countdown: 0,
+        isSendingCode: false,
+        isSubmitting: true,
+      }),
+    ).toBe(false);
+  });
+
   it('allows sending a verification code only for a valid idle phone field', () => {
     expect(
       canSendVerificationCode({
@@ -208,5 +229,76 @@ describe('auth form availability rules', () => {
         isSubmitting: false,
       }),
     ).toBe(true);
+  });
+
+  it('allows account recovery only when email, new phone, and code are present', () => {
+    expect(
+      canSubmitRecoverAccount({
+        email: 'student@qq.com',
+        newPhone: '17656192728',
+        code: '123456',
+        isSubmitting: false,
+      }),
+    ).toBe(true);
+
+    expect(
+      canSubmitRecoverAccount({
+        email: '',
+        newPhone: '17656192728',
+        code: '123456',
+        isSubmitting: false,
+      }),
+    ).toBe(false);
+    expect(
+      canSubmitRecoverAccount({
+        email: 'student@qq.com',
+        newPhone: '',
+        code: '123456',
+        isSubmitting: false,
+      }),
+    ).toBe(false);
+    expect(
+      canSubmitRecoverAccount({
+        email: 'student@qq.com',
+        newPhone: '17656192728',
+        code: '',
+        isSubmitting: false,
+      }),
+    ).toBe(false);
+    expect(
+      canSubmitRecoverAccount({
+        email: 'student@qq.com',
+        newPhone: '17656192728',
+        code: '123456',
+        isSubmitting: true,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps account recovery disabled while any field has an invalid format', () => {
+    expect(
+      canSubmitRecoverAccount({
+        email: 'student',
+        newPhone: '17656192728',
+        code: '123456',
+        isSubmitting: false,
+      }),
+    ).toBe(false);
+    expect(
+      canSubmitRecoverAccount({
+        email: 'student@qq.com',
+        newPhone: '123',
+        code: '123456',
+        isSubmitting: false,
+      }),
+    ).toBe(false);
+    expect(
+      canSubmitRecoverAccount({
+        email: 'student@qq.com',
+        newPhone: '17656192728',
+        code: '123',
+        isSubmitting: false,
+      }),
+    ).toBe(false);
   });
 });

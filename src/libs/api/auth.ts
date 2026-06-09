@@ -2,6 +2,7 @@ import { getAuthDeviceId } from '@/libs/auth/device';
 import type {
   AuthApiResult,
   AuthError,
+  ChangePhoneByEmailRequest,
   LoginByCodeRequest,
   LoginByCodeResponse,
   LoginByPasswordRequest,
@@ -204,6 +205,18 @@ export async function loginByPassword(
   });
 
   return mapBackendResult(result, mapBackendTokenToSession);
+}
+
+export async function changePhoneByEmail(
+  payload: ChangePhoneByEmailRequest,
+): Promise<AuthApiResult<true>> {
+  const result = await postBackendJson<unknown>('/api/v1/auth/change_phone_by_email', {
+    email: payload.email,
+    new_phone: payload.newPhone,
+    code: payload.code,
+  });
+
+  return mapBackendResult(result, () => true);
 }
 
 export async function requestCaptchaChallenge(

@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { isValidEmail } from './account';
 
 const PHONE_PATTERN = /^1[3-9]\d{9}$/;
 const CODE_PATTERN = /^\d{6}$/;
@@ -56,6 +57,20 @@ export function canSendVerificationCode(input: {
   return isValidPhone(input.phone) && input.countdown === 0 && !input.isSendingCode;
 }
 
+export function canSendRecoverAccountCode(input: {
+  email: string;
+  countdown: number;
+  isSendingCode: boolean;
+  isSubmitting: boolean;
+}): boolean {
+  return (
+    isValidEmail(input.email) &&
+    input.countdown === 0 &&
+    !input.isSendingCode &&
+    !input.isSubmitting
+  );
+}
+
 export function canSubmitPhoneCodeLogin(input: {
   phone: string;
   code: string;
@@ -70,4 +85,18 @@ export function canSubmitPasswordLogin(input: {
   isSubmitting: boolean;
 }): boolean {
   return input.phone.length > 0 && input.password.length > 0 && !input.isSubmitting;
+}
+
+export function canSubmitRecoverAccount(input: {
+  email: string;
+  newPhone: string;
+  code: string;
+  isSubmitting: boolean;
+}): boolean {
+  return (
+    isValidEmail(input.email) &&
+    isValidPhone(input.newPhone) &&
+    isValidCode(input.code) &&
+    !input.isSubmitting
+  );
 }

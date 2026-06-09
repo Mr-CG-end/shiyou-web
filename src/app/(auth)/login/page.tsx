@@ -10,8 +10,8 @@ import {
   tabKeyFromQuery,
   tabKeyToQuery,
 } from './_components/auth-tabs';
-import { AuthBackground } from './_components/AuthBackground';
 import { AuthFormPanel } from './_components/AuthFormPanel';
+import { AuthPageShell } from './_components/AuthPageShell';
 
 function LoginPageInner() {
   const router = useRouter();
@@ -85,18 +85,15 @@ function LoginPageInner() {
   }
 
   return (
-    <main className="relative min-h-dvh bg-sy-bg-card">
-      <div className="relative mx-auto flex min-h-dvh max-w-md flex-col">
-        <AuthBackground />
-        <AuthFormPanel
-          activeTab={activeTab}
-          onForgotPassword={handleForgotPassword}
-          onTabChange={handleTabChange}
-          redirect={redirect}
-          showResetPasswordHint={showResetPasswordHint}
-        />
-      </div>
-    </main>
+    <AuthPageShell>
+      <AuthFormPanel
+        activeTab={activeTab}
+        onForgotPassword={handleForgotPassword}
+        onTabChange={handleTabChange}
+        redirect={redirect}
+        showResetPasswordHint={showResetPasswordHint}
+      />
+    </AuthPageShell>
   );
 }
 

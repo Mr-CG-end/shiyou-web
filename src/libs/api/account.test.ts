@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
   bindEmail,
   changePassword,
@@ -150,7 +150,14 @@ describe('account adapter', () => {
     const result = await sendEmailCode('abc@qq.com', 'bind_email');
 
     expect(requestUrlAt().pathname).toBe('/api/v1/email_captcha/send');
+    expect(requestJsonBodyAt()).toEqual({ email: 'abc@qq.com', scene: 'bind_email' });
     expect(result).toEqual({ ok: true, data: { cooldownSeconds: 60 } });
+  });
+
+  it('supports the find-phone email verification scene', () => {
+    expectTypeOf<Parameters<typeof sendEmailCode>[1]>().toEqualTypeOf<
+      'reset_pwd' | 'bind_email' | 'find_phone'
+    >();
   });
 
   it('verifies email code', async () => {

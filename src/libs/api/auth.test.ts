@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  changePhoneByEmail,
   loginByCode,
   loginByPassword,
   refreshAuthToken,
@@ -63,6 +64,30 @@ afterEach(() => {
 });
 
 describe('auth API backend contract adapter', () => {
+  it('changes the account phone by verified email before login', async () => {
+    fetchMock.mockResolvedValue(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: null,
+      }),
+    );
+
+    const result = await changePhoneByEmail({
+      email: 'student@qq.com',
+      newPhone: '17656192728',
+      code: '123456',
+    });
+
+    expect(requestPathAt(0)).toBe('/api/v1/auth/change_phone_by_email');
+    expect(lastJsonBody()).toEqual({
+      email: 'student@qq.com',
+      new_phone: '17656192728',
+      code: '123456',
+    });
+    expect(result).toEqual({ ok: true, data: true });
+  });
+
   it('posts phone-code login to login_sms with the frontend device_id', async () => {
     fetchMock.mockResolvedValue(
       backendResponse({

@@ -62,7 +62,7 @@ export function AuthFormPanel(props: {
   };
 
   return (
-    <section className="relative -mt-12 flex flex-1 flex-col rounded-t-[28px] bg-sy-bg-card px-6 pt-5 pb-[max(env(safe-area-inset-bottom),20px)]">
+    <section className="relative -mt-12 flex flex-1 flex-col rounded-t-3xl bg-sy-bg-card px-6 pt-6 pb-[max(env(safe-area-inset-bottom),24px)]">
       <div className="flex items-center justify-around gap-8 px-2" role="tablist">
         <TabButton
           active={props.activeTab === 'phoneCode'}

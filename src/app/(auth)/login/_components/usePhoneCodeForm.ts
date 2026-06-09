@@ -15,6 +15,7 @@ import {
   sanitizeCode,
 } from '@/validations/auth';
 import { getPhoneCodeLoginErrorAction, getPhoneCodeSendErrorAction } from './auth-error-actions';
+import { shouldResetPhoneCodeState } from './auth-phone';
 import { useBannedDialog } from './useBannedDialog';
 import type { BannedInfo } from './useBannedDialog';
 
@@ -55,7 +56,7 @@ export function usePhoneCodeForm(props: {
   const router = useRouter();
   const [code, setCodeState] = useState('');
   const [countdown, setCountdown] = useState(0);
-  const [hasSent, setHasSent] = useState(false);
+  const [sentPhone, setSentPhone] = useState<string | null>(null);
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -74,6 +75,16 @@ export function usePhoneCodeForm(props: {
       clearInterval(timer);
     };
   }, [countdown]);
+
+  useEffect(() => {
+    if (!shouldResetPhoneCodeState(sentPhone, props.phone)) {
+      return;
+    }
+    setSentPhone(null);
+    setCountdown(0);
+    setCodeState('');
+    setCodeError(null);
+  }, [props.phone, sentPhone]);
 
   const setPhone = (value: string) => {
     props.onPhoneChange(value);
@@ -106,12 +117,13 @@ export function usePhoneCodeForm(props: {
   };
 
   const sendCodeRequest = async () => {
+    const requestedPhone = props.phone;
     setIsSendingCode(true);
-    const result = await sendVerificationCode({ phone: props.phone });
+    const result = await sendVerificationCode({ phone: requestedPhone });
     setIsSendingCode(false);
 
     if (result.ok) {
-      setHasSent(true);
+      setSentPhone(requestedPhone);
       setCountdown(result.data.cooldownSeconds);
       Toast.show({ content: appCopy.authPage.toast.codeSent });
       return;
@@ -218,7 +230,7 @@ export function usePhoneCodeForm(props: {
     phone: props.phone,
     code,
     countdown,
-    hasSent,
+    hasSent: sentPhone !== null,
     isSendingCode,
     isSubmitting,
     canSubmit,

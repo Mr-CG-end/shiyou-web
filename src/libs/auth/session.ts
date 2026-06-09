@@ -10,7 +10,72 @@ import type { AuthSession } from '@/types/auth';
 let currentSession: AuthSession | null = null;
 let restorePromise: Promise<AuthSession | null> | null = null;
 let hasRestoreAttempted = false;
+let refreshTimerId: ReturnType<typeof setTimeout> | null = null;
 const sessionClearListeners = new Set<() => void>();
+const ACCESS_TOKEN_REFRESH_SAFETY_WINDOW_MS = 60_000;
+let requestSessionRefresh: (() => Promise<AuthSession | null>) | null = null;
+
+function clearScheduledRefresh(): void {
+  if (refreshTimerId !== null) {
+    clearTimeout(refreshTimerId);
+    refreshTimerId = null;
+  }
+}
+
+function notifySessionClear(): void {
+  for (const listener of sessionClearListeners) {
+    listener();
+  }
+}
+
+function scheduleSessionRefresh(session: AuthSession): void {
+  clearScheduledRefresh();
+
+  const refreshAt = session.issuedAt + session.accessTokenExpire * 1000;
+  const refreshDelayMs = Math.max(
+    0,
+    refreshAt - ACCESS_TOKEN_REFRESH_SAFETY_WINDOW_MS - Date.now(),
+  );
+
+  refreshTimerId = setTimeout(() => {
+    refreshTimerId = null;
+    if (restorePromise !== null || requestSessionRefresh === null) {
+      return;
+    }
+    hasRestoreAttempted = true;
+    void requestSessionRefresh();
+  }, refreshDelayMs);
+}
+
+requestSessionRefresh = async function requestSessionRefreshImpl(): Promise<AuthSession | null> {
+  restorePromise = (async () => {
+    const result = await refreshAuthToken({});
+    if (!result.ok) {
+      const hadSession = currentSession !== null;
+      clearScheduledRefresh();
+      currentSession = null;
+      if (hadSession) {
+        notifySessionClear();
+      }
+      return null;
+    }
+
+    const session: AuthSession = {
+      token: result.data.token,
+      accessTokenExpire: result.data.accessTokenExpire,
+      issuedAt: Date.now(),
+    };
+    currentSession = session;
+    scheduleSessionRefresh(session);
+    return session;
+  })();
+
+  try {
+    return await restorePromise;
+  } finally {
+    restorePromise = null;
+  }
+};
 
 /**
  * Read the current in-memory auth session.
@@ -27,6 +92,7 @@ export function getSession(): AuthSession | null {
 export function setSession(session: AuthSession): void {
   currentSession = session;
   hasRestoreAttempted = false;
+  scheduleSessionRefresh(session);
 }
 
 export function subscribeSessionClear(listener: () => void): () => void {
@@ -38,35 +104,10 @@ export function subscribeSessionClear(listener: () => void): () => void {
 
 /** Clear the in-memory auth session. HttpOnly Cookie cleanup must be handled by backend logout. */
 export function clearSession(): void {
+  clearScheduledRefresh();
   currentSession = null;
   hasRestoreAttempted = false;
-  for (const listener of sessionClearListeners) {
-    listener();
-  }
-}
-
-async function requestSessionRefresh(): Promise<AuthSession | null> {
-  restorePromise = (async () => {
-    const result = await refreshAuthToken({});
-    if (!result.ok) {
-      currentSession = null;
-      return null;
-    }
-
-    const session: AuthSession = {
-      token: result.data.token,
-      accessTokenExpire: result.data.accessTokenExpire,
-      issuedAt: Date.now(),
-    };
-    currentSession = session;
-    return session;
-  })();
-
-  try {
-    return await restorePromise;
-  } finally {
-    restorePromise = null;
-  }
+  notifySessionClear();
 }
 
 /**
@@ -85,6 +126,9 @@ export async function restoreSession(): Promise<AuthSession | null> {
   }
 
   hasRestoreAttempted = true;
+  if (requestSessionRefresh === null) {
+    return null;
+  }
   const session = await requestSessionRefresh();
   return session;
 }
@@ -100,6 +144,9 @@ export async function refreshSession(): Promise<AuthSession | null> {
   }
 
   hasRestoreAttempted = true;
+  if (requestSessionRefresh === null) {
+    return null;
+  }
   const session = await requestSessionRefresh();
   return session;
 }
