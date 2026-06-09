@@ -89,6 +89,13 @@ describe('HomeDataContext 定位接线', () => {
     expect(source).toContain('locationResult = await requestLocation();');
     expect(source).not.toContain('requestRealtimeLocation');
   });
+
+  it('页面挂载先读取全局学校偏好,没有偏好时不直接触发自动定位', () => {
+    const source = readFileSync(join(import.meta.dirname, 'HomeDataContext.tsx'), 'utf-8');
+
+    expect(source).toContain('readCurrentSchoolPreference');
+    expect(source).not.toContain('void refreshWithLocation({ silent: true });');
+  });
 });
 
 const LOCATION_STATUSES = [
@@ -694,6 +701,7 @@ const locationStatusArb = fc.constantFrom<HomeLocationStatus>(...LOCATION_STATUS
 const tokenArb = fc.integer({ min: 0, max: 1000 });
 const pageArb = fc.integer({ min: 1, max: 50 });
 const pageSizeArb = fc.integer({ min: 1, max: HOME_FEED_PAGE_SIZE });
+const currentSchoolIdArb = fc.option(fc.integer({ min: 1, max: 1000 }), { nil: null });
 
 const errorArb: fc.Arbitrary<AuthError> = fc.record({
   code: fc.constantFrom<AuthError['code']>('unknown', 'network_error'),
@@ -738,10 +746,12 @@ describe('home page reducer — properties', () => {
         categoryArb,
         pageArb,
         pageSizeArb,
-        (locationResult, lastKnownLocation, category, page, pageSize) => {
+        currentSchoolIdArb,
+        (locationResult, lastKnownLocation, category, page, pageSize, currentSchoolId) => {
           const query = buildHomeSnapshotQuery({
             locationResult,
             lastKnownLocation,
+            currentSchoolId,
             category,
             page,
             pageSize,
@@ -765,6 +775,11 @@ describe('home page reducer — properties', () => {
           expect(query.dishCategory).toBe(category);
           expect(query.page).toBe(page);
           expect(query.pageSize).toBe(pageSize);
+          if (currentSchoolId === null) {
+            expect(Object.hasOwn(query, 'schoolId')).toBe(false);
+          } else {
+            expect(query.schoolId).toBe(currentSchoolId);
+          }
         },
       ),
       { numRuns: 100 },

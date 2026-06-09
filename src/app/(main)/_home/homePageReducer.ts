@@ -62,6 +62,8 @@ type BuildHomeSnapshotQueryArgs = {
   locationResult?: HomeLocationState;
   /** 上一次成功定位的坐标缓存,无则为 `null`。 */
   lastKnownLocation: HomeCoordinates | null;
+  /** 当前学校 ID。`null` 表示尚未选择学校。 */
+  currentSchoolId?: number | null;
   category: ReviewCategoryKey;
   page: number;
   pageSize: number;
@@ -87,6 +89,7 @@ export function buildHomeSnapshotQuery(args: BuildHomeSnapshotQueryArgs): HomeSn
 
   return {
     ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
+    ...(args.currentSchoolId ? { schoolId: args.currentSchoolId } : {}),
     dishCategory: args.category,
     page: args.page,
     pageSize: args.pageSize,
