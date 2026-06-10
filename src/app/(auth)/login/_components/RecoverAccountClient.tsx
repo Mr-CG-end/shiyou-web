@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SyFormError } from '@/components/ui/SyFormError';
 import { appCopy } from '@/content/copy';
-import { sendEmailCode } from '@/libs/api/account';
+import { sendEmailCode, verifyEmailCode } from '@/libs/api/account';
 import { changePhoneByEmail } from '@/libs/api/auth';
 import { isValidEmail } from '@/validations/account';
 import {
@@ -18,6 +18,7 @@ import {
   sanitizeCode,
   sanitizePhone,
 } from '@/validations/auth';
+import { submitRecoverAccountChange } from './recover-account-submit';
 
 const EMAIL_ERROR_ID = 'recover-account-email-error';
 const CODE_ERROR_ID = 'recover-account-code-error';
@@ -165,11 +166,10 @@ export function RecoverAccountClient() {
     }
 
     setIsSubmitting(true);
-    const result = await changePhoneByEmail({
-      email: email.trim(),
-      newPhone,
-      code,
-    });
+    const result = await submitRecoverAccountChange(
+      { email, newPhone, code },
+      { changePhoneByEmail, verifyEmailCode },
+    );
     if (!mountedRef.current) {
       return;
     }

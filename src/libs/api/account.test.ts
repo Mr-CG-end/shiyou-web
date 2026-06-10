@@ -169,6 +169,20 @@ describe('account adapter', () => {
     expect(result).toEqual({ ok: true, data: true });
   });
 
+  it('verifies find-phone email code with the auth scene', async () => {
+    fetchMock.mockResolvedValueOnce(backendResponse({ code: 200, message: '成功', data: null }));
+
+    const result = await verifyEmailCode('abc@qq.com', '075599', 'find_phone');
+
+    expect(requestUrlAt().pathname).toBe('/api/v1/email_captcha/verify');
+    expect(requestJsonBodyAt()).toEqual({
+      email: 'abc@qq.com',
+      code: '075599',
+      scene: 'find_phone',
+    });
+    expect(result).toEqual({ ok: true, data: true });
+  });
+
   it('changes password sending the chosen channel only', async () => {
     fetchMock.mockResolvedValueOnce(backendResponse({ code: 200, message: '成功', data: null }));
 
