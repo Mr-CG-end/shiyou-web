@@ -90,6 +90,7 @@ describe('home API adapter', () => {
     fetchMock.mockResolvedValueOnce(backendReviewsResponse());
 
     const result = await getHomeSnapshot({
+      schoolId: 4,
       latitude: 35.303_241,
       longitude: 113.926_682,
       dishCategory: 'overall',
@@ -105,6 +106,7 @@ describe('home API adapter', () => {
       size: '20',
       lat: '35.303241',
       lng: '113.926682',
+      schoolId: '4',
     });
     expect(requestUrl.search).not.toContain('dish_category');
     expect(requestUrl.search).not.toContain('internal_shop_type');
@@ -160,12 +162,13 @@ describe('home API adapter', () => {
     async (internalShopType, dishCategory) => {
       fetchMock.mockResolvedValueOnce(backendReviewsResponse());
 
-      await getHomeSnapshot({ dishCategory });
+      await getHomeSnapshot({ dishCategory, schoolId: 4 });
 
       const requestUrl = requestUrlAt();
       expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
         page: '1',
         size: '20',
+        schoolId: '4',
         internal_shop_type: internalShopType,
       });
     },
@@ -183,6 +186,7 @@ describe('home API adapter', () => {
     );
 
     const result = await getHomeSnapshot({
+      schoolId: 4,
       latitude: Number.NaN,
       longitude: Number.POSITIVE_INFINITY,
       page: 0,
@@ -193,6 +197,7 @@ describe('home API adapter', () => {
     expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
       page: '1',
       size: '20',
+      schoolId: '4',
     });
     expect(result).toEqual({
       ok: true,
@@ -243,7 +248,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -283,7 +288,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -311,7 +316,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -345,7 +350,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -376,7 +381,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -395,7 +400,7 @@ describe('home API adapter', () => {
         }),
       );
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result).toEqual({
         ok: false,
@@ -412,7 +417,7 @@ describe('home API adapter', () => {
         }),
       );
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -437,7 +442,7 @@ describe('home API adapter', () => {
         }),
       );
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -448,7 +453,7 @@ describe('home API adapter', () => {
     it('returns a normalized error when fetch rejects, never throws', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {

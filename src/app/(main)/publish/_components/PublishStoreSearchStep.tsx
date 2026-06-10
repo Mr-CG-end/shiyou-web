@@ -14,7 +14,9 @@ const copy = appCopy.publishReviewPage;
 
 type PublishStoreSearchStepProps = {
   keyword: string;
+  isSchoolReady: boolean;
   searchKeyword: string;
+  schoolId: number | null;
   scope: PublishScopeFilter;
   onKeywordChange: (value: string) => void;
   onScopeChange: (scope: PublishScopeFilter) => void;
@@ -39,7 +41,7 @@ function noopCleanup(): void {
   /* no-op cleanup used when search effect is inactive */
 }
 
-// 校内/校外筛选 → 搜索接口 shop_scope（in→1, out→2, all→不传）。
+// 校内/校外筛选 → 搜索接口 shopScope（in→1, out→2, all→不传）。
 function scopeToShopScope(scope: PublishScopeFilter): 1 | 2 | undefined {
   if (scope === 'in') {
     return 1;
@@ -110,6 +112,8 @@ export function PublishStoreSearchStep({
   onSelectStore,
   onCreatePending,
   onBack,
+  isSchoolReady,
+  schoolId,
 }: PublishStoreSearchStepProps) {
   const inputId = useId();
   const [search, setSearch] = useState<SearchState>({ status: 'idle' });
@@ -123,6 +127,13 @@ export function PublishStoreSearchStep({
       setSearch({ status: 'idle' });
       return noopCleanup;
     }
+    if (!isSchoolReady) {
+      return noopCleanup;
+    }
+    if (!schoolId) {
+      setSearch({ status: 'error' });
+      return noopCleanup;
+    }
 
     let active = true;
     setSearch({ status: 'loading' });
@@ -130,6 +141,7 @@ export function PublishStoreSearchStep({
     void (async () => {
       const result = await getSearchResults({
         keyword: trimmedKeyword,
+        schoolId,
         tab: 'shop',
         ...(shopScope ? { shopScope } : {}),
       });
@@ -146,7 +158,7 @@ export function PublishStoreSearchStep({
     return () => {
       active = false;
     };
-  }, [trimmedKeyword, scope, retryToken]);
+  }, [isSchoolReady, retryToken, schoolId, scope, trimmedKeyword]);
 
   const results = search.status === 'success' ? search.shops : [];
 

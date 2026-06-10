@@ -78,7 +78,7 @@ describe('search API adapter', () => {
       }),
     );
 
-    const result = await getSearchResults({ keyword: '食堂', tab: 'review' });
+    const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'review' });
 
     const requestUrl = requestUrlAt();
     expect(requestUrl.pathname).toBe('/api/v1/search');
@@ -87,6 +87,7 @@ describe('search API adapter', () => {
       tab: 'review',
       page: '1',
       size: '20',
+      schoolId: '4',
     });
 
     expect(result.ok).toBe(true);
@@ -138,7 +139,7 @@ describe('search API adapter', () => {
       }),
     );
 
-    const result = await getSearchResults({ keyword: '食堂', tab: 'review' });
+    const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'review' });
 
     expect(result.ok).toBe(true);
     if (!result.ok || result.data.tab !== 'review') {
@@ -176,7 +177,7 @@ describe('search API adapter', () => {
       }),
     );
 
-    const result = await getSearchResults({ keyword: '食堂', tab: 'review' });
+    const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'review' });
 
     expect(result.ok).toBe(true);
     if (!result.ok || result.data.tab !== 'review') {
@@ -205,6 +206,7 @@ describe('search API adapter', () => {
 
     const result = await getSearchResults({
       keyword: '食堂',
+      schoolId: 4,
       tab: 'review',
       page: 2,
       pageSize: 20,
@@ -216,6 +218,7 @@ describe('search API adapter', () => {
       tab: 'review',
       page: '2',
       size: '20',
+      schoolId: '4',
     });
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -247,13 +250,14 @@ describe('search API adapter', () => {
       }),
     );
 
-    await getSearchResults({ keyword: '食堂', tab: 'review', sort: 'latest' });
+    await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'review', sort: 'latest' });
 
     expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
       keyword: '食堂',
       tab: 'review',
       page: '1',
       size: '20',
+      schoolId: '4',
       sort: 'latest',
     });
   });
@@ -276,9 +280,18 @@ describe('search API adapter', () => {
       }),
     );
 
-    await getSearchResults({ keyword: '食堂', tab: 'shop', sort: 'hot' });
+    await getSearchResults({
+      keyword: '食堂',
+      schoolId: 4,
+      shopScope: 1,
+      sort: 'hot',
+      tab: 'shop',
+    });
 
     expect(requestUrlAt().searchParams.get('sort')).toBe('hot');
+    expect(requestUrlAt().searchParams.get('schoolId')).toBe('4');
+    expect(requestUrlAt().searchParams.get('shopScope')).toBe('1');
+    expect(requestUrlAt().searchParams.has('shop_scope')).toBe(false);
   });
 
   it('gets the shop tab and maps it to shop results', async () => {
@@ -299,7 +312,7 @@ describe('search API adapter', () => {
       }),
     );
 
-    const result = await getSearchResults({ keyword: '食堂', tab: 'shop' });
+    const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'shop' });
 
     expect(requestUrlAt().searchParams.get('tab')).toBe('shop');
     expect(result.ok).toBe(true);
@@ -337,7 +350,7 @@ describe('search API adapter', () => {
       }),
     );
 
-    const result = await getSearchResults({ keyword: '北京', tab: 'shop' });
+    const result = await getSearchResults({ keyword: '北京', schoolId: 4, tab: 'shop' });
 
     expect(result.ok).toBe(true);
     if (!result.ok || result.data.tab !== 'shop') {
@@ -364,7 +377,7 @@ describe('search API adapter', () => {
       }),
     );
 
-    const result = await getSearchResults({ keyword: '食堂', tab: 'shop' });
+    const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'shop' });
 
     expect(result.ok).toBe(true);
     if (!result.ok || result.data.tab !== 'shop') {
@@ -389,7 +402,7 @@ describe('search API adapter', () => {
       }),
     );
 
-    const result = await getSearchResults({ keyword: '没有结果', tab: 'review' });
+    const result = await getSearchResults({ keyword: '没有结果', schoolId: 4, tab: 'review' });
 
     expect(result.ok).toBe(true);
     if (!result.ok || result.data.tab !== 'review') {
@@ -404,7 +417,7 @@ describe('search API adapter', () => {
         backendResponse({ code: 5000, message: '服务器繁忙', data: null }),
       );
 
-      const result = await getSearchResults({ keyword: '食堂', tab: 'review' });
+      const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'review' });
 
       expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '服务器繁忙' } });
     });
@@ -414,7 +427,7 @@ describe('search API adapter', () => {
         backendResponse({ code: 200, message: '成功', data: { keyword: '食堂' } }),
       );
 
-      const result = await getSearchResults({ keyword: '食堂', tab: 'shop' });
+      const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'shop' });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -425,7 +438,7 @@ describe('search API adapter', () => {
     it('returns a normalized error when fetch rejects, never throws', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
 
-      const result = await getSearchResults({ keyword: '食堂', tab: 'review' });
+      const result = await getSearchResults({ keyword: '食堂', schoolId: 4, tab: 'review' });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {

@@ -5,6 +5,7 @@ export type SearchResultsQueryKeyInput = {
   keyword: string;
   page: number;
   pageSize: number;
+  schoolId: number;
   sort?: SearchReviewSort;
   tab: 'review' | 'shop';
 };

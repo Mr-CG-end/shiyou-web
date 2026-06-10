@@ -17,6 +17,7 @@ import {
 import type { CreatePendingShopPayload, PublishNamedOption } from '@/libs/api/publish-review';
 import type { SearchShopResult } from '@/types/search';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
+import { useCurrentSchool } from '../../_school/CurrentSchoolContext';
 import {
   isPendingStoreLocationNoteReady,
   readPublishPendingStoreDraft,
@@ -109,6 +110,7 @@ export function PublishReviewClient({
   viewerRole,
 }: PublishReviewClientProps) {
   const router = useRouter();
+  const { currentSchool, isSchoolReady } = useCurrentSchool();
 
   // 步骤与表单状态都集中在这里，便于在「更换店铺」「返回修改」等动作上正确回退到之前的草稿。
   const [step, setStep] = useState<PublishStep>(initialStep);
@@ -792,6 +794,7 @@ export function PublishReviewClient({
 
       {step === 'storeSearch' ? (
         <PublishStoreSearchStep
+          isSchoolReady={isSchoolReady}
           keyword={keyword}
           onBack={handleBackOrDiscard}
           onCreatePending={handleCreatePending}
@@ -799,6 +802,7 @@ export function PublishReviewClient({
           onScopeChange={setScope}
           onSelectStore={handleSelectStore}
           searchKeyword={debouncedKeyword}
+          schoolId={currentSchool?.schoolId ?? null}
           scope={scope}
         />
       ) : null}

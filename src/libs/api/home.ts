@@ -98,10 +98,6 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0;
-}
-
 function isBackendReviewTag(value: unknown): value is BackendReviewTag {
   return isRecord(value) && typeof value.id === 'number' && typeof value.name === 'string';
 }
@@ -222,9 +218,7 @@ function buildHomeReviewsEndpoint(query: HomeSnapshotQuery): string {
   if (isFiniteNumber(query.longitude)) {
     params.set('lng', String(query.longitude));
   }
-  if (isPositiveInteger(query.schoolId)) {
-    params.set('schoolId', String(query.schoolId));
-  }
+  params.set('schoolId', String(query.schoolId));
   const internalShopType = getInternalShopType(query.dishCategory);
   if (internalShopType !== null) {
     params.set('internal_shop_type', String(internalShopType));
@@ -345,7 +339,7 @@ function mapBackendReviewsData(
 }
 
 export async function getHomeSnapshot(
-  query: HomeSnapshotQuery = {},
+  query: HomeSnapshotQuery,
 ): Promise<AuthApiResult<HomeSnapshotResponse>> {
   const result = await getBackendJson<BackendReviewListData>(buildHomeReviewsEndpoint(query));
 

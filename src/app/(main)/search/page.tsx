@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { appCopy } from '@/content/copy';
 import { getSearchResults } from '@/libs/api/search';
 import { queryKeys } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
@@ -14,6 +15,7 @@ import type {
   SearchStatus,
 } from '@/types/search';
 import { HomeReviewCard } from '../_home/HomeReviewCard';
+import { useCurrentSchool } from '../_school/CurrentSchoolContext';
 import { SearchHeader } from './_components/SearchHeader';
 import { SearchResultNav } from './_components/SearchResultNav';
 import {
@@ -74,6 +76,8 @@ function parseSearchReviewSort(value: string | null): SearchReviewSort {
 export default function SearchPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { currentSchool, isSchoolReady } = useCurrentSchool();
+  const schoolId = currentSchool?.schoolId;
   const [keyword, setKeyword] = useState('');
   // 顶层只区分「展示建议」与「展示结果」，加载/空/错误态由各分栏自管理。
   const [status, setStatus] = useState<SearchStatus>('suggestions');
@@ -120,6 +124,17 @@ export default function SearchPage() {
       if (!val) {
         return;
       }
+      if (!schoolId) {
+        setPostsTab({
+          loaded: true,
+          status: 'error',
+          items: [],
+          pagination: null,
+          isLoadingMore: false,
+          hasPaginationError: false,
+        });
+        return;
+      }
 
       const requestId = postsRequestIdRef.current + 1;
       postsRequestIdRef.current = requestId;
@@ -136,6 +151,7 @@ export default function SearchPage() {
           queryFn: async () => {
             const searchResult = await getSearchResults({
               keyword: val,
+              schoolId,
               tab: 'review',
               page,
               pageSize: SEARCH_RESULTS_PAGE_SIZE,
@@ -147,6 +163,7 @@ export default function SearchPage() {
             keyword: val,
             page,
             pageSize: SEARCH_RESULTS_PAGE_SIZE,
+            schoolId,
             sort,
             tab: 'review',
           }),
@@ -184,13 +201,24 @@ export default function SearchPage() {
         });
       })();
     },
-    [queryClient],
+    [queryClient, schoolId],
   );
 
   const loadShops = useCallback(
     (kw: string, sort: SearchReviewSort, page: number, mode: 'initial' | 'more') => {
       const val = kw.trim();
       if (!val) {
+        return;
+      }
+      if (!schoolId) {
+        setShopsTab({
+          loaded: true,
+          status: 'error',
+          items: [],
+          pagination: null,
+          isLoadingMore: false,
+          hasPaginationError: false,
+        });
         return;
       }
 
@@ -209,6 +237,7 @@ export default function SearchPage() {
           queryFn: async () => {
             const searchResult = await getSearchResults({
               keyword: val,
+              schoolId,
               tab: 'shop',
               page,
               pageSize: SEARCH_RESULTS_PAGE_SIZE,
@@ -220,6 +249,7 @@ export default function SearchPage() {
             keyword: val,
             page,
             pageSize: SEARCH_RESULTS_PAGE_SIZE,
+            schoolId,
             sort,
             tab: 'shop',
           }),
@@ -257,7 +287,7 @@ export default function SearchPage() {
         });
       })();
     },
-    [queryClient],
+    [queryClient, schoolId],
   );
 
   // 发起一次全新搜索：让在途请求失效、重置两栏缓存，仅加载当前分栏。
@@ -287,6 +317,9 @@ export default function SearchPage() {
   }, []);
 
   useEffect(() => {
+    if (!isSchoolReady) {
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     const urlKeyword = params.get('keyword')?.trim() ?? '';
     const urlType = parseSearchResultType(params.get('type'));
@@ -306,7 +339,7 @@ export default function SearchPage() {
     setRecentSearches(nextHistory);
     writeSearchHistory(nextHistory);
     startSearch(urlKeyword, urlType, urlSort);
-  }, [startSearch]);
+  }, [isSchoolReady, startSearch]);
 
   const handleKeywordChange = (val: string) => {
     setKeyword(val);
@@ -344,6 +377,10 @@ export default function SearchPage() {
   };
 
   const handleRetry = () => {
+    if (!schoolId) {
+      router.push('/');
+      return;
+    }
     const val = keyword.trim();
     if (!val) {
       return;
@@ -450,7 +487,13 @@ export default function SearchPage() {
       return <SearchLoadingSkeleton resultType="posts" />;
     }
     if (postsTab.status === 'error') {
-      return <SearchErrorState onRetry={handleRetry} />;
+      return (
+        <SearchErrorState
+          message={schoolId ? undefined : appCopy.searchPage.error.schoolRequiredMessage}
+          onRetry={handleRetry}
+          retryLabel={schoolId ? undefined : appCopy.searchPage.error.selectSchoolAction}
+        />
+      );
     }
     if (postsTab.status === 'empty') {
       return <SearchEmptyState />;
@@ -482,7 +525,13 @@ export default function SearchPage() {
       return <SearchLoadingSkeleton resultType="shops" />;
     }
     if (shopsTab.status === 'error') {
-      return <SearchErrorState onRetry={handleRetry} />;
+      return (
+        <SearchErrorState
+          message={schoolId ? undefined : appCopy.searchPage.error.schoolRequiredMessage}
+          onRetry={handleRetry}
+          retryLabel={schoolId ? undefined : appCopy.searchPage.error.selectSchoolAction}
+        />
+      );
     }
     if (shopsTab.status === 'empty') {
       return <SearchEmptyState />;

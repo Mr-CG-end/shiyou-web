@@ -32,6 +32,7 @@ const copy = appCopy.publishReviewPage.storeSearch;
 
 function renderSearchStep(overrides: Partial<SearchStepProps> = {}) {
   const props: SearchStepProps = {
+    isSchoolReady: true,
     keyword: '',
     onBack: vi.fn(),
     onCreatePending: vi.fn(),
@@ -40,6 +41,7 @@ function renderSearchStep(overrides: Partial<SearchStepProps> = {}) {
     onSelectStore: vi.fn(),
     scope: 'all',
     searchKeyword: '',
+    schoolId: 4,
     ...overrides,
   };
 

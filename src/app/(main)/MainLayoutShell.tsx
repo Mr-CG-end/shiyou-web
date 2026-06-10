@@ -7,6 +7,7 @@ import { getCurrentUser } from '@/libs/auth/current-user';
 import { MainBottomNav } from './_components/MainBottomNav';
 import { NotificationsProvider, useNotifications } from './_notifications/NotificationsContext';
 import { NotificationsRealtimeBridge } from './_notifications/NotificationsRealtimeBridge';
+import { CurrentSchoolProvider } from './_school/CurrentSchoolContext';
 import { buildLoginRedirectHref, isAuthRequiredPath } from './auth-required-routes';
 
 const BottomNavVisibilityContext = createContext<((next: boolean) => void) | undefined>(undefined);
@@ -86,9 +87,11 @@ function ShellInner(props: { children: ReactNode }) {
 
 export function MainLayoutShell(props: { children: ReactNode }) {
   return (
-    <NotificationsProvider>
-      <NotificationsRealtimeBridge />
-      <ShellInner>{props.children}</ShellInner>
-    </NotificationsProvider>
+    <CurrentSchoolProvider>
+      <NotificationsProvider>
+        <NotificationsRealtimeBridge />
+        <ShellInner>{props.children}</ShellInner>
+      </NotificationsProvider>
+    </CurrentSchoolProvider>
   );
 }

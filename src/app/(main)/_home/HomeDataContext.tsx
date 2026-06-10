@@ -9,10 +9,6 @@ import { getNearestSchool } from '@/libs/api/school';
 import type { SchoolOption } from '@/libs/api/school';
 import { queryKeys } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
-import {
-  readCurrentSchoolPreference,
-  saveCurrentSchoolPreference,
-} from '@/libs/school/current-school';
 import type { CurrentSchoolPreference } from '@/libs/school/current-school';
 import type { AuthApiResult } from '@/types/auth';
 import type {
@@ -22,6 +18,7 @@ import type {
   ReviewCategoryKey,
   ReviewFeedItem,
 } from '@/types/home';
+import { useCurrentSchool } from '../_school/CurrentSchoolContext';
 import { requestLocation } from './home-location';
 import type { HomeLocationState } from './home-location';
 import {
@@ -231,8 +228,8 @@ function dispatchSuccessOrFailure(
 
 export function HomeDataProvider(props: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
+  const { currentSchool, isSchoolReady, updateCurrentSchool } = useCurrentSchool();
   const [state, dispatch] = useReducer(homePageReducer, initialHomePageState);
-  const [currentSchool, setCurrentSchool] = useState<CurrentSchoolPreference | null>(null);
   const [isLocationSheetOpen, setLocationSheetOpen] = useState(false);
   const [isApplyingSchool, setApplyingSchool] = useState(false);
 
@@ -242,16 +239,15 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
   const stateRef = useRef<HomePageState>(state);
   stateRef.current = state;
   const currentSchoolRef = useRef<CurrentSchoolPreference | null>(currentSchool);
+  currentSchoolRef.current = currentSchool;
+  const hasInitializedSchoolRef = useRef(false);
 
   // token 由调用方先抢占再 dispatch,避免在 React 批处理下重复使用同一 token。
   const tokenCounterRef = useRef<number>(state.inFlightToken);
 
   const applyCurrentSchoolPreference = (preference: CurrentSchoolPreference): void => {
     currentSchoolRef.current = preference;
-    setCurrentSchool(preference);
-    if (typeof window !== 'undefined') {
-      saveCurrentSchoolPreference(window.localStorage, preference);
-    }
+    updateCurrentSchool(preference);
   };
 
   /**
@@ -262,7 +258,7 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
     flow: SnapshotFlow;
     category: ReviewCategoryKey;
     page: number;
-    currentSchoolId?: number | null;
+    currentSchoolId: number;
     locationResult?: HomeLocationState;
   }): Promise<void> => {
     const { accepted, token } = startFlow(
@@ -452,11 +448,16 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
     if (stateRef.current.requestStatus !== 'ready' || !stateRef.current.pagination.hasMore) {
       return;
     }
+    const schoolId = currentSchoolRef.current?.schoolId;
+    if (!schoolId) {
+      setLocationSheetOpen(true);
+      return;
+    }
     void runSnapshot({
       flow: 'loadMore',
       category: stateRef.current.category,
       page: stateRef.current.pagination.page + 1,
-      currentSchoolId: currentSchoolRef.current?.schoolId,
+      currentSchoolId: schoolId,
     });
   };
 
@@ -464,32 +465,36 @@ export function HomeDataProvider(props: { children: React.ReactNode }) {
     if (category === stateRef.current.category) {
       return;
     }
+    const schoolId = currentSchoolRef.current?.schoolId;
+    if (!schoolId) {
+      setLocationSheetOpen(true);
+      return;
+    }
     void runSnapshot({
       flow: 'category',
       category,
       page: 1,
-      currentSchoolId: currentSchoolRef.current?.schoolId,
+      currentSchoolId: schoolId,
     });
   };
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (!isSchoolReady || hasInitializedSchoolRef.current) {
       return;
     }
-    const preference = readCurrentSchoolPreference(window.localStorage);
+    hasInitializedSchoolRef.current = true;
+    const preference = currentSchoolRef.current;
     if (!preference) {
       setLocationSheetOpen(true);
       return;
     }
-    currentSchoolRef.current = preference;
-    setCurrentSchool(preference);
     void runSnapshotRef.current({
       flow: 'load',
       category: stateRef.current.category,
       page: 1,
       currentSchoolId: preference.schoolId,
     });
-  }, []);
+  }, [currentSchool, isSchoolReady]);
 
   return (
     <HomeDataContext

@@ -94,15 +94,15 @@ export type HomeSnapshotLocationStatus = 'located' | 'default';
 /**
  * 首页快照请求入参形状。
  *
- * 全部字段均为可选;adapter 会对每个字段做清洗后再决定是否写入实际 HTTP body。
+ * `schoolId` 为首页接口必填字段;其余字段由 adapter 清洗后决定是否写入 query。
  */
 export type HomeSnapshotQuery = {
   /** 必须为有限 `number`(非 `NaN`、非 `±Infinity`);否则视为缺失,在 body 中省略。 */
   latitude?: number;
   /** 必须为有限 `number`;否则视为缺失,在 body 中省略。 */
   longitude?: number;
-  /** 当前学校 ID。必须是正整数;否则视为缺失,在 query 中省略。 */
-  schoolId?: number;
+  /** 当前学校 ID。调用方必须传入正整数。 */
+  schoolId: number;
   /** 首页筛选状态。非 `overall` 分类会映射为后端 `internal_shop_type` 查询参数。 */
   dishCategory?: ReviewCategoryKey;
   /** 必须是 `Number.isInteger(page) && page >= 1` 的整数;否则使用默认值 `1`。 */

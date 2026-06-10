@@ -24,7 +24,11 @@ export function SearchEmptyState() {
   );
 }
 
-export function SearchErrorState({ onRetry }: { onRetry: () => void }) {
+export function SearchErrorState(props: {
+  message?: string;
+  onRetry: () => void;
+  retryLabel?: string;
+}) {
   const copy = appCopy.searchPage.error;
 
   return (
@@ -39,14 +43,14 @@ export function SearchErrorState({ onRetry }: { onRetry: () => void }) {
         src="/assets/illustrations/search/search-error.webp"
         width={160}
       />
-      <p className="text-[14px] text-sy-text-secondary">{copy.message}</p>
+      <p className="text-[14px] text-sy-text-secondary">{props.message ?? copy.message}</p>
       <button
         className="mt-2 inline-flex h-9 items-center rounded-sy-full bg-sy-primary px-6 text-[13px] font-medium text-sy-primary-foreground transition-colors hover:bg-sy-primary-hover active:scale-95"
         data-testid="search-feed-retry"
-        onClick={onRetry}
+        onClick={props.onRetry}
         type="button"
       >
-        {copy.retry}
+        {props.retryLabel ?? copy.retry}
       </button>
     </section>
   );

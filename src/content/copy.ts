@@ -617,6 +617,8 @@ export const appCopy = {
       illustrationAlt: '搜索出错了',
       message: '搜索服务暂时不可用，请稍后再试',
       retry: '重新搜索',
+      schoolRequiredMessage: '请先选择学校，再搜索相关内容',
+      selectSchoolAction: '返回首页选择学校',
     },
     shopCard: {
       thumbAltTemplate: (name: string) => `${name} 店铺缩略图`,
