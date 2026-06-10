@@ -74,7 +74,7 @@ export function MainBottomNav({ isAuthenticated, unreadCount }: MainBottomNavPro
             }
 
             const Icon = item.icon;
-            const showBadge = item.key === 'notifications' && badgeDisplay !== null && !active;
+            const showBadge = item.key === 'notifications' && badgeDisplay !== null;
             const tabColorClass = active
               ? 'text-sy-primary'
               : 'text-sy-text-placeholder group-hover:text-sy-text-secondary';
