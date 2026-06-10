@@ -76,7 +76,7 @@ export type ChangePhoneByEmailRequest = {
   code: string;
 };
 
-export type CaptchaScene = 'login_sms' | 'login_password' | 'reset_pwd' | 'change_phone';
+export type CaptchaScene = 'login_sms' | 'login_password' | 'reset_pwd' | 'change_phone' | 'bind_email';
 
 export type RequestCaptchaChallengeRequest = {
   scene: CaptchaScene;
