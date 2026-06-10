@@ -104,7 +104,7 @@ export default function SearchPage() {
         params.set('type', nextType);
       }
 
-      if (nextType === 'posts' && nextSort !== DEFAULT_REVIEW_SORT) {
+      if (nextSort !== DEFAULT_REVIEW_SORT) {
         params.set('sort', nextSort);
       }
 
@@ -188,7 +188,7 @@ export default function SearchPage() {
   );
 
   const loadShops = useCallback(
-    (kw: string, page: number, mode: 'initial' | 'more') => {
+    (kw: string, sort: SearchReviewSort, page: number, mode: 'initial' | 'more') => {
       const val = kw.trim();
       if (!val) {
         return;
@@ -212,6 +212,7 @@ export default function SearchPage() {
               tab: 'shop',
               page,
               pageSize: SEARCH_RESULTS_PAGE_SIZE,
+              sort,
             });
             return searchResult;
           },
@@ -219,6 +220,7 @@ export default function SearchPage() {
             keyword: val,
             page,
             pageSize: SEARCH_RESULTS_PAGE_SIZE,
+            sort,
             tab: 'shop',
           }),
           staleTime: QUERY_STALE_TIME.searchResults,
@@ -268,7 +270,7 @@ export default function SearchPage() {
       setStatus('normal');
 
       if (type === 'shops') {
-        loadShops(val, 1, 'initial');
+        loadShops(val, sort, 1, 'initial');
       } else {
         loadPosts(val, sort, 1, 'initial');
       }
@@ -347,7 +349,7 @@ export default function SearchPage() {
       return;
     }
     if (resultType === 'shops') {
-      loadShops(val, 1, 'initial');
+      loadShops(val, reviewSort, 1, 'initial');
     } else {
       loadPosts(val, reviewSort, 1, 'initial');
     }
@@ -364,7 +366,7 @@ export default function SearchPage() {
     }
     if (type === 'shops') {
       if (!shopsTab.loaded) {
-        loadShops(val, 1, 'initial');
+        loadShops(val, reviewSort, 1, 'initial');
       }
     } else if (!postsTab.loaded) {
       loadPosts(val, reviewSort, 1, 'initial');
@@ -372,12 +374,20 @@ export default function SearchPage() {
   };
 
   const handleSortChange = (sort: SearchReviewSort) => {
+    postsRequestIdRef.current += 1;
+    shopsRequestIdRef.current += 1;
     setReviewSort(sort);
-    syncSearchUrl(keyword, 'posts', sort);
+    setPostsTab(createInitialTabState());
+    setShopsTab(createInitialTabState());
+    syncSearchUrl(keyword, resultType, sort);
 
     const val = keyword.trim();
     if (val) {
-      loadPosts(val, sort, 1, 'initial');
+      if (resultType === 'shops') {
+        loadShops(val, sort, 1, 'initial');
+      } else {
+        loadPosts(val, sort, 1, 'initial');
+      }
     }
   };
 
@@ -410,7 +420,7 @@ export default function SearchPage() {
       (entries) => {
         if (entries[0]?.isIntersecting) {
           if (activeTab === 'shop') {
-            loadShops(val, nextPage, 'more');
+            loadShops(val, reviewSort, nextPage, 'more');
           } else {
             loadPosts(val, reviewSort, nextPage, 'more');
           }
@@ -490,7 +500,7 @@ export default function SearchPage() {
             hasPaginationError={shopsTab.hasPaginationError}
             isLoadingMore={shopsTab.isLoadingMore}
             onRetry={() => {
-              loadShops(keyword, getNextSearchPage(pagination), 'more');
+              loadShops(keyword, reviewSort, getNextSearchPage(pagination), 'more');
             }}
             sentinelRef={sentinelRef}
           />

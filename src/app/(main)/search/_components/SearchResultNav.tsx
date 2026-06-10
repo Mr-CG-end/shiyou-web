@@ -1,10 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { appCopy } from '@/content/copy';
 import type { SearchResultType, SearchReviewSort } from '@/types/search';
-
-type SearchShopSubTab = 'comprehensive' | 'rating' | 'nearby';
 
 type SearchResultNavProps = {
   resultType: SearchResultType;
@@ -21,16 +18,10 @@ export function SearchResultNav({
 }: SearchResultNavProps) {
   const copy = appCopy.searchPage.tabs;
   const subTabCopy = appCopy.searchPage.subTabs;
-  const [shopSubTab, setShopSubTab] = useState<SearchShopSubTab>('comprehensive');
-  const postSubTabs: { key: SearchReviewSort; label: string }[] = [
+  const sortTabs: { key: SearchReviewSort; label: string }[] = [
     { key: 'comprehensive', label: subTabCopy.posts.comprehensive },
     { key: 'latest', label: subTabCopy.posts.latest },
     { key: 'hot', label: subTabCopy.posts.hot },
-  ];
-  const shopSubTabs: { key: SearchShopSubTab; label: string }[] = [
-    { key: 'comprehensive', label: subTabCopy.shops.comprehensive },
-    { key: 'rating', label: subTabCopy.shops.rating },
-    { key: 'nearby', label: subTabCopy.shops.nearby },
   ];
 
   return (
@@ -79,47 +70,26 @@ export function SearchResultNav({
         </div>
       </div>
       <div className="flex gap-2 overflow-x-auto px-5 pt-3 pb-2.5">
-        {resultType === 'posts'
-          ? postSubTabs.map((tab) => {
-              const active = sort === tab.key;
-              return (
-                <button
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? 'shrink-0 rounded-sy-full border border-sy-primary bg-sy-primary-light px-3.5 py-1.5 text-[12px] font-medium text-sy-primary transition-all duration-150 active:scale-95'
-                      : 'shrink-0 rounded-sy-full border border-sy-border bg-sy-bg-card px-3.5 py-1.5 text-[12px] font-medium text-sy-text-secondary transition-all duration-150 active:scale-95'
-                  }
-                  key={tab.key}
-                  onClick={() => {
-                    onSortChange(tab.key);
-                  }}
-                  type="button"
-                >
-                  {tab.label}
-                </button>
-              );
-            })
-          : shopSubTabs.map((tab) => {
-              const active = shopSubTab === tab.key;
-              return (
-                <button
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? 'shrink-0 rounded-sy-full border border-sy-primary bg-sy-primary-light px-3.5 py-1.5 text-[12px] font-medium text-sy-primary transition-all duration-150 active:scale-95'
-                      : 'shrink-0 rounded-sy-full border border-sy-border bg-sy-bg-card px-3.5 py-1.5 text-[12px] font-medium text-sy-text-secondary transition-all duration-150 active:scale-95'
-                  }
-                  key={tab.key}
-                  onClick={() => {
-                    setShopSubTab(tab.key);
-                  }}
-                  type="button"
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+        {sortTabs.map((tab) => {
+          const active = sort === tab.key;
+          return (
+            <button
+              aria-pressed={active}
+              className={
+                active
+                  ? 'shrink-0 rounded-sy-full border border-sy-primary bg-sy-primary-light px-3.5 py-1.5 text-[12px] font-medium text-sy-primary transition-all duration-150 active:scale-95'
+                  : 'shrink-0 rounded-sy-full border border-sy-border bg-sy-bg-card px-3.5 py-1.5 text-[12px] font-medium text-sy-text-secondary transition-all duration-150 active:scale-95'
+              }
+              key={tab.key}
+              onClick={() => {
+                onSortChange(tab.key);
+              }}
+              type="button"
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

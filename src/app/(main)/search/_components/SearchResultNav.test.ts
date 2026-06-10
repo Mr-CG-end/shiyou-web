@@ -22,7 +22,7 @@ describe('SearchResultNav', () => {
     expect(html).not.toContain('评分高');
   });
 
-  it('renders shop result sub tabs under the shops tab', () => {
+  it('renders the same sort tabs under the shops tab as posts', () => {
     const html = renderToStaticMarkup(
       createElement(SearchResultNav, {
         onTypeChange: vi.fn(),
@@ -33,9 +33,10 @@ describe('SearchResultNav', () => {
     );
 
     expect(html).toContain('综合');
-    expect(html).toContain('评分高');
-    expect(html).toContain('离我近');
-    expect(html).not.toContain('热度');
+    expect(html).toContain('最新');
+    expect(html).toContain('热度');
+    expect(html).not.toContain('评分高');
+    expect(html).not.toContain('离我近');
   });
 
   it('marks the active post sort as pressed', () => {

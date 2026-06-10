@@ -258,7 +258,7 @@ describe('search API adapter', () => {
     });
   });
 
-  it('does not pass sort for shop search requests yet', async () => {
+  it('passes sort for shop search requests', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
         code: 200,
@@ -278,7 +278,7 @@ describe('search API adapter', () => {
 
     await getSearchResults({ keyword: '食堂', tab: 'shop', sort: 'hot' });
 
-    expect(requestUrlAt().searchParams.has('sort')).toBe(false);
+    expect(requestUrlAt().searchParams.get('sort')).toBe('hot');
   });
 
   it('gets the shop tab and maps it to shop results', async () => {
