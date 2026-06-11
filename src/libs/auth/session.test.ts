@@ -43,6 +43,23 @@ describe('session helpers', () => {
     expect(getSession()).toBeNull();
   });
 
+  it('does not restore from refresh cookie after an explicit session clear', async () => {
+    setSession(sample);
+    clearSession({ preventRestore: true });
+    refreshAuthTokenMock.mockResolvedValue({
+      ok: true,
+      data: {
+        token: 'mock.access.refreshed',
+        accessTokenExpire: 900,
+      },
+    });
+
+    await expect(restoreSession()).resolves.toBeNull();
+
+    expect(refreshAuthTokenMock).not.toHaveBeenCalled();
+    expect(getSession()).toBeNull();
+  });
+
   it('notifies subscribers when the session is cleared', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeSessionClear(listener);

@@ -88,7 +88,7 @@ export async function getAccountInfo(): Promise<AuthApiResult<AccountInfo>> {
 export async function logout(): Promise<AuthApiResult<true>> {
   const result = await postBackendJson<unknown>(LOGOUT_ENDPOINT, {});
   // 无论后端成功与否都清本地态，避免残留登录状态。
-  clearSession();
+  clearSession({ preventRestore: true });
   if (!result.ok) {
     return { ok: false, error: result.error };
   }

@@ -79,6 +79,7 @@ export function CaptchaDialog({
     thumbStartX: number;
     moved: boolean;
   } | null>(null);
+  const onResolveRef = useRef(onResolve);
   const latestThumbXRef = useRef(0);
 
   const scaledThumbWidth = challenge
@@ -97,6 +98,10 @@ export function CaptchaDialog({
     latestThumbXRef.current = initialThumbX;
     setThumbX(initialThumbX);
   };
+
+  useEffect(() => {
+    onResolveRef.current = onResolve;
+  }, [onResolve]);
 
   useEffect(() => {
     if (!open) {
@@ -139,7 +144,7 @@ export function CaptchaDialog({
       }
       setIsLoading(false);
       if (!result.ok && result.error.code === 'captcha_not_needed') {
-        onResolve();
+        onResolveRef.current();
         return;
       }
       if (result.ok) {
@@ -154,7 +159,7 @@ export function CaptchaDialog({
     return () => {
       ignored = true;
     };
-  }, [open, scene, onResolve]);
+  }, [open, scene]);
 
   const handleRefresh = async () => {
     setIsLoading(true);
@@ -163,7 +168,7 @@ export function CaptchaDialog({
     const result = await requestCaptchaChallenge({ scene });
     setIsLoading(false);
     if (!result.ok && result.error.code === 'captcha_not_needed') {
-      onResolve();
+      onResolveRef.current();
       return;
     }
     if (result.ok) {
@@ -195,7 +200,7 @@ export function CaptchaDialog({
     setIsVerifying(false);
 
     if (result.ok) {
-      onResolve(result.data.captchaToken);
+      onResolveRef.current(result.data.captchaToken);
       return;
     }
 

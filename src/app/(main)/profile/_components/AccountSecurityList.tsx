@@ -69,8 +69,8 @@ export function AccountSecurityList() {
       setLoggingOut(true);
       setExplicitLogoutFlag();
       await logout();
-      // logout() 已清本地 session；无论后端结果如何都跳回首页。
-      router.replace('/');
+      // logout() 已清本地 session；跳到登录页
+      router.replace('/login');
     } catch {
       if (mountedRef.current) {
         setLoggingOut(false);

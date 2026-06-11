@@ -15,6 +15,7 @@ const sessionClearListeners = new Set<() => void>();
 const ACCESS_TOKEN_REFRESH_SAFETY_WINDOW_MS = 60_000;
 let requestSessionRefresh: (() => Promise<AuthSession | null>) | null = null;
 let explicitLogoutFlag = false;
+let sessionRestorePrevented = false;
 
 export function setExplicitLogoutFlag(): void {
   explicitLogoutFlag = true;
@@ -72,6 +73,9 @@ requestSessionRefresh = async function requestSessionRefreshImpl(): Promise<Auth
       }
       return null;
     }
+    if (sessionRestorePrevented) {
+      return null;
+    }
 
     const session: AuthSession = {
       token: result.data.token,
@@ -103,6 +107,7 @@ export function getSession(): AuthSession | null {
  * @param session The session returned by a successful login or refresh request.
  */
 export function setSession(session: AuthSession): void {
+  sessionRestorePrevented = false;
   currentSession = session;
   hasRestoreAttempted = false;
   scheduleSessionRefresh(session);
@@ -115,11 +120,15 @@ export function subscribeSessionClear(listener: () => void): () => void {
   };
 }
 
-/** Clear the in-memory auth session. HttpOnly Cookie cleanup must be handled by backend logout. */
-export function clearSession(): void {
+/**
+ * Clear the in-memory auth session. HttpOnly Cookie cleanup must be handled by backend logout.
+ * @param options Options for explicit logout flows that should not auto-restore from cookies.
+ */
+export function clearSession(options?: { preventRestore?: boolean }): void {
   clearScheduledRefresh();
   currentSession = null;
-  hasRestoreAttempted = false;
+  sessionRestorePrevented = options?.preventRestore === true;
+  hasRestoreAttempted = sessionRestorePrevented;
   notifySessionClear();
 }
 
@@ -128,6 +137,9 @@ export function clearSession(): void {
  * @returns The restored auth session, or null when refresh is unavailable.
  */
 export async function restoreSession(): Promise<AuthSession | null> {
+  if (sessionRestorePrevented) {
+    return null;
+  }
   if (currentSession !== null) {
     return currentSession;
   }
@@ -152,6 +164,9 @@ export async function restoreSession(): Promise<AuthSession | null> {
  * @returns The refreshed auth session, or null when refresh is unavailable.
  */
 export async function refreshSession(): Promise<AuthSession | null> {
+  if (sessionRestorePrevented) {
+    return null;
+  }
   if (restorePromise !== null) {
     return restorePromise;
   }
