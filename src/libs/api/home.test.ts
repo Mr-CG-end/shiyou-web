@@ -132,7 +132,6 @@ describe('home API adapter', () => {
             images: [{ src: 'http://img/review-a.webp' }, { src: 'http://img/review-b.webp' }],
             author: {
               name: '用户小红',
-              avatar: '/assets/mock/mobile-home/avatars/avatar-author-girl.webp',
               avatar: '/assets/defaults/default-avatar.webp',
             },
             publishedAt: '05-25 08:18',

@@ -23,10 +23,16 @@ import {
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
 } from '../publish-location-state';
+import {
+  clearPublishReviewDraft,
+  readPublishReviewDraft,
+  savePublishReviewDraft,
+} from '../publish-draft-state';
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   buildPublishLoginReturnTo,
   PUBLISH_REVIEW_IMAGE_MAX,
+  PUBLISH_REVIEW_IMAGE_MAX_BYTES,
   PUBLISH_REVIEW_TAG_MAX,
   PUBLISH_TAGS_SHOP_TYPE_FALLBACK,
   storeKindToInternalShopType,
@@ -34,8 +40,10 @@ import {
   storeKindToShopScope,
   storeKindToTagsShopType,
   validatePublishContent,
+  validatePublishImage,
   validatePublishPerCapita,
 } from '../publish-review-state';
+import { autoCompressImage } from '@/libs/utils/image-compression';
 import type {
   PublishRatingDimension,
   PublishScopeFilter,
@@ -281,6 +289,25 @@ export function PublishReviewClient({
     };
   }, [step, dishCategoriesRetryToken]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || step !== 'reviewForm' || !selectedStore || isPendingStore) {
+      return noopCleanup;
+    }
+    const timer = window.setTimeout(() => {
+      savePublishReviewDraft(window.sessionStorage, {
+        storeId: selectedStore.id,
+        content,
+        ratings,
+        tagIds,
+        dishCategoryIds,
+        perCapita,
+        uploadedImages: images.filter((i) => i.status === 'uploaded').map((i) => i.url),
+        timestamp: Date.now(),
+      });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [step, selectedStore, isPendingStore, content, ratings, tagIds, dishCategoryIds, perCapita, images]);
+
   const closeSheet = () => {
     setSheet(undefined);
   };
@@ -344,7 +371,28 @@ export function PublishReviewClient({
       isPending: false,
     });
     setIsPendingStore(false);
-    resetReviewForm();
+
+    if (typeof window !== 'undefined') {
+      const draft = readPublishReviewDraft(window.sessionStorage);
+      if (draft && draft.storeId === store.id) {
+        setContent(draft.content);
+        setRatings(draft.ratings);
+        setTagIds(draft.tagIds);
+        setDishCategoryIds(draft.dishCategoryIds);
+        setPerCapita(draft.perCapita);
+        const restoredImages = draft.uploadedImages.map((url, idx) => ({
+          id: `${idSeed}-img-restored-${idx}`,
+          url,
+          status: 'uploaded' as const,
+        }));
+        setImages(restoredImages);
+      } else {
+        resetReviewForm();
+      }
+    } else {
+      resetReviewForm();
+    }
+
     setStep('reviewForm');
 
     void (async () => {
@@ -454,14 +502,25 @@ export function PublishReviewClient({
     Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
   };
 
-  const startImageUpload = (file: File) => {
+  const startImageUpload = async (rawFile: File) => {
     idCounter.current += 1;
     const id = `${idSeed}-img-${idCounter.current}`;
-    const previewUrl = URL.createObjectURL(file);
+    
+    const previewUrl = URL.createObjectURL(rawFile);
     objectUrlsRef.current.add(previewUrl);
-    imageFilesRef.current.set(id, file);
     setImages((prev) => [...prev, { id, url: previewUrl, status: 'uploading' }]);
-    void runImageUpload(id, file, previewUrl);
+
+    const compressedFile = await autoCompressImage(rawFile);
+
+    if (compressedFile.size > PUBLISH_REVIEW_IMAGE_MAX_BYTES) {
+      revokeObjectUrl(previewUrl);
+      setImages((prev) => prev.filter((item) => item.id !== id));
+      Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
+      return;
+    }
+
+    imageFilesRef.current.set(id, compressedFile);
+    void runImageUpload(id, compressedFile, previewUrl);
   };
 
   const handleImageFilesSelected = (event: ChangeEvent<HTMLInputElement>) => {
@@ -469,10 +528,14 @@ export function PublishReviewClient({
     if (fileList && fileList.length > 0) {
       const remaining = Math.max(PUBLISH_REVIEW_IMAGE_MAX - images.length, 0);
       for (const file of [...fileList].slice(0, remaining)) {
-        startImageUpload(file);
+        const validation = validatePublishImage({ type: file.type, size: 0 });
+        if (validation.reason === 'format') {
+          Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
+          continue;
+        }
+        void startImageUpload(file);
       }
     }
-    // 清空 value，允许再次选择同一文件时仍触发 change。
     event.target.value = '';
   };
 
@@ -698,6 +761,9 @@ export function PublishReviewClient({
     });
 
     if (result.ok) {
+      if (typeof window !== 'undefined') {
+        clearPublishReviewDraft(window.sessionStorage);
+      }
       // 后端发布成功统一返回 { reviewID }，响应无待审核标志；无论店铺是否待确认，一律进入「发布成功」。
       setPublishedReviewId(result.data);
       setSubmitStatus('success');
