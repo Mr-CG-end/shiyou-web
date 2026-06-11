@@ -300,6 +300,7 @@ export function isPublishMainFormReady(snapshot: PublishMainFormSnapshot): boole
 }
 
 export const PUBLISH_REVIEW_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
 const PUBLISH_REVIEW_IMAGE_ACCEPT = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 /**

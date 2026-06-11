@@ -1143,7 +1143,9 @@ export const appCopy = {
       noStoreSelected: '请选择要评价的店铺',
       contentTooShort: '评价正文至少 20 字',
       ratingRequired: '至少填写一个评分项',
-      imageFormatInvalid: '不支持该格式 / 图片大小超过 5MB，请重新选择',
+      imageFormatInvalid: '仅支持 JPG / PNG / WebP 图片',
+      imageSourceTooLarge: '图片过大，请选择 20MB 以内的图片',
+      imageSizeInvalid: '图片压缩后仍超过 5MB，请更换图片',
       imageUploadFailed: '图片上传失败，请检查网络后重试',
     },
     guestLogin: {

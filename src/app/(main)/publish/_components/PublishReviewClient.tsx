@@ -2,7 +2,7 @@
 
 import { Dialog, Toast } from 'antd-mobile';
 import { useRouter } from 'next/navigation';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, SetStateAction } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import {
@@ -15,25 +15,27 @@ import {
   uploadVoucher,
 } from '@/libs/api/publish-review';
 import type { CreatePendingShopPayload, PublishNamedOption } from '@/libs/api/publish-review';
+import { autoCompressImage } from '@/libs/utils/image-compression';
 import type { SearchShopResult } from '@/types/search';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
 import { useCurrentSchool } from '../../_school/CurrentSchoolContext';
+import {
+  clearPublishReviewDraft,
+  readPublishReviewDraft,
+  savePublishReviewDraft,
+} from '../publish-draft-state';
 import {
   clearPublishPendingStoreDraft,
   isPendingStoreLocationNoteReady,
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
 } from '../publish-location-state';
-import {
-  clearPublishReviewDraft,
-  readPublishReviewDraft,
-  savePublishReviewDraft,
-} from '../publish-draft-state';
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   buildPublishLoginReturnTo,
   PUBLISH_REVIEW_IMAGE_MAX,
   PUBLISH_REVIEW_IMAGE_MAX_BYTES,
+  PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES,
   PUBLISH_REVIEW_TAG_MAX,
   PUBLISH_TAGS_SHOP_TYPE_FALLBACK,
   storeKindToInternalShopType,
@@ -45,7 +47,6 @@ import {
   validatePublishImage,
   validatePublishPerCapita,
 } from '../publish-review-state';
-import { autoCompressImage } from '@/libs/utils/image-compression';
 import type {
   PublishRatingDimension,
   PublishScopeFilter,
@@ -88,6 +89,12 @@ const EMPTY_PENDING_DRAFT: PublishPendingStoreDraft = {
 
 const STORE_SEARCH_DEBOUNCE_MS = 300;
 const TAGS_LIMIT = 10;
+
+type PendingImageCompressionTask = {
+  id: string;
+  previewUrl: string;
+  rawFile: File;
+};
 
 function noopCleanup(): void {
   /* no-op cleanup used when optional effects are inactive */
@@ -174,6 +181,11 @@ export function PublishReviewClient({
   const voucherInputRef = useRef<HTMLInputElement>(null);
   // 保存每张图片对应的 File，供上传失败后重试复用。
   const imageFilesRef = useRef<Map<string, File>>(new Map());
+  const imagesRef = useRef<PublishReviewImageItem[]>([]);
+  const imageCompressionQueueRef = useRef<PendingImageCompressionTask[]>([]);
+  const imageCompressionRunningRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const voucherUploadTokenRef = useRef(0);
   // 跟踪本地预览用的 objectURL，卸载时统一回收，避免内存泄漏。
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
@@ -183,7 +195,13 @@ export function PublishReviewClient({
 
   useEffect(() => {
     const objectUrls = objectUrlsRef.current;
+    const imageFiles = imageFilesRef.current;
     return () => {
+      isMountedRef.current = false;
+      imagesRef.current = [];
+      imageCompressionQueueRef.current = [];
+      imageFiles.clear();
+      voucherUploadTokenRef.current += 1;
       for (const url of objectUrls) {
         URL.revokeObjectURL(url);
       }
@@ -196,6 +214,34 @@ export function PublishReviewClient({
       URL.revokeObjectURL(url);
       objectUrlsRef.current.delete(url);
     }
+  };
+
+  const updateImages = (action: SetStateAction<PublishReviewImageItem[]>) => {
+    if (!isMountedRef.current) {
+      return;
+    }
+    const next = typeof action === 'function' ? action(imagesRef.current) : action;
+    imagesRef.current = next;
+    setImages(next);
+  };
+
+  const isImageActive = (id: string) =>
+    isMountedRef.current && imagesRef.current.some((item) => item.id === id);
+
+  const nextVoucherUploadToken = () => {
+    voucherUploadTokenRef.current += 1;
+    return voucherUploadTokenRef.current;
+  };
+
+  const clearReviewImages = () => {
+    imageCompressionQueueRef.current = [];
+    imageFilesRef.current.clear();
+    for (const image of imagesRef.current) {
+      if (image.url.startsWith('blob:')) {
+        revokeObjectUrl(image.url);
+      }
+    }
+    updateImages([]);
   };
 
   // 服务端意图变化时，对齐当前步骤；客户端推进过的步骤只在 URL 显式回退时被覆盖。
@@ -298,7 +344,12 @@ export function PublishReviewClient({
   }, [step, selectedStore, dishCategoriesRetryToken]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || step !== 'reviewForm' || !selectedStore || isPendingStore) {
+    if (
+      typeof window === 'undefined' ||
+      step !== 'reviewForm' ||
+      !selectedStore ||
+      isPendingStore
+    ) {
       return noopCleanup;
     }
     const timer = window.setTimeout(() => {
@@ -313,8 +364,20 @@ export function PublishReviewClient({
         timestamp: Date.now(),
       });
     }, 500);
-    return () => window.clearTimeout(timer);
-  }, [step, selectedStore, isPendingStore, content, ratings, tagIds, dishCategoryIds, perCapita, images]);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    step,
+    selectedStore,
+    isPendingStore,
+    content,
+    ratings,
+    tagIds,
+    dishCategoryIds,
+    perCapita,
+    images,
+  ]);
 
   const closeSheet = () => {
     setSheet(undefined);
@@ -332,6 +395,14 @@ export function PublishReviewClient({
     setTagIds([]);
     setDishCategoryIds([]);
     setPerCapita('');
+    clearReviewImages();
+    nextVoucherUploadToken();
+    if (voucherThumbUrl) {
+      revokeObjectUrl(voucherThumbUrl);
+    }
+    setVoucherStatus('none');
+    setVoucherThumbUrl(undefined);
+    setVoucherUrl(undefined);
     tagExcludeIdsRef.current = [];
   };
 
@@ -383,7 +454,14 @@ export function PublishReviewClient({
       setSheet('login');
       return;
     }
+    if (!isPendingStore && selectedStore?.id === store.id) {
+      setStep('reviewForm');
+      return;
+    }
     const hadSelectedStore = Boolean(selectedStore);
+    if (hadSelectedStore) {
+      resetReviewForm();
+    }
     // 先用搜索结果占位进入主表单，标签按兜底 shopType；再异步补全详情。
     setSelectedStore({
       id: store.id,
@@ -409,12 +487,8 @@ export function PublishReviewClient({
           url,
           status: 'uploaded' as const,
         }));
-        setImages(restoredImages);
-      } else if (hadSelectedStore) {
-        resetReviewForm();
+        updateImages(restoredImages);
       }
-    } else if (hadSelectedStore) {
-      resetReviewForm();
     }
 
     setStep('reviewForm');
@@ -511,54 +585,97 @@ export function PublishReviewClient({
   // 上传单张图片：成功后用后端 URL 替换本地预览并回收 blob，失败则置为可重试态。
   const runImageUpload = async (id: string, file: File, previewUrl: string) => {
     const result = await uploadReviewImage(file);
+    if (!isImageActive(id)) {
+      imageFilesRef.current.delete(id);
+      revokeObjectUrl(previewUrl);
+      return;
+    }
     if (result.ok) {
       revokeObjectUrl(previewUrl);
       imageFilesRef.current.delete(id);
-      setImages((prev) =>
+      updateImages((prev) =>
         prev.map((item) =>
           item.id === id ? { ...item, url: result.data, status: 'uploaded' } : item,
         ),
       );
       return;
     }
-    setImages((prev) =>
+    updateImages((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: 'failed' } : item)),
     );
     Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
   };
 
-  const startImageUpload = async (rawFile: File) => {
-    idCounter.current += 1;
-    const id = `${idSeed}-img-${idCounter.current}`;
-    
-    const previewUrl = URL.createObjectURL(rawFile);
-    objectUrlsRef.current.add(previewUrl);
-    setImages((prev) => [...prev, { id, url: previewUrl, status: 'uploading' }]);
-
-    const compressedFile = await autoCompressImage(rawFile);
-
-    if (compressedFile.size > PUBLISH_REVIEW_IMAGE_MAX_BYTES) {
-      revokeObjectUrl(previewUrl);
-      setImages((prev) => prev.filter((item) => item.id !== id));
-      Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
+  const processNextImageCompression = () => {
+    if (imageCompressionRunningRef.current) {
+      return;
+    }
+    const task = imageCompressionQueueRef.current.shift();
+    if (!task) {
       return;
     }
 
-    imageFilesRef.current.set(id, compressedFile);
-    void runImageUpload(id, compressedFile, previewUrl);
+    imageCompressionRunningRef.current = true;
+    void (async () => {
+      try {
+        if (!isImageActive(task.id)) {
+          return;
+        }
+
+        const compressedFile = await autoCompressImage(task.rawFile);
+
+        if (!isImageActive(task.id)) {
+          return;
+        }
+
+        if (compressedFile.size > PUBLISH_REVIEW_IMAGE_MAX_BYTES) {
+          revokeObjectUrl(task.previewUrl);
+          imageFilesRef.current.delete(task.id);
+          updateImages((prev) => prev.filter((item) => item.id !== task.id));
+          Toast.show({ icon: 'fail', content: copy.errors.imageSizeInvalid });
+          return;
+        }
+
+        imageFilesRef.current.set(task.id, compressedFile);
+        void runImageUpload(task.id, compressedFile, task.previewUrl);
+      } finally {
+        imageCompressionRunningRef.current = false;
+        if (isMountedRef.current) {
+          processNextImageCompression();
+        }
+      }
+    })();
+  };
+
+  const startImageUpload = (rawFile: File) => {
+    if (!isMountedRef.current) {
+      return;
+    }
+    idCounter.current += 1;
+    const id = `${idSeed}-img-${idCounter.current}`;
+
+    const previewUrl = URL.createObjectURL(rawFile);
+    objectUrlsRef.current.add(previewUrl);
+    updateImages((prev) => [...prev, { id, url: previewUrl, status: 'uploading' }]);
+    imageCompressionQueueRef.current.push({ id, previewUrl, rawFile });
+    processNextImageCompression();
   };
 
   const handleImageFilesSelected = (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;
     if (fileList && fileList.length > 0) {
-      const remaining = Math.max(PUBLISH_REVIEW_IMAGE_MAX - images.length, 0);
+      const remaining = Math.max(PUBLISH_REVIEW_IMAGE_MAX - imagesRef.current.length, 0);
       for (const file of [...fileList].slice(0, remaining)) {
         const validation = validatePublishImage({ type: file.type, size: 0 });
-        if (validation.reason === 'format') {
-          Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
+        if (!validation.ok) {
+          Toast.show({ icon: 'fail', content: copy.errors.imageFormatInvalid });
           continue;
         }
-        void startImageUpload(file);
+        if (file.size > PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES) {
+          Toast.show({ icon: 'fail', content: copy.errors.imageSourceTooLarge });
+          continue;
+        }
+        startImageUpload(file);
       }
     }
     event.target.value = '';
@@ -573,25 +690,33 @@ export function PublishReviewClient({
     if (!file) {
       return;
     }
-    const previewUrl = images.find((item) => item.id === id)?.url ?? URL.createObjectURL(file);
+    const previewUrl =
+      imagesRef.current.find((item) => item.id === id)?.url ?? URL.createObjectURL(file);
     objectUrlsRef.current.add(previewUrl);
-    setImages((prev) =>
+    updateImages((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: 'uploading' } : item)),
     );
     void runImageUpload(id, file, previewUrl);
   };
 
   const handleRemoveImage = (id: string) => {
-    const target = images.find((item) => item.id === id);
+    const target = imagesRef.current.find((item) => item.id === id);
     if (target?.url.startsWith('blob:')) {
       revokeObjectUrl(target.url);
     }
     imageFilesRef.current.delete(id);
-    setImages((prev) => prev.filter((item) => item.id !== id));
+    imageCompressionQueueRef.current = imageCompressionQueueRef.current.filter(
+      (task) => task.id !== id,
+    );
+    updateImages((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const runVoucherUpload = async (file: File, previewUrl: string) => {
+  const runVoucherUpload = async (file: File, previewUrl: string, token: number) => {
     const result = await uploadVoucher(file);
+    if (!isMountedRef.current || token !== voucherUploadTokenRef.current) {
+      revokeObjectUrl(previewUrl);
+      return;
+    }
     if (result.ok) {
       setVoucherUrl(result.data);
       setVoucherStatus('uploaded');
@@ -614,10 +739,11 @@ export function PublishReviewClient({
     }
     const previewUrl = URL.createObjectURL(file);
     objectUrlsRef.current.add(previewUrl);
+    const token = nextVoucherUploadToken();
     setVoucherThumbUrl(previewUrl);
     setVoucherUrl(undefined);
     setVoucherStatus('uploading');
-    void runVoucherUpload(file, previewUrl);
+    void runVoucherUpload(file, previewUrl, token);
   };
 
   const handleVoucherUpload = () => {
@@ -629,6 +755,7 @@ export function PublishReviewClient({
   };
 
   const clearVoucher = () => {
+    nextVoucherUploadToken();
     if (voucherThumbUrl) {
       revokeObjectUrl(voucherThumbUrl);
     }

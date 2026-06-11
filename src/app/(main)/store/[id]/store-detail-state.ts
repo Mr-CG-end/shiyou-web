@@ -8,6 +8,8 @@
 
 import type { StoreDetailData } from '@/content/mock/store-detail';
 
+const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
+
 export type StoreDetailStatus = 'loading' | 'normal' | 'empty_reviews' | 'unavailable' | 'error';
 export type StoreDetailViewerRole = 'guest' | 'user';
 export type StoreDetailSheet = 'login';
@@ -101,5 +103,5 @@ export function resolveStoreHeroImageUrl(params: {
   if (params.hasPrimaryImage) {
     return params.primaryImageUrl;
   }
-  return params.reviewImageUrls.find((url) => url.length > 0) ?? params.primaryImageUrl;
+  return params.reviewImageUrls.find((url) => url.length > 0) ?? DEFAULT_STORE_COVER_URL;
 }

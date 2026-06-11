@@ -7,6 +7,7 @@ import { getBackendJson } from './client';
 const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
 // ⚠️ 评价列表必须以无斜杠结尾以防 301 重定向
 const SHOP_REVIEWS_ENDPOINT = '/api/v1/reviews/shops';
+const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
 
 export type BackendShopDetail = {
   id: number;
@@ -132,7 +133,7 @@ function mapBackendShopDetail(detail: BackendShopDetail): StoreDetailData {
     : '';
 
   const imageUrls = Array.isArray(detail.images) ? detail.images.filter(Boolean) : [];
-  const primaryImageUrl = imageUrls[0] ?? '';
+  const primaryImageUrl = imageUrls[0] ?? DEFAULT_STORE_COVER_URL;
   const thumbnailUrls = imageUrls.length > 1 ? imageUrls.slice(1) : [];
 
   return {
