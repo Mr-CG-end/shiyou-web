@@ -14,6 +14,19 @@ let refreshTimerId: ReturnType<typeof setTimeout> | null = null;
 const sessionClearListeners = new Set<() => void>();
 const ACCESS_TOKEN_REFRESH_SAFETY_WINDOW_MS = 60_000;
 let requestSessionRefresh: (() => Promise<AuthSession | null>) | null = null;
+let explicitLogoutFlag = false;
+
+export function setExplicitLogoutFlag(): void {
+  explicitLogoutFlag = true;
+}
+
+export function consumeExplicitLogoutFlag(): boolean {
+  if (explicitLogoutFlag) {
+    explicitLogoutFlag = false;
+    return true;
+  }
+  return false;
+}
 
 function clearScheduledRefresh(): void {
   if (refreshTimerId !== null) {

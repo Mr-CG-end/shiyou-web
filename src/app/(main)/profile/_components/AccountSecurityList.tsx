@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { maskEmail, maskPhone } from '@/libs/account/mask';
 import { getAccountInfo, logout } from '@/libs/api/account';
+import { setExplicitLogoutFlag } from '@/libs/auth/session';
 import type { AccountInfo } from '@/types/account';
 
 type LoadState =
@@ -66,6 +67,7 @@ export function AccountSecurityList() {
         return;
       }
       setLoggingOut(true);
+      setExplicitLogoutFlag();
       await logout();
       // logout() 已清本地 session；无论后端结果如何都跳回首页。
       router.replace('/');
