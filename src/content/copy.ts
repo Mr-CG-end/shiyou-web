@@ -555,7 +555,10 @@ export const appCopy = {
       },
       phone: {
         title: '修改手机号',
+        step1Description: '验证通过后，即可更换手机号',
         currentLabel: '当前手机号',
+        smsCodePlaceholder: '请输入短信验证码',
+        nextAction: '下一步',
         newPhonePlaceholder: '请输入新手机号',
         phoneInvalid: '请输入正确的手机号',
         successToast: '手机号已更新',

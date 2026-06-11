@@ -139,12 +139,9 @@ export function ChangePasswordClient() {
       Toast.show({ icon: 'fail', content: result.error.message });
       return;
     }
+    Toast.show({ icon: 'success', content: copy.password.successToast });
     setExplicitLogoutFlag();
     await logout();
-    if (!mountedRef.current) {
-      return;
-    }
-    Toast.show({ icon: 'success', content: copy.password.successToast });
     window.setTimeout(() => {
       if (mountedRef.current) {
         router.replace('/login');
