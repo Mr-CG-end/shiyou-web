@@ -112,6 +112,10 @@ export function savePublishPendingStoreDraft(
   storage.setItem(PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY, JSON.stringify(draft));
 }
 
+export function clearPublishPendingStoreDraft(storage: Pick<Storage, 'removeItem'>): void {
+  storage.removeItem(PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY);
+}
+
 export function readPublishPendingStoreDraft(
   storage: Pick<Storage, 'getItem'>,
 ): PublishPendingStoreDraft | null {

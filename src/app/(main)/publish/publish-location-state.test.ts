@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyPublishLocationSelection,
+  clearPublishPendingStoreDraft,
   formatPublishLocationSummary,
   isPendingStoreLocationNoteReady,
   isWechatUserAgent,
@@ -83,6 +84,15 @@ describe('pending store draft storage', () => {
     savePublishPendingStoreDraft(storage, draft);
 
     expect(readPublishPendingStoreDraft(storage)).toEqual(draft);
+  });
+
+  it('clears the pending store draft when the publish flow is exited', () => {
+    const storage = createStorage();
+    savePublishPendingStoreDraft(storage, baseDraft);
+
+    clearPublishPendingStoreDraft(storage);
+
+    expect(readPublishPendingStoreDraft(storage)).toBeNull();
   });
 
   it('returns null for malformed or coordinate-invalid stored draft', () => {

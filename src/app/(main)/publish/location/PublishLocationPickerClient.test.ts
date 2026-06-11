@@ -11,4 +11,14 @@ describe('PublishLocationPickerClient search input', () => {
 
     expect(source).toContain('[&::-webkit-search-cancel-button]:hidden');
   });
+
+  it('returns to the pending store form explicitly instead of depending on browser history', () => {
+    const source = readFileSync(
+      join(import.meta.dirname, 'PublishLocationPickerClient.tsx'),
+      'utf-8',
+    );
+
+    expect(source).toContain("router.replace('/publish?step=pendingStore')");
+    expect(source).not.toContain('router.back()');
+  });
 });

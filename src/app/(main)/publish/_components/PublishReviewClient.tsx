@@ -19,6 +19,7 @@ import type { SearchShopResult } from '@/types/search';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
 import { useCurrentSchool } from '../../_school/CurrentSchoolContext';
 import {
+  clearPublishPendingStoreDraft,
   isPendingStoreLocationNoteReady,
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
@@ -39,6 +40,7 @@ import {
   storeKindToScope,
   storeKindToShopScope,
   storeKindToTagsShopType,
+  shouldResetPendingStoreDraftOnEntry,
   validatePublishContent,
   validatePublishImage,
   validatePublishPerCapita,
@@ -202,6 +204,12 @@ export function PublishReviewClient({
   }, [initialStep]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && shouldResetPendingStoreDraftOnEntry(initialStep)) {
+      clearPublishPendingStoreDraft(window.sessionStorage);
+    }
+  }, [initialStep]);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || step !== 'pendingStore') {
       return;
     }
@@ -267,7 +275,7 @@ export function PublishReviewClient({
 
   // 进入主表单时拉菜品类别（一次性，重试用 token 触发）。
   useEffect(() => {
-    if (step !== 'reviewForm') {
+    if (step !== 'reviewForm' || !selectedStore) {
       return noopCleanup;
     }
     let active = true;
@@ -287,7 +295,7 @@ export function PublishReviewClient({
     return () => {
       active = false;
     };
-  }, [step, dishCategoriesRetryToken]);
+  }, [step, selectedStore, dishCategoriesRetryToken]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || step !== 'reviewForm' || !selectedStore || isPendingStore) {
@@ -312,11 +320,18 @@ export function PublishReviewClient({
     setSheet(undefined);
   };
 
+  const clearPendingStoreDraft = () => {
+    if (typeof window !== 'undefined') {
+      clearPublishPendingStoreDraft(window.sessionStorage);
+    }
+  };
+
   const resetReviewForm = () => {
     setContent('');
     setRatings({});
     setTagIds([]);
     setDishCategoryIds([]);
+    setPerCapita('');
     tagExcludeIdsRef.current = [];
   };
 
@@ -325,6 +340,8 @@ export function PublishReviewClient({
       content.length > 0 ||
       images.length > 0 ||
       tagIds.length > 0 ||
+      dishCategoryIds.length > 0 ||
+      perCapita.trim().length > 0 ||
       Object.values(ratings).some((v) => typeof v === 'number') ||
       voucherStatus === 'uploaded';
     if (step === 'reviewForm' && dirty) {
@@ -335,6 +352,7 @@ export function PublishReviewClient({
         confirmText: copy.discardConfirm.confirmAction,
         cancelText: copy.discardConfirm.cancelAction,
         onConfirm: () => {
+          clearPendingStoreDraft();
           if (selectedStore && !isPendingStore) {
             router.replace(`/store/${selectedStore.id}`);
           } else {
@@ -349,10 +367,15 @@ export function PublishReviewClient({
       return;
     }
     if (step === 'storeSearch') {
-      router.replace('/');
+      setStep('reviewForm');
       return;
     }
-    router.back();
+    clearPendingStoreDraft();
+    if (selectedStore && !isPendingStore) {
+      router.replace(`/store/${selectedStore.id}`);
+      return;
+    }
+    router.replace('/');
   };
 
   const handleSelectStore = (store: SearchShopResult) => {
@@ -360,6 +383,7 @@ export function PublishReviewClient({
       setSheet('login');
       return;
     }
+    const hadSelectedStore = Boolean(selectedStore);
     // 先用搜索结果占位进入主表单，标签按兜底 shopType；再异步补全详情。
     setSelectedStore({
       id: store.id,
@@ -386,10 +410,10 @@ export function PublishReviewClient({
           status: 'uploaded' as const,
         }));
         setImages(restoredImages);
-      } else {
+      } else if (hadSelectedStore) {
         resetReviewForm();
       }
-    } else {
+    } else if (hadSelectedStore) {
       resetReviewForm();
     }
 
@@ -427,6 +451,7 @@ export function PublishReviewClient({
   };
 
   const handlePendingSubmit = (draft: PublishPendingStoreDraft) => {
+    const hadSelectedStore = Boolean(selectedStore);
     setPendingDraft(draft);
     // 走「创建待确认店铺」分支：把刚提交的草稿当作即将创建的店铺关联到主表单。
     const { storeKind } = draft;
@@ -450,13 +475,13 @@ export function PublishReviewClient({
     };
     setSelectedStore(stub);
     setIsPendingStore(true);
-    resetReviewForm();
+    if (hadSelectedStore) {
+      resetReviewForm();
+    }
     setStep('reviewForm');
   };
 
   const handleChangeStore = () => {
-    setSelectedStore(undefined);
-    setIsPendingStore(false);
     setStep('storeSearch');
   };
 
@@ -763,6 +788,7 @@ export function PublishReviewClient({
     if (result.ok) {
       if (typeof window !== 'undefined') {
         clearPublishReviewDraft(window.sessionStorage);
+        clearPublishPendingStoreDraft(window.sessionStorage);
       }
       // 后端发布成功统一返回 { reviewID }，响应无待审核标志；无论店铺是否待确认，一律进入「发布成功」。
       setPublishedReviewId(result.data);
@@ -792,6 +818,7 @@ export function PublishReviewClient({
   };
 
   const handleViewReview = () => {
+    clearPendingStoreDraft();
     if (publishedReviewId) {
       router.replace(`/review/${publishedReviewId}`);
       return;
@@ -800,6 +827,7 @@ export function PublishReviewClient({
   };
 
   const handleBackToStore = () => {
+    clearPendingStoreDraft();
     if (!selectedStore || isPendingStore) {
       router.replace('/');
       return;
@@ -883,7 +911,7 @@ export function PublishReviewClient({
         />
       ) : null}
 
-      {step === 'reviewForm' && selectedStore ? (
+      {step === 'reviewForm' ? (
         <PublishMainFormStep
           content={content}
           dishCategoriesStatus={dishCategoriesStatus}

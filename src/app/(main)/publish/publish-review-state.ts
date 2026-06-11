@@ -173,6 +173,14 @@ export function parsePublishStep(value?: string): PublishStep | undefined {
   return undefined;
 }
 
+export function resolveInitialPublishStep(value?: string): PublishStep {
+  return parsePublishStep(value) ?? 'reviewForm';
+}
+
+export function shouldResetPendingStoreDraftOnEntry(initialStep: PublishStep): boolean {
+  return initialStep === 'reviewForm';
+}
+
 export function parsePublishViewerRole(value?: string): PublishViewerRole | undefined {
   if (value === 'guest' || value === 'user') {
     return value;

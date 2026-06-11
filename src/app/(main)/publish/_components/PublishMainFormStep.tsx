@@ -103,6 +103,24 @@ function OptionChipPicker({
   );
 }
 
+function StoreDependentOptionChipPicker({
+  storeSelected,
+  storeRequiredLabel,
+  ...props
+}: OptionChipPickerProps & {
+  storeSelected: boolean;
+  storeRequiredLabel: string;
+}) {
+  return (
+    <OptionChipPicker
+      {...props}
+      emptyLabel={storeSelected ? props.emptyLabel : storeRequiredLabel}
+      options={storeSelected ? props.options : []}
+      status={storeSelected ? props.status : 'success'}
+    />
+  );
+}
+
 function VoucherStatusSubLine({ status }: { status: PublishVoucherStatus }) {
   if (status === 'uploaded') {
     return (
@@ -132,11 +150,38 @@ function StoreSummaryCard({
   submitting,
   onChangeStore,
 }: {
-  store: PublishSelectedStore;
+  store?: PublishSelectedStore;
   isPendingStore: boolean;
   submitting: boolean;
   onChangeStore: () => void;
 }) {
+  if (!store) {
+    return (
+      <button
+        aria-label={formCopy.storeSelectAriaLabel}
+        className="flex w-full items-center justify-between gap-3 rounded-sy-lg bg-sy-bg-card p-3 text-left shadow-sy-sm ring-1 ring-sy-primary/15 transition-colors active:bg-sy-primary-light/60 disabled:opacity-60"
+        disabled={submitting}
+        onClick={onChangeStore}
+        type="button"
+      >
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-sy-md bg-sy-primary-light text-sy-primary">
+          <Store aria-hidden="true" className="size-4" strokeWidth={1.8} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-sy-text">
+            {formCopy.storeEmptyTitle}
+          </span>
+          <span className="mt-0.5 line-clamp-2 block text-[12px] leading-5 text-sy-text-secondary">
+            {formCopy.storeEmptyDescription}
+          </span>
+        </span>
+        <span className="shrink-0 rounded-sy-full bg-sy-bg px-3 py-1 text-[12px] font-medium text-sy-primary ring-1 ring-sy-primary/20">
+          {formCopy.storeSelectAction}
+        </span>
+      </button>
+    );
+  }
+
   const metaLine = [store.scopeLabel, store.category].filter(Boolean).join(' · ');
   const subLine = store.locationNote ?? store.address;
   return (
@@ -220,7 +265,7 @@ function VoucherEntryCard({
 }
 
 type PublishMainFormStepProps = {
-  store: PublishSelectedStore;
+  store?: PublishSelectedStore;
   isPendingStore: boolean;
   content: string;
   ratings: PublishRatingsState;
@@ -296,7 +341,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
   const hasUploadingImage = images.some((image) => image.status === 'uploading');
 
   const ready = isPublishMainFormReady({
-    storeId: store.id,
+    storeId: store?.id,
     contentLength: contentValidation.length,
     ratingsCount,
     perCapitaValid: perCapitaValidation.ok,
@@ -311,6 +356,9 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
       return null;
     }
     const missingItems: string[] = [];
+    if (!store) {
+      missingItems.push(copy.submitBar.missingStore);
+    }
     if (contentValidation.length < PUBLISH_REVIEW_CONTENT_MIN) {
       missingItems.push(copy.submitBar.missingContent);
     }
@@ -324,7 +372,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
       return copy.submitBar.disabledHintTemplate(missingItems);
     }
     return copy.submitBar.disabledHint;
-  }, [ready, contentValidation.length, ratingsCount, perCapitaValidation.ok]);
+  }, [ready, store, contentValidation.length, ratingsCount, perCapitaValidation.ok]);
 
   // 根据提交状态计算按钮文案，避免嵌套三元组导致 Lint 报错
   const submitButtonText = useMemo(() => {
@@ -448,7 +496,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
           </div>
         </header>
         <p className="mb-2 text-[11px] text-sy-text-placeholder">{formCopy.tagsHint}</p>
-        <OptionChipPicker
+        <StoreDependentOptionChipPicker
           disabled={submitting}
           emptyLabel={formCopy.tagsEmptyLabel}
           errorLabel={formCopy.tagsErrorLabel}
@@ -458,6 +506,8 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
           options={tagOptions}
           selectedIds={selectedTagIds}
           status={tagsStatus}
+          storeRequiredLabel={formCopy.tagsNeedStoreLabel}
+          storeSelected={Boolean(store)}
         />
       </section>
 
@@ -470,7 +520,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
           </h2>
           <span className="text-[11px] text-sy-text-placeholder">{formCopy.categoryHint}</span>
         </header>
-        <OptionChipPicker
+        <StoreDependentOptionChipPicker
           disabled={submitting}
           emptyLabel={formCopy.categoryEmptyLabel}
           errorLabel={formCopy.categoryErrorLabel}
@@ -480,6 +530,8 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
           options={dishCategoryOptions}
           selectedIds={selectedDishCategoryIds}
           status={dishCategoriesStatus}
+          storeRequiredLabel={formCopy.categoryNeedStoreLabel}
+          storeSelected={Boolean(store)}
         />
       </section>
 
