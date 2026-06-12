@@ -43,6 +43,17 @@ function resolveRecoveryError(message: string, isStep2: boolean): RecoveryErrorP
   return { field: null, message };
 }
 
+function resolveStepDescription(
+  step: 1 | 2,
+  firstStepDescription: string,
+  secondStepDescription: string,
+): string {
+  if (step === 1) {
+    return firstStepDescription;
+  }
+  return secondStepDescription;
+}
+
 export function RecoverAccountClient() {
   const copy = appCopy.authPage.accountRecovery;
   const router = useRouter();
@@ -79,14 +90,20 @@ export function RecoverAccountClient() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (emailTimerRef.current) {window.clearInterval(emailTimerRef.current);}
-      if (smsTimerRef.current) {window.clearInterval(smsTimerRef.current);}
+      if (emailTimerRef.current) {
+        window.clearInterval(emailTimerRef.current);
+      }
+      if (smsTimerRef.current) {
+        window.clearInterval(smsTimerRef.current);
+      }
     };
   }, []);
 
   const startEmailCountdown = (seconds: number) => {
     setEmailCountdown(seconds);
-    if (emailTimerRef.current) {window.clearInterval(emailTimerRef.current);}
+    if (emailTimerRef.current) {
+      window.clearInterval(emailTimerRef.current);
+    }
     emailTimerRef.current = window.setInterval(() => {
       setEmailCountdown((current) => {
         if (current <= 1) {
@@ -103,7 +120,9 @@ export function RecoverAccountClient() {
 
   const startSmsCountdown = (seconds: number) => {
     setSmsCountdown(seconds);
-    if (smsTimerRef.current) {window.clearInterval(smsTimerRef.current);}
+    if (smsTimerRef.current) {
+      window.clearInterval(smsTimerRef.current);
+    }
     smsTimerRef.current = window.setInterval(() => {
       setSmsCountdown((current) => {
         if (current <= 1) {
@@ -130,12 +149,12 @@ export function RecoverAccountClient() {
       setEmailCodeError(null);
     }
     setEmail(value);
-    if (emailError) {setEmailError(null);}
+    setEmailError(null);
   };
 
   const handleEmailCodeChange = (value: string) => {
     setEmailCode(sanitizeCode(value));
-    if (emailCodeError) {setEmailCodeError(null);}
+    setEmailCodeError(null);
   };
 
   const handlePhoneChange = (value: string) => {
@@ -150,16 +169,18 @@ export function RecoverAccountClient() {
       setSmsCodeError(null);
     }
     setNewPhone(sanitizePhone(value));
-    if (phoneError) {setPhoneError(null);}
+    setPhoneError(null);
   };
 
   const handleSmsCodeChange = (value: string) => {
     setSmsCode(sanitizeCode(value));
-    if (smsCodeError) {setSmsCodeError(null);}
+    setSmsCodeError(null);
   };
 
   const handleSendEmailCode = async () => {
-    if (isSendingEmail || isSubmittingStep1 || emailCountdown > 0) {return;}
+    if (isSendingEmail || isSubmittingStep1 || emailCountdown > 0) {
+      return;
+    }
     if (!isValidEmail(email)) {
       setEmailError(copy.emailInvalid);
       return;
@@ -167,7 +188,9 @@ export function RecoverAccountClient() {
 
     setIsSendingEmail(true);
     const result = await sendEmailCode(email.trim(), 'find_phone');
-    if (!mountedRef.current) {return;}
+    if (!mountedRef.current) {
+      return;
+    }
     setIsSendingEmail(false);
 
     if (result.ok) {
@@ -178,12 +201,17 @@ export function RecoverAccountClient() {
     }
 
     const error = resolveRecoveryError(result.error.message, false);
-    if (error.field === 'email') {setEmailError(error.message);}
-    else {Toast.show({ icon: 'fail', content: error.message });}
+    if (error.field === 'email') {
+      setEmailError(error.message);
+    } else {
+      Toast.show({ icon: 'fail', content: error.message });
+    }
   };
 
   const handleSendSmsCode = async () => {
-    if (isSendingSms || isSubmittingStep2 || smsCountdown > 0) {return;}
+    if (isSendingSms || isSubmittingStep2 || smsCountdown > 0) {
+      return;
+    }
     if (!isValidPhone(newPhone)) {
       setPhoneError(appCopy.authPage.errors.phoneInvalid);
       return;
@@ -191,7 +219,9 @@ export function RecoverAccountClient() {
 
     setIsSendingSms(true);
     const result = await sendSmsCode(newPhone, 'change_phone');
-    if (!mountedRef.current) {return;}
+    if (!mountedRef.current) {
+      return;
+    }
     setIsSendingSms(false);
 
     if (result.ok) {
@@ -202,8 +232,11 @@ export function RecoverAccountClient() {
     }
 
     const error = resolveRecoveryError(result.error.message, true);
-    if (error.field === 'phone') {setPhoneError(error.message);}
-    else {Toast.show({ icon: 'fail', content: error.message });}
+    if (error.field === 'phone') {
+      setPhoneError(error.message);
+    } else {
+      Toast.show({ icon: 'fail', content: error.message });
+    }
   };
 
   const handleSubmitStep1 = async () => {
@@ -218,7 +251,9 @@ export function RecoverAccountClient() {
 
     setIsSubmittingStep1(true);
     const result = await submitRecoverAccountStep1(email, emailCode, verifyEmailCode);
-    if (!mountedRef.current) {return;}
+    if (!mountedRef.current) {
+      return;
+    }
     setIsSubmittingStep1(false);
 
     if (result.ok) {
@@ -227,9 +262,13 @@ export function RecoverAccountClient() {
     }
 
     const error = resolveRecoveryError(result.error.message, false);
-    if (error.field === 'email') {setEmailError(error.message);}
-    else if (error.field === 'code') {setEmailCodeError(error.message);}
-    else {Toast.show({ icon: 'fail', content: error.message });}
+    if (error.field === 'email') {
+      setEmailError(error.message);
+    } else if (error.field === 'code') {
+      setEmailCodeError(error.message);
+    } else {
+      Toast.show({ icon: 'fail', content: error.message });
+    }
   };
 
   const handleSubmitStep2 = async () => {
@@ -247,7 +286,9 @@ export function RecoverAccountClient() {
       { email, newPhone, code: smsCode },
       changePhoneByEmail,
     );
-    if (!mountedRef.current) {return;}
+    if (!mountedRef.current) {
+      return;
+    }
     setIsSubmittingStep2(false);
 
     if (result.ok) {
@@ -261,22 +302,38 @@ export function RecoverAccountClient() {
     }
 
     const error = resolveRecoveryError(result.error.message, true);
-    if (error.field === 'phone') {setPhoneError(error.message);}
-    else if (error.field === 'smsCode') {setSmsCodeError(error.message);}
-    else {Toast.show({ icon: 'fail', content: error.message });}
+    if (error.field === 'phone') {
+      setPhoneError(error.message);
+    } else if (error.field === 'smsCode') {
+      setSmsCodeError(error.message);
+    } else {
+      Toast.show({ icon: 'fail', content: error.message });
+    }
   };
 
   const emailCodeLabel = (() => {
-    if (isSendingEmail) {return copy.sendingCode;}
-    if (emailCountdown > 0) {return copy.sendCodeCountdown(emailCountdown);}
-    if (hasSentEmail) {return copy.sendCodeResend;}
+    if (isSendingEmail) {
+      return copy.sendingCode;
+    }
+    if (emailCountdown > 0) {
+      return copy.sendCodeCountdown(emailCountdown);
+    }
+    if (hasSentEmail) {
+      return copy.sendCodeResend;
+    }
     return copy.sendCode;
   })();
 
   const smsCodeLabel = (() => {
-    if (isSendingSms) {return copy.sendingCode;}
-    if (smsCountdown > 0) {return copy.sendCodeCountdown(smsCountdown);}
-    if (hasSentSms) {return copy.sendCodeResend;}
+    if (isSendingSms) {
+      return copy.sendingCode;
+    }
+    if (smsCountdown > 0) {
+      return copy.sendCodeCountdown(smsCountdown);
+    }
+    if (hasSentSms) {
+      return copy.sendCodeResend;
+    }
     return copy.sendCode;
   })();
 
@@ -291,6 +348,7 @@ export function RecoverAccountClient() {
   const canSubmitStep2 = newPhone.trim().length > 0 && isValidCode(smsCode) && !isSubmittingStep2;
   const canSendSmsCode =
     isValidPhone(newPhone) && smsCountdown === 0 && !isSendingSms && !isSubmittingStep2;
+  const stepDescription = resolveStepDescription(step, copy.description, copy.step2Description);
 
   return (
     <section className="relative -mt-12 flex flex-1 flex-col rounded-t-3xl bg-sy-bg-card px-6 pt-6 pb-[max(env(safe-area-inset-bottom),24px)]">
@@ -305,9 +363,11 @@ export function RecoverAccountClient() {
           </Link>
         ) : (
           <button
-            aria-label="返回上一步"
+            aria-label={copy.backToPreviousStep}
             className="-mt-1 -ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-sy-full text-sy-text-secondary transition-colors hover:bg-sy-primary-light hover:text-sy-primary focus-visible:ring-2 focus-visible:ring-sy-primary/30 focus-visible:outline-none"
-            onClick={() =>{  setStep(1); }}
+            onClick={() => {
+              setStep(1);
+            }}
             type="button"
           >
             <ArrowLeft aria-hidden="true" className="size-5" strokeWidth={1.75} />
@@ -315,9 +375,7 @@ export function RecoverAccountClient() {
         )}
         <div className="space-y-1">
           <h1 className="text-xl font-semibold text-sy-text">{copy.title}</h1>
-          <p className="text-sm leading-6 text-sy-text-secondary">
-            {step === 1 ? copy.description : '验证通过，请输入新的手机号并完成短信验证'}
-          </p>
+          <p className="text-sm leading-6 text-sy-text-secondary">{stepDescription}</p>
         </div>
       </div>
 
@@ -346,7 +404,9 @@ export function RecoverAccountClient() {
                   disabled={isSendingEmail || isSubmittingStep1}
                   id="recover-account-email"
                   name="email"
-                  onChange={(event) =>{  handleEmailChange(event.target.value); }}
+                  onChange={(event) => {
+                    handleEmailChange(event.target.value);
+                  }}
                   placeholder={copy.emailPlaceholder}
                   type="email"
                   value={email}
@@ -374,7 +434,9 @@ export function RecoverAccountClient() {
                   id="recover-account-email-code"
                   inputMode="numeric"
                   name="emailCode"
-                  onChange={(event) =>{  handleEmailCodeChange(event.target.value); }}
+                  onChange={(event) => {
+                    handleEmailCodeChange(event.target.value);
+                  }}
                   placeholder={copy.codePlaceholder}
                   type="text"
                   value={emailCode}
@@ -403,7 +465,7 @@ export function RecoverAccountClient() {
             {isSubmittingStep1 ? (
               <Loader2 aria-hidden="true" className="size-4 animate-spin" strokeWidth={2} />
             ) : null}
-            下一步
+            {copy.nextStep}
           </button>
         </form>
       ) : (
@@ -432,7 +494,9 @@ export function RecoverAccountClient() {
                   id="recover-account-new-phone"
                   inputMode="numeric"
                   name="newPhone"
-                  onChange={(event) =>{  handlePhoneChange(event.target.value); }}
+                  onChange={(event) => {
+                    handlePhoneChange(event.target.value);
+                  }}
                   placeholder={copy.newPhonePlaceholder}
                   type="tel"
                   value={newPhone}
@@ -444,7 +508,7 @@ export function RecoverAccountClient() {
 
           <div>
             <label className="block">
-              <span className="sr-only">请输入短信验证码</span>
+              <span className="sr-only">{copy.smsCodePlaceholder}</span>
               <span className="relative flex items-center">
                 <ShieldCheck
                   aria-hidden="true"
@@ -460,8 +524,10 @@ export function RecoverAccountClient() {
                   id="recover-account-sms-code"
                   inputMode="numeric"
                   name="smsCode"
-                  onChange={(event) =>{  handleSmsCodeChange(event.target.value); }}
-                  placeholder="请输入短信验证码"
+                  onChange={(event) => {
+                    handleSmsCodeChange(event.target.value);
+                  }}
+                  placeholder={copy.smsCodePlaceholder}
                   type="text"
                   value={smsCode}
                 />

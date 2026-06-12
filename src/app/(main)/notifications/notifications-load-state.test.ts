@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { NotificationsListResponse } from '@/libs/api/notifications';
-import { resolveNotificationsLoadResult } from './notifications-load-state';
+import {
+  resolveNotificationsLoadResult,
+  resolveNotificationsReloadStatus,
+} from './notifications-load-state';
 
 const list: NotificationsListResponse = {
   items: [
@@ -43,5 +46,29 @@ describe('notifications load state', () => {
         unreadResult: { ok: true, data: 1 },
       }),
     ).toEqual({ ok: false });
+  });
+
+  it('keeps an already empty list visible while the next request reloads', () => {
+    expect(
+      resolveNotificationsReloadStatus({
+        currentItemsCount: 0,
+        currentStatus: 'normal',
+      }),
+    ).toBe('normal');
+  });
+
+  it('uses a blocking loading state when preserving empty state would show stale content', () => {
+    expect(
+      resolveNotificationsReloadStatus({
+        currentItemsCount: 1,
+        currentStatus: 'normal',
+      }),
+    ).toBe('loading');
+    expect(
+      resolveNotificationsReloadStatus({
+        currentItemsCount: 0,
+        currentStatus: 'error',
+      }),
+    ).toBe('loading');
   });
 });

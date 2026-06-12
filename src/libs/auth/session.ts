@@ -21,12 +21,12 @@ export function setExplicitLogoutFlag(): void {
   explicitLogoutFlag = true;
 }
 
-export function consumeExplicitLogoutFlag(): boolean {
-  if (explicitLogoutFlag) {
-    explicitLogoutFlag = false;
-    return true;
-  }
-  return false;
+export function isExplicitLogoutPending(): boolean {
+  return explicitLogoutFlag;
+}
+
+export function clearExplicitLogoutFlag(): void {
+  explicitLogoutFlag = false;
 }
 
 function clearScheduledRefresh(): void {

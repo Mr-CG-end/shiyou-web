@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { safeRedirect } from '@/libs/auth/redirect';
-import { getSession, restoreSession } from '@/libs/auth/session';
+import { clearExplicitLogoutFlag, getSession, restoreSession } from '@/libs/auth/session';
 import type { AuthTabChangeReason, AuthTabKey } from './_components/auth-tabs';
 import {
   shouldShowResetPasswordHint,
@@ -46,6 +46,8 @@ function LoginPageInner() {
         }
         return;
       }
+
+      clearExplicitLogoutFlag();
 
       // 未登录时无条件展示登录表单：会话检查可能因 Suspense / searchParams
       // 在 await 期间触发 effect 重挂载（ignored=true）。若让 ignored 拦住这里，

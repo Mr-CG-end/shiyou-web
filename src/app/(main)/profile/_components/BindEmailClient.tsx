@@ -6,7 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import { CaptchaDialog } from '@/app/(auth)/login/_components/CaptchaDialog';
 import { appCopy } from '@/content/copy';
 import { maskEmail, maskPhone } from '@/libs/account/mask';
-import { bindEmail, getAccountInfo, sendEmailCode, sendSmsCode, verifySmsCode } from '@/libs/api/account';
+import {
+  bindEmail,
+  getAccountInfo,
+  sendEmailCode,
+  sendSmsCode,
+  verifySmsCode,
+} from '@/libs/api/account';
 import { isValidEmail } from '@/validations/account';
 import { isValidCode, sanitizeCode } from '@/validations/auth';
 import { ProfileSubpageHeader } from './ProfileSubpageHeader';
@@ -56,7 +62,9 @@ export function BindEmailClient() {
   }, []);
 
   const sendSms = async () => {
-    if (!phone) return;
+    if (!phone) {
+      return;
+    }
     setSendingSms(true);
     const result = await sendSmsCode(phone, 'bind_email');
     if (!mountedRef.current) {
@@ -83,7 +91,9 @@ export function BindEmailClient() {
   };
 
   const handleVerifySmsCode = async () => {
-    if (!phone) return;
+    if (!phone) {
+      return;
+    }
     if (!isValidCode(smsCode)) {
       Toast.show({ icon: 'fail', content: copy.codeInvalid });
       return;
@@ -159,14 +169,22 @@ export function BindEmailClient() {
   };
 
   const smsSendLabel = (() => {
-    if (sendingSms) return copy.sending;
-    if (smsSeconds > 0) return copy.countdownTemplate(smsSeconds);
+    if (sendingSms) {
+      return copy.sending;
+    }
+    if (smsSeconds > 0) {
+      return copy.countdownTemplate(smsSeconds);
+    }
     return copy.sendCode;
   })();
 
   const emailSendLabel = (() => {
-    if (sendingEmail) return copy.sending;
-    if (emailSeconds > 0) return copy.countdownTemplate(emailSeconds);
+    if (sendingEmail) {
+      return copy.sending;
+    }
+    if (emailSeconds > 0) {
+      return copy.countdownTemplate(emailSeconds);
+    }
     return copy.sendCode;
   })();
 
@@ -187,7 +205,9 @@ export function BindEmailClient() {
           <p className="text-sm leading-6 text-sy-text-secondary">{copy.email.step1Description}</p>
 
           <div className="flex flex-col gap-1 rounded-sy-lg border border-sy-primary/10 bg-sy-primary/5 p-4">
-            <span className="text-[11px] text-sy-text-secondary">{copy.email.currentPhoneLabel}</span>
+            <span className="text-[11px] text-sy-text-secondary">
+              {copy.email.currentPhoneLabel}
+            </span>
             <span className="text-sm font-semibold text-sy-text">
               {phone ? maskPhone(phone) : '加载中...'}
             </span>
@@ -273,7 +293,9 @@ export function BindEmailClient() {
       )}
 
       <CaptchaDialog
-        onCancel={() => setCaptchaOpen(false)}
+        onCancel={() => {
+          setCaptchaOpen(false);
+        }}
         onResolve={() => {
           setCaptchaOpen(false);
           void sendSms();

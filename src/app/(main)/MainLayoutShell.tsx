@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { createContext, use, useEffect, useState } from 'react';
 import { getCurrentUser } from '@/libs/auth/current-user';
-import { consumeExplicitLogoutFlag } from '@/libs/auth/session';
+import { isExplicitLogoutPending } from '@/libs/auth/session';
 import { MainBottomNav } from './_components/MainBottomNav';
 import { NotificationsProvider, useNotifications } from './_notifications/NotificationsContext';
 import { NotificationsRealtimeBridge } from './_notifications/NotificationsRealtimeBridge';
@@ -57,7 +57,7 @@ function ShellInner(props: { children: ReactNode }) {
 
   useEffect(() => {
     if (hasAuthChecked && !isAuthenticated && isProtectedPath) {
-      if (consumeExplicitLogoutFlag()) {
+      if (isExplicitLogoutPending()) {
         return;
       }
       const searchSuffix = window.location.search;

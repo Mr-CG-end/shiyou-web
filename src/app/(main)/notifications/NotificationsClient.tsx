@@ -16,7 +16,10 @@ import { NotificationsHeader } from './_components/NotificationsHeader';
 import { NotificationsList } from './_components/NotificationsList';
 import type { NotificationsStatus } from './_components/NotificationsList';
 import { NotificationsTabs } from './_components/NotificationsTabs';
-import { resolveNotificationsLoadResult } from './notifications-load-state';
+import {
+  resolveNotificationsLoadResult,
+  resolveNotificationsReloadStatus,
+} from './notifications-load-state';
 import {
   NOTIFICATIONS_PAGE_SIZE,
   appendNotificationPage,
@@ -45,7 +48,17 @@ export function NotificationsClient({ initialTab }: Props) {
   const [retryKey, setRetryKey] = useState(0);
   const listRequestIdRef = useRef(0);
   const isLoadingMoreRef = useRef(false);
+  const itemsCountRef = useRef(items.length);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const statusRef = useRef(status);
+
+  useEffect(() => {
+    itemsCountRef.current = items.length;
+  }, [items.length]);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   useEffect(() => {
     let active = true;
@@ -74,7 +87,12 @@ export function NotificationsClient({ initialTab }: Props) {
     listRequestIdRef.current = requestId;
 
     async function loadNotifications() {
-      setStatus('loading');
+      const nextStatus = resolveNotificationsReloadStatus({
+        currentItemsCount: itemsCountRef.current,
+        currentStatus: statusRef.current,
+      });
+      statusRef.current = nextStatus;
+      setStatus(nextStatus);
       setPagination(null);
       setIsLoadingMore(false);
       setHasPaginationError(false);
@@ -102,14 +120,17 @@ export function NotificationsClient({ initialTab }: Props) {
         unreadResult,
       });
       if (!loadResult.ok) {
+        statusRef.current = 'error';
         setStatus('error');
         return;
       }
       if (loadResult.unreadCount !== null) {
         setUnreadCount(loadResult.unreadCount);
       }
+      itemsCountRef.current = loadResult.list.items.length;
       setItems(loadResult.list.items);
       setPagination(loadResult.list.pagination);
+      statusRef.current = 'normal';
       setStatus('normal');
     }
 
@@ -258,6 +279,7 @@ export function NotificationsClient({ initialTab }: Props) {
   }
 
   function handleRetry() {
+    statusRef.current = 'loading';
     setStatus('loading');
     setRetryKey((current) => current + 1);
   }

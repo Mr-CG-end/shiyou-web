@@ -4,7 +4,7 @@ import { submitRecoverAccountStep1, submitRecoverAccountStep2 } from './recover-
 describe('recover-account-submit', () => {
   describe('submitRecoverAccountStep1', () => {
     it('verifies the find-phone email code', async () => {
-      const verifyEmailCode = vi.fn(async () => ({ ok: true as const, data: true as const }));
+      const verifyEmailCode = vi.fn().mockResolvedValue({ ok: true as const, data: true as const });
 
       const result = await submitRecoverAccountStep1(' student@qq.com ', '075599', verifyEmailCode);
 
@@ -15,7 +15,9 @@ describe('recover-account-submit', () => {
 
   describe('submitRecoverAccountStep2', () => {
     it('submits the phone change with sms code', async () => {
-      const changePhoneByEmail = vi.fn(async () => ({ ok: true as const, data: true as const }));
+      const changePhoneByEmail = vi
+        .fn()
+        .mockResolvedValue({ ok: true as const, data: true as const });
 
       const result = await submitRecoverAccountStep2(
         {
