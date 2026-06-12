@@ -4,10 +4,13 @@ import { Flame, Trophy } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import type { ReviewSubTypeValue } from '@/libs/api/rankings';
 import { getReviewRankings, getShopRankings } from '@/libs/api/rankings';
 import { Env } from '@/libs/Env';
-import type { ReviewRankingItem, ShopRankingItem } from '@/types/ranking';
+import type {
+  ReviewRankingItem,
+  ShopRankingItem,
+  ShopRankingPeriodType,
+} from '@/types/ranking';
 import { RankingsHeader } from './_components/RankingsHeader';
 import {
   RankingsEmptyState,
@@ -43,13 +46,16 @@ function readDevStatusOverride(): Status | null {
 function buildRankingQueryString({
   rankingType,
   reviewSubType,
+  shopPeriodType,
 }: {
   rankingType: RankingType;
   reviewSubType: ReviewSubType;
+  shopPeriodType: ShopRankingPeriodType;
 }) {
   const nextParams = new URLSearchParams();
   nextParams.set('type', rankingType);
   nextParams.set('subType', reviewSubType);
+  nextParams.set('periodType', shopPeriodType);
   return nextParams.toString();
 }
 
@@ -83,14 +89,18 @@ function RankingsList({
 export function RankingsClient({
   initialRankingType = 'review_hot',
   initialReviewSubType = 'hot_all',
+  initialShopPeriodType = '30d',
 }: {
   initialRankingType?: RankingType;
   initialReviewSubType?: ReviewSubType;
+  initialShopPeriodType?: ShopRankingPeriodType;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [rankingType, setRankingType] = useState<RankingType>(initialRankingType);
   const [reviewSubType, setReviewSubType] = useState<ReviewSubType>(initialReviewSubType);
+  const [shopPeriodType, setShopPeriodType] =
+    useState<ShopRankingPeriodType>(initialShopPeriodType);
   const [status, setStatus] = useState<Status>('loading');
   const [shopItems, setShopItems] = useState<ShopRankingItem[]>([]);
   const [shopRankingName, setShopRankingName] = useState(copy.tabs.shopScore);
@@ -115,7 +125,7 @@ export function RankingsClient({
     setStatus('loading');
 
     async function loadShopRankings() {
-      const result = await getShopRankings({ page: 1, size: 10 });
+      const result = await getShopRankings({ page: 1, periodType: shopPeriodType, size: 10 });
       if (cancelled) {
         return;
       }
@@ -134,7 +144,7 @@ export function RankingsClient({
     return () => {
       cancelled = true;
     };
-  }, [rankingType]);
+  }, [rankingType, shopPeriodType]);
 
   // 评价热度榜：接入真实 API
   useEffect(() => {
@@ -151,10 +161,10 @@ export function RankingsClient({
     let cancelled = false;
     setStatus('loading');
 
-    const subTypeValue: ReviewSubTypeValue = reviewSubType === 'weekly_selected' ? 2 : 1;
+    const periodType = reviewSubType === 'weekly_selected' ? '7d' : '30d';
 
     async function loadReviewRankings() {
-      const result = await getReviewRankings({ page: 1, size: 10, reviewSubType: subTypeValue });
+      const result = await getReviewRankings({ page: 1, periodType, size: 10 });
       if (cancelled) {
         return;
       }
@@ -181,12 +191,13 @@ export function RankingsClient({
     const nextQueryString = buildRankingQueryString({
       rankingType,
       reviewSubType,
+      shopPeriodType,
     });
     if (nextQueryString === currentQueryString) {
       return;
     }
     router.replace(`${pathname}?${nextQueryString}`, { scroll: false });
-  }, [pathname, rankingType, reviewSubType, router]);
+  }, [pathname, rankingType, reviewSubType, router, shopPeriodType]);
 
   const showList = status === 'normal';
   const calculatedAt = rankingType === 'shop_score' ? shopCalculatedAt : reviewCalculatedAt;
@@ -266,7 +277,38 @@ export function RankingsClient({
               </button>
             </div>
           </div>
-        ) : null}
+        ) : (
+          <div className="mb-4 flex justify-center">
+            <div className="inline-flex w-full max-w-[320px] gap-1 rounded-sy-full bg-sy-bg p-0.5 ring-1 ring-sy-border">
+              <button
+                className={`flex-1 rounded-sy-full px-3 py-1 text-sm font-medium transition-colors ${
+                  shopPeriodType === '30d'
+                    ? 'bg-sy-primary text-sy-primary-foreground shadow-sy-sm'
+                    : 'text-sy-text-secondary'
+                }`}
+                onClick={() => {
+                  setShopPeriodType('30d');
+                }}
+                type="button"
+              >
+                {copy.subTabs.shopRecent30Days}
+              </button>
+              <button
+                className={`flex-1 rounded-sy-full px-3 py-1 text-sm font-medium transition-colors ${
+                  shopPeriodType === 'all'
+                    ? 'bg-sy-primary text-sy-primary-foreground shadow-sy-sm'
+                    : 'text-sy-text-secondary'
+                }`}
+                onClick={() => {
+                  setShopPeriodType('all');
+                }}
+                type="button"
+              >
+                {copy.subTabs.shopAll}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 榜单更新信息与说明 */}
         <div className="mb-4 flex items-center justify-between px-1 text-xs text-sy-text-placeholder">

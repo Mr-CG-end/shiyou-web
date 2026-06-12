@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getReviewRankings } from './rankings';
+import { getReviewRankings, getShopRankings } from './rankings';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -18,6 +18,138 @@ function requestUrlAt(callIndex = 0): URL {
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('localStorage', {
+    getItem: vi.fn(() =>
+      JSON.stringify({
+        mode: 'manual',
+        schoolId: 4,
+        schoolName: '河南师范大学',
+        updatedAt: 1_717_000_000_000,
+      }),
+    ),
+  });
+});
+
+describe('getShopRankings', () => {
+  it('sends the current school id stored in localStorage', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          rankingInfo: {
+            rankingKey: 'shop_score',
+            rankingName: '学校店铺评分榜',
+            rankingType: 2,
+            schoolId: 4,
+            periodType: '30d',
+            calculatedAt: '',
+          },
+          filterInfo: {
+            schoolId: 4,
+            periodType: '30d',
+            periodTypeName: '近30天',
+          },
+          pageInfo: {
+            offset: 0,
+            limit: 10,
+            total: 0,
+            visibleTotal: 0,
+            maxVisible: 50,
+            hasMore: false,
+          },
+          list: [
+            {
+              rank: 1,
+              score: 4.98,
+              targetId: 3,
+              targetName: '测试榜单店铺',
+              coverImage: '',
+              isVerified: true,
+              addressText: '测试地址',
+              avgScore: 4.98,
+              perCapitaText: '35/人',
+              reviewCount: 380,
+            },
+          ],
+        },
+      }),
+    );
+
+    const result = await getShopRankings({ periodType: '30d' });
+
+    expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
+      page: '1',
+      periodType: '30d',
+      schoolId: '4',
+      size: '10',
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        filterInfo: {
+          periodType: '30d',
+          schoolId: 4,
+        },
+        items: [
+          {
+            id: '3',
+            ratingScore: 4.98,
+          },
+        ],
+      },
+    });
+  });
+
+  it('does not limit the all-period ranking to the current school', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          rankingInfo: {
+            rankingKey: 'shop_score',
+            rankingName: '全站店铺评分榜',
+            rankingType: 2,
+            schoolId: 0,
+            periodType: 'all',
+            calculatedAt: '',
+          },
+          filterInfo: {
+            schoolId: 0,
+            periodType: 'all',
+            periodTypeName: '全站',
+          },
+          pageInfo: {
+            offset: 0,
+            limit: 10,
+            total: 0,
+            visibleTotal: 0,
+            maxVisible: 50,
+            hasMore: false,
+          },
+          list: [],
+        },
+      }),
+    );
+
+    const result = await getShopRankings({ periodType: 'all' });
+
+    expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
+      page: '1',
+      periodType: 'all',
+      size: '10',
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        filterInfo: {
+          periodType: 'all',
+          schoolId: 0,
+        },
+      },
+    });
+  });
 });
 
 describe('getReviewRankings', () => {
@@ -28,16 +160,17 @@ describe('getReviewRankings', () => {
         message: '成功',
         data: {
           rankingInfo: {
-            rankingKey: 'review_hot_all',
-            rankingName: '帖子-全站热门评价',
+            rankingKey: 'review_hot',
+            rankingName: '学校评价热度榜',
             rankingType: 1,
-            reviewSubType: 1,
-            reviewSubTypeName: '全站热门评价',
-            calculatedAt: '2026-06-02 17:52:21',
+            schoolId: 4,
+            periodType: '7d',
+            calculatedAt: '',
           },
           filterInfo: {
-            reviewSubType: 1,
-            reviewSubTypeName: '全站热门评价',
+            schoolId: 4,
+            periodType: '7d',
+            periodTypeName: '近7天',
           },
           pageInfo: {
             offset: 0,
@@ -65,11 +198,12 @@ describe('getReviewRankings', () => {
       }),
     );
 
-    const result = await getReviewRankings({ reviewSubType: 1, size: 3 });
+    const result = await getReviewRankings({ periodType: '7d', size: 3 });
 
     expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
       page: '1',
-      reviewSubType: '1',
+      periodType: '7d',
+      schoolId: '4',
       size: '3',
     });
     expect(result).toMatchObject({
