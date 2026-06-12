@@ -305,11 +305,9 @@ function buildShopRankingsEndpoint(query: ShopRankingQuery): string {
     periodType: query.periodType,
     size: String(normalizePageSize(query.size)),
   });
-  if (query.periodType !== 'all') {
-    const schoolId = resolveRankingSchoolId(query.schoolId);
-    if (schoolId !== undefined) {
-      params.set('schoolId', String(schoolId));
-    }
+  const schoolId = resolveRankingSchoolId(query.schoolId);
+  if (schoolId !== undefined) {
+    params.set('schoolId', String(schoolId));
   }
   return `${SHOP_RANKINGS_ENDPOINT}?${params.toString()}`;
 }
