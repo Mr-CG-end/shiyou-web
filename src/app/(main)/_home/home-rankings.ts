@@ -10,8 +10,8 @@ import type { ReviewRankingItem, ShopRankingItem } from '@/types/ranking';
 
 // 首页榜单仅预览 top-3。
 const HOME_RANKING_PREVIEW_SIZE = 3;
-// 评价热度榜子类型：1=全站热门，对应首页卡片跳转 of /rankings?type=review_hot.
-const HOME_REVIEW_RANKING_SUB_TYPE = 1;
+// 首页评价热度榜展示近 30 天数据。
+const HOME_REVIEW_RANKING_PERIOD_TYPE = '30d';
 const DEFAULT_STORE_COVER = '/assets/defaults/default-store-cover.webp';
 const DEFAULT_REVIEW_COVER = '/assets/defaults/default-review-cover.webp';
 
@@ -65,7 +65,10 @@ type HomeRankingsView = {
 export function useHomeRankings(): HomeRankingsView {
   const storesQuery = useQuery({
     queryFn: async () => {
-      const rankings = await getShopRankings({ size: HOME_RANKING_PREVIEW_SIZE });
+      const rankings = await getShopRankings({
+        periodType: '30d',
+        size: HOME_RANKING_PREVIEW_SIZE,
+      });
       return rankings;
     },
     queryKey: queryKeys.homeShopRankings(HOME_RANKING_PREVIEW_SIZE),
@@ -74,12 +77,15 @@ export function useHomeRankings(): HomeRankingsView {
   const reviewsQuery = useQuery({
     queryFn: async () => {
       const rankings = await getReviewRankings({
-        reviewSubType: HOME_REVIEW_RANKING_SUB_TYPE,
+        periodType: HOME_REVIEW_RANKING_PERIOD_TYPE,
         size: HOME_RANKING_PREVIEW_SIZE,
       });
       return rankings;
     },
-    queryKey: queryKeys.homeReviewRankings(HOME_REVIEW_RANKING_SUB_TYPE, HOME_RANKING_PREVIEW_SIZE),
+    queryKey: queryKeys.homeReviewRankings(
+      HOME_REVIEW_RANKING_PERIOD_TYPE,
+      HOME_RANKING_PREVIEW_SIZE,
+    ),
     staleTime: QUERY_STALE_TIME.homeRankings,
   });
 
