@@ -372,7 +372,7 @@ export function ReviewDetailClient({
           },
         };
       });
-      Toast.show({ content: copy.actionPendingToast });
+      Toast.show({ content: result.error?.message || copy.actionPendingToast });
       setIsSubmittingReviewVote(false);
       return;
     }
@@ -427,7 +427,7 @@ export function ReviewDetailClient({
           comments: updateCommentLike(current.comments, commentId),
         };
       });
-      Toast.show({ content: copy.actionPendingToast });
+      Toast.show({ content: result.error?.message || copy.actionPendingToast });
     }
     void queryClient.invalidateQueries({ queryKey: ['review-comments', reviewId] });
     setPendingCommentLikeIds((current) => {
@@ -462,7 +462,7 @@ export function ReviewDetailClient({
 
     if (!result.ok) {
       setCommentLoadMoreError(true);
-      Toast.show({ content: copy.actionPendingToast });
+      Toast.show({ content: result.error?.message || copy.actionPendingToast });
       return;
     }
 
@@ -577,7 +577,7 @@ export function ReviewDetailClient({
             : {}),
         };
       });
-      Toast.show({ content: copy.actionPendingToast });
+      Toast.show({ content: apiResult.error?.message || copy.actionPendingToast });
       return;
     }
     invalidateReviewRelatedCaches(queryClient, reviewId);
@@ -649,7 +649,7 @@ export function ReviewDetailClient({
     setActiveSheet(undefined);
     const result = await deleteReview(reviewId);
     if (!result.ok) {
-      Toast.show({ content: copy.actionPendingToast });
+      Toast.show({ content: result.error?.message || copy.actionPendingToast });
       return;
     }
     invalidateReviewRelatedCaches(queryClient, reviewId);
@@ -713,7 +713,7 @@ export function ReviewDetailClient({
           },
         };
       });
-      Toast.show({ content: copy.actionPendingToast });
+      Toast.show({ content: result.error?.message || copy.actionPendingToast });
       return;
     }
     invalidateReviewRelatedCaches(queryClient, reviewId);
@@ -727,7 +727,7 @@ export function ReviewDetailClient({
     const result = await reportReview(reviewId, reasonIndex, reportDetail.trim() || undefined);
 
     if (!result.ok) {
-      Toast.show({ content: copy.actionPendingToast });
+      Toast.show({ content: result.error.message || copy.actionPendingToast });
       return;
     }
 
