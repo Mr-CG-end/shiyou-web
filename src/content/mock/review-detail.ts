@@ -27,7 +27,6 @@ export type ReviewDetailData = {
     id: string;
     name: string;
     coverUrl: string;
-    category: string;
     verifiedInfo: string;
     rating: number;
     pricePerPerson: number;

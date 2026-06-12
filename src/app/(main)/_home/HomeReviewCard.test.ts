@@ -56,7 +56,7 @@ describe('HomeReviewCard', () => {
     const html = renderToStaticMarkup(createElement(HomeReviewCard, { item: reviewItem }));
 
     expect(html).toContain('已验证');
-    expect(html).toContain('川菜');
+    expect(html).not.toContain('川菜');
     expect(html).toContain('¥65/人');
   });
 

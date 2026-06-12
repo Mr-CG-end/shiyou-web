@@ -80,8 +80,6 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
                     {copy.verifiedLabel}
                   </span>
                 ) : null}
-                <span>{item.storeType}</span>
-                <span aria-hidden="true">·</span>
                 <span>{copy.pricePerPersonTemplate(item.pricePerPerson)}</span>
               </p>
               {item.keyTags.length > 0 ? (

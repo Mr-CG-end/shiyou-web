@@ -86,7 +86,6 @@ export const appCopy = {
       publishFirstReview: '发布评价',
       verifiedLabel: '已验证',
       anonymousAuthor: '匿名食友',
-      fallbackStoreType: '校园美食',
       unknownStore: '未知店铺',
       distanceTemplate: (meters: number) => `距离我${meters}m`,
       pricePerPersonTemplate: (yuan: string) => `¥${yuan}/人`,

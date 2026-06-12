@@ -54,15 +54,16 @@ type BackendReviewUser = {
 
 type BackendReviewImage = {
   id?: number;
-  url: string;
+  display_url?: string;
   sort_order?: number;
+  url?: string;
 };
 
 type BackendReviewShop = {
   id: number;
   name: string;
-  category?: string;
   address: string;
+  cover_image?: string;
 };
 
 type BackendReviewItem = {
@@ -119,7 +120,7 @@ function isBackendReviewImage(value: unknown): value is BackendReviewImage {
   return (
     isRecord(value) &&
     (value.id === undefined || typeof value.id === 'number') &&
-    typeof value.url === 'string' &&
+    (typeof value.display_url === 'string' || typeof value.url === 'string') &&
     (value.sort_order === undefined || typeof value.sort_order === 'number')
   );
 }
@@ -129,8 +130,8 @@ function isBackendReviewShop(value: unknown): value is BackendReviewShop {
     isRecord(value) &&
     typeof value.id === 'number' &&
     typeof value.name === 'string' &&
-    (value.category === undefined || typeof value.category === 'string') &&
-    typeof value.address === 'string'
+    typeof value.address === 'string' &&
+    (value.cover_image === undefined || typeof value.cover_image === 'string')
   );
 }
 
@@ -227,22 +228,6 @@ function buildHomeReviewsEndpoint(query: HomeSnapshotQuery): string {
   return `${HOME_REVIEWS_ENDPOINT}?${params.toString()}`;
 }
 
-function mapShopCategoryToFeedCategory(category?: string): Exclude<ReviewCategoryKey, 'overall'> {
-  if (!category) {
-    return 'off-campus-shop';
-  }
-  if (category.includes('食堂')) {
-    return 'canteen';
-  }
-  if (category.includes('外卖')) {
-    return 'delivery';
-  }
-  if (category.includes('校内') || category.includes('校园')) {
-    return 'campus-shop';
-  }
-  return 'off-campus-shop';
-}
-
 function formatPublishedAt(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(value);
   if (!match) {
@@ -258,7 +243,7 @@ function mapReviewImages(images?: BackendReviewImage[]): ReviewFeedItem['images'
 
   return [...images]
     .toSorted((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-    .map((image) => image.url)
+    .map((image) => image.display_url ?? image.url ?? '')
     .filter((url) => url.length > 0)
     .map((src) => ({ src }));
 }
@@ -287,8 +272,8 @@ export function mapBackendReviewToFeedItem(
         ? (options.fallbackInteractionState ?? interactionState)
         : interactionState,
     storeName: item.shop?.name ?? feedCopy.unknownStore,
-    storeType: item.shop?.category ?? feedCopy.fallbackStoreType,
-    storeThumb: item.cover_image && item.cover_image.length > 0 ? item.cover_image : '',
+    storeThumb:
+      item.shop?.cover_image && item.shop.cover_image.length > 0 ? item.shop.cover_image : '',
     verified: item.verified_status === 2,
     rating: item.overall_score,
     pricePerPerson: String(item.avg_price),
@@ -302,7 +287,6 @@ export function mapBackendReviewToFeedItem(
     likeCount: item.like_count,
     commentCount: item.comment_count,
     keyTags: item.tags?.map((tag) => tag.name) ?? [],
-    categoryKey: mapShopCategoryToFeedCategory(item.shop?.category),
   };
 }
 

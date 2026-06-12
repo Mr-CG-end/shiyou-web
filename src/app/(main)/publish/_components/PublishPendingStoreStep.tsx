@@ -24,13 +24,7 @@ function noopCleanup(): void {
   /* no-op cleanup used when school options are inactive */
 }
 
-type ErrorKey =
-  | 'name'
-  | 'storeKind'
-  | 'categories'
-  | 'schoolName'
-  | 'location'
-  | 'locationNote';
+type ErrorKey = 'name' | 'storeKind' | 'categories' | 'schoolName' | 'location' | 'locationNote';
 type Errors = Partial<Record<ErrorKey, string>>;
 
 type SchoolsState =

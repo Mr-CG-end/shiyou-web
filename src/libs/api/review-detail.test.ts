@@ -25,12 +25,27 @@ function makeDetailPayload(overrides: Record<string, unknown> = {}) {
       nickname: '小熊软糖',
       avatar: 'https://192.168.10.7:9000/users-avatar/avatars/9/a.png',
     },
-    shop: { id: 1, name: '学苑食堂一楼', category: '风味档口', address: '信息学部学苑食堂' },
+    shop: {
+      id: 1,
+      name: '学苑食堂一楼',
+      address: '信息学部学苑食堂',
+      cover_image: 'http://img/shop-cover.webp',
+    },
     content: '包子皮薄馅大',
     cover_image: 'http://img/cover.webp',
     images: [
-      { id: 2, url: 'http://img/b.webp', sort_order: 2 },
-      { id: 1, url: 'http://img/a.webp', sort_order: 1 },
+      {
+        id: 2,
+        original_url: 'http://img/original-b.webp',
+        display_url: 'http://img/b.webp',
+        sort_order: 2,
+      },
+      {
+        id: 1,
+        original_url: 'http://img/original-a.webp',
+        display_url: 'http://img/a.webp',
+        sort_order: 1,
+      },
     ],
     tags: [
       { id: 1, name: '香辣过瘾' },
@@ -71,8 +86,8 @@ describe('getReviewDetail', () => {
         store: {
           id: '1',
           name: '学苑食堂一楼',
-          coverUrl: 'http://img/cover.webp',
-          category: '风味档口',
+          coverUrl: 'http://img/shop-cover.webp',
+          category: '',
           verifiedInfo: '',
           rating: 4.5,
           pricePerPerson: 12,
@@ -136,7 +151,7 @@ describe('getReviewDetail', () => {
     });
   });
 
-  it('uses the first review image for the store card cover when cover_image is missing', async () => {
+  it('uses the shop cover for the store card when the review cover is missing', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -148,7 +163,7 @@ describe('getReviewDetail', () => {
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
-      data: { store: { coverUrl: 'http://img/a.webp' } },
+      data: { store: { coverUrl: 'http://img/shop-cover.webp' } },
     });
   });
 
@@ -158,7 +173,11 @@ describe('getReviewDetail', () => {
       data: {
         code: 200,
         message: '成功',
-        data: makeDetailPayload({ cover_image: undefined, images: [] }),
+        data: makeDetailPayload({
+          cover_image: undefined,
+          images: [],
+          shop: { id: 1, name: '学苑食堂一楼', address: '信息学部学苑食堂' },
+        }),
       },
     });
 

@@ -14,11 +14,19 @@ const backendReview = {
     id: 3,
     name: '工学部清真食堂',
     address: '武汉大学工学部清真食堂',
+    cover_image: 'https://your-bucket.com/shops/3/cover.jpg',
   },
   content: '工学部清真食堂的拉面真的太好吃了！',
   overall_score: 4.6,
   avg_price: 15,
   cover_image: 'https://your-bucket.com/reviews/5/image_001.jpg',
+  images: [
+    {
+      id: 1,
+      display_url: 'https://your-bucket.com/reviews/5/image_001.jpg',
+      sort_order: 1,
+    },
+  ],
   tags: [
     { id: 4, name: '咸鲜适中' },
     { id: 5, name: '酸爽开胃' },
@@ -101,7 +109,9 @@ describe('search API adapter', () => {
       rating: 4.6,
       pricePerPerson: '15',
       author: { name: '用户7f848e' },
+      images: [{ src: 'https://your-bucket.com/reviews/5/image_001.jpg' }],
       publishedAt: '13小时前',
+      storeThumb: 'https://your-bucket.com/shops/3/cover.jpg',
       keyTags: ['咸鲜适中', '酸爽开胃'],
     });
     expect(result.data.pagination).toEqual({

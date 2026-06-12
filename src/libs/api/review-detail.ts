@@ -29,13 +29,15 @@ type BackendReviewUser = {
 type BackendReviewShop = {
   id: number;
   name: string;
-  category?: string;
   address?: string;
+  cover_image?: string;
 };
 
 type BackendReviewImage = {
-  url: string;
+  display_url?: string;
+  original_url?: string;
   sort_order?: number;
+  url?: string;
 };
 
 type BackendReviewTag = {
@@ -142,8 +144,8 @@ function isBackendReviewShop(value: unknown): value is BackendReviewShop {
     isRecord(value) &&
     typeof value.id === 'number' &&
     typeof value.name === 'string' &&
-    (value.category === undefined || typeof value.category === 'string') &&
-    (value.address === undefined || typeof value.address === 'string')
+    (value.address === undefined || typeof value.address === 'string') &&
+    (value.cover_image === undefined || typeof value.cover_image === 'string')
   );
 }
 
@@ -260,17 +262,17 @@ function mapImages(detail: BackendReviewDetail): string[] {
   if (Array.isArray(detail.images) && detail.images.length > 0) {
     return [...detail.images]
       .toSorted((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      .map((image) => image.url)
+      .map((image) => image.display_url ?? image.url ?? '')
       .filter((url) => url.length > 0);
   }
   return detail.cover_image && detail.cover_image.length > 0 ? [detail.cover_image] : [];
 }
 
-function resolveStoreCoverUrl(detail: BackendReviewDetail, images: string[]): string {
-  if (detail.cover_image && detail.cover_image.length > 0) {
-    return detail.cover_image;
+function resolveStoreCoverUrl(detail: BackendReviewDetail): string {
+  if (detail.shop.cover_image && detail.shop.cover_image.length > 0) {
+    return detail.shop.cover_image;
   }
-  return images[0] ?? DEFAULT_STORE_COVER_URL;
+  return DEFAULT_STORE_COVER_URL;
 }
 
 function mapInteractionState(reaction: number | null): ReviewInteractionState {
@@ -288,8 +290,7 @@ function mapBackendReviewDetail(detail: BackendReviewDetail): ReviewDetailData {
     store: {
       id: String(detail.shop.id),
       name: detail.shop.name,
-      coverUrl: resolveStoreCoverUrl(detail, images),
-      category: detail.shop.category ?? '',
+      coverUrl: resolveStoreCoverUrl(detail),
       verifiedInfo: '',
       // 详情接口无店铺级评分 / 人均，复用评价级 overall_score / avg_price（语义近似，见阶段计划决策 1）。
       rating: detail.overall_score,

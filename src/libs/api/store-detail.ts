@@ -36,8 +36,9 @@ export type BackendShopReviewItemUser = {
 
 export type BackendShopReviewItemImage = {
   id: number;
-  url: string;
+  display_url?: string;
   sort_order: number;
+  url?: string;
 };
 
 export type BackendShopReviewItemTag = {
@@ -170,7 +171,7 @@ function mapBackendShopReviewItem(item: BackendShopReviewItem): StoreDetailRevie
   if (Array.isArray(item.images)) {
     imageUrls = [...item.images]
       .toSorted((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      .map((img) => img.url)
+      .map((img) => img.display_url ?? img.url ?? '')
       .filter(Boolean);
   } else if (item.cover_image) {
     imageUrls = [item.cover_image];

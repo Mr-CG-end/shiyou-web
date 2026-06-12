@@ -30,8 +30,7 @@ export type RankedReview = {
 /**
  * 首页推荐评价的分类键。
  *
- * - `overall` 是聚合视图的虚拟分类,只用于首页状态与展示分类 chip,不会出现在
- *   `ReviewFeedItem.categoryKey` 上。
+ * - `overall` 是聚合视图的虚拟分类,只用于首页状态与展示分类 chip。
  * - 其余 4 项是非聚合的具体分类。
  */
 export type ReviewCategoryKey =
@@ -62,7 +61,6 @@ export type ReviewFeedItem = {
   id: string;
   interactionState?: 'none' | 'liked';
   storeName: string;
-  storeType: string;
   storeThumb: string;
   verified: boolean;
   rating: number;
@@ -74,11 +72,6 @@ export type ReviewFeedItem = {
   likeCount: number;
   commentCount: number;
   keyTags: string[];
-  /**
-   * 信息流条目所属的具体分类。
-   * `'overall'` 是聚合视图的虚拟分类,不会出现在条目自身上。
-   */
-  categoryKey: Exclude<ReviewCategoryKey, 'overall'>;
 };
 
 /**
