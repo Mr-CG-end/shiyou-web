@@ -101,7 +101,7 @@ describe('getShopRankings', () => {
     });
   });
 
-  it('does not limit the all-period ranking to the current school', async () => {
+  it('sends the current school id for the all-period ranking', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
         code: 200,
@@ -111,12 +111,12 @@ describe('getShopRankings', () => {
             rankingKey: 'shop_score',
             rankingName: '全站店铺评分榜',
             rankingType: 2,
-            schoolId: 0,
+            schoolId: 4,
             periodType: 'all',
             calculatedAt: '',
           },
           filterInfo: {
-            schoolId: 0,
+            schoolId: 4,
             periodType: 'all',
             periodTypeName: '全站',
           },
@@ -138,6 +138,7 @@ describe('getShopRankings', () => {
     expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
       page: '1',
       periodType: 'all',
+      schoolId: '4',
       size: '10',
     });
     expect(result).toMatchObject({
@@ -145,7 +146,7 @@ describe('getShopRankings', () => {
       data: {
         filterInfo: {
           periodType: 'all',
-          schoolId: 0,
+          schoolId: 4,
         },
       },
     });
