@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getProfile } from '@/libs/api/profile';
 import type { ProfileUser } from '@/types/profile';
+import { exportAvatarFile } from './avatar-crop-export';
 import { saveProfileChanges } from './profile-edit-save';
 import { ProfileSubpageHeader } from './ProfileSubpageHeader';
 
@@ -312,18 +313,7 @@ export function EditProfileForm() {
 
       ctx.drawImage(img, dx, dy, dw, dh);
 
-      const avatarDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-      const avatarResponse = await fetch(avatarDataUrl);
-      const blob = await avatarResponse.blob();
-
-      if (blob.size === 0) {
-        throw new Error('Blob export failed');
-      }
-
-      const croppedFile = new File([blob], originFile.name, {
-        type: 'image/jpeg',
-        lastModified: Date.now(),
-      });
+      const croppedFile = await exportAvatarFile(canvas, originFile.name);
 
       toast.close();
 
