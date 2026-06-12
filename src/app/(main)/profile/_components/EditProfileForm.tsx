@@ -622,10 +622,13 @@ export function EditProfileForm() {
             onTouchEnd={handleTouchEnd}
           >
             {cropImageSrc && (
-              <img
-                src={cropImageSrc}
-                alt="Crop preview"
+              <Image
+                alt={editCopy.avatarCropPreviewAlt}
                 draggable={false}
+                height={imageRenderSize.h}
+                src={cropImageSrc}
+                unoptimized
+                width={imageRenderSize.w}
                 className="pointer-events-none max-w-none origin-center will-change-transform select-none"
                 style={{
                   width: imageRenderSize.w,

@@ -490,6 +490,7 @@ export const appCopy = {
       avatarCropTitle: '裁剪头像',
       avatarCropConfirm: '确认选择',
       avatarCropCancel: '取消',
+      avatarCropPreviewAlt: '头像裁剪预览',
       avatarCropZoom: '缩放',
       avatarCropReset: '重置',
       fieldNickname: '昵称',
