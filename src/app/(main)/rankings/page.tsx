@@ -1,3 +1,4 @@
+import type { ShopRankingPeriodType } from '@/types/ranking';
 import { RankingsClient } from './RankingsClient';
 import type { RankingType, ReviewSubType } from './RankingsClient';
 
@@ -14,6 +15,11 @@ function normalizeReviewSubType(value: SearchParamValue): ReviewSubType {
   return current === 'weekly_selected' ? 'weekly_selected' : 'hot_all';
 }
 
+function normalizeShopPeriodType(value: SearchParamValue): ShopRankingPeriodType {
+  const current = Array.isArray(value) ? value[0] : value;
+  return current === 'all' ? 'all' : '30d';
+}
+
 export default async function RankingsPage(props: {
   searchParams?: Promise<RankingsSearchParams>;
 }) {
@@ -23,6 +29,7 @@ export default async function RankingsPage(props: {
     <RankingsClient
       initialRankingType={normalizeRankingType(searchParams?.type)}
       initialReviewSubType={normalizeReviewSubType(searchParams?.subType)}
+      initialShopPeriodType={normalizeShopPeriodType(searchParams?.periodType)}
     />
   );
 }

@@ -128,8 +128,10 @@ export const appCopy = {
       reviewHot: '帖子热度榜',
     },
     subTabs: {
-      hotAll: '全站热门评价',
+      hotAll: '近30天热门评价',
       weeklySelected: '本周精选评价',
+      shopRecent30Days: '最近30天',
+      shopAll: '全站店铺排名',
     },
     rules: {
       shopScore: '综合评分、有效评价数、已验证占比和近期热度综合排序',

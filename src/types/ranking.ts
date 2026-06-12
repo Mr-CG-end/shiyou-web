@@ -17,7 +17,7 @@ export type BackendShopRankingItem = {
   targetName: string;
   coverImage: string;
   isVerified: boolean;
-  ratingScore?: number;
+  avgScore: number;
   shopTagText?: string;
   addressText?: string;
   perCapitaText?: string;
@@ -26,12 +26,31 @@ export type BackendShopRankingItem = {
 };
 
 /** 榜单元信息。 */
-export type BackendRankingInfo = {
+export type ShopRankingPeriodType = '30d' | 'all';
+
+export type BackendShopRankingInfo = {
   rankingKey: string;
   rankingName: string;
   rankingType: number;
-  reviewSubType: number;
-  reviewSubTypeName: string;
+  schoolId: number;
+  periodType: ShopRankingPeriodType;
+  calculatedAt: string;
+};
+
+export type BackendShopFilterInfo = {
+  schoolId: number;
+  periodType: ShopRankingPeriodType;
+  periodTypeName: string;
+};
+
+export type ReviewRankingPeriodType = '7d' | '30d';
+
+export type BackendReviewRankingInfo = {
+  rankingKey: string;
+  rankingName: string;
+  rankingType: number;
+  schoolId: number;
+  periodType: ReviewRankingPeriodType;
   calculatedAt: string;
 };
 
@@ -47,7 +66,8 @@ export type BackendRankingPageInfo = {
 
 /** 店铺评分榜完整 data 层。 */
 export type BackendShopRankingData = {
-  rankingInfo: BackendRankingInfo;
+  rankingInfo: BackendShopRankingInfo;
+  filterInfo: BackendShopFilterInfo;
   pageInfo: BackendRankingPageInfo;
   list: BackendShopRankingItem[];
 };
@@ -70,13 +90,14 @@ export type BackendReviewRankingItem = {
 
 /** 后端返回的评价榜单筛选信息。 */
 export type BackendReviewFilterInfo = {
-  reviewSubType: number;
-  reviewSubTypeName: string;
+  schoolId: number;
+  periodType: ReviewRankingPeriodType;
+  periodTypeName: string;
 };
 
 /** 评价热度榜完整 data 层。 */
 export type BackendReviewRankingData = {
-  rankingInfo: BackendRankingInfo;
+  rankingInfo: BackendReviewRankingInfo;
   filterInfo: BackendReviewFilterInfo;
   pageInfo: BackendRankingPageInfo;
   list: BackendReviewRankingItem[];

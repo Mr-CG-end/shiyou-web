@@ -5,18 +5,24 @@
  * 参照 `home.ts` adapter 模式：类型守卫 → 字段清洗 → 映射 → 统一返回 `AuthApiResult`。
  */
 
+import { readCurrentSchoolPreference } from '@/libs/school/current-school';
 import type { AuthApiResult, AuthError } from '@/types/auth';
 import type {
-  BackendRankingInfo,
   BackendRankingPageInfo,
+  BackendReviewFilterInfo,
   BackendReviewRankingData,
+  BackendReviewRankingInfo,
   BackendReviewRankingItem,
+  BackendShopFilterInfo,
   BackendShopRankingData,
+  BackendShopRankingInfo,
   BackendShopRankingItem,
   ReviewRankingItem,
   ReviewRankingPagination,
+  ReviewRankingPeriodType,
   ShopRankingItem,
   ShopRankingPagination,
+  ShopRankingPeriodType,
 } from '@/types/ranking';
 import { getBackendJson } from './client';
 
@@ -32,16 +38,16 @@ const MAX_PAGE_SIZE = 10;
 
 export type ShopRankingQuery = {
   page?: number;
+  periodType: ShopRankingPeriodType;
+  schoolId?: number;
   size?: number;
 };
 
-/** 评价子类型：1=全站热门, 2=本周精选 */
-export type ReviewSubTypeValue = 1 | 2;
-
 export type ReviewRankingQuery = {
   page?: number;
+  periodType: ReviewRankingPeriodType;
   size?: number;
-  reviewSubType: ReviewSubTypeValue;
+  schoolId?: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -49,15 +55,17 @@ export type ReviewRankingQuery = {
 // ---------------------------------------------------------------------------
 
 export type ShopRankingResult = {
+  filterInfo: BackendShopFilterInfo;
   items: ShopRankingItem[];
   pagination: ShopRankingPagination;
-  rankingInfo: BackendRankingInfo;
+  rankingInfo: BackendShopRankingInfo;
 };
 
 export type ReviewRankingResult = {
+  filterInfo: BackendReviewFilterInfo;
   items: ReviewRankingItem[];
   pagination: ReviewRankingPagination;
-  rankingInfo: BackendRankingInfo;
+  rankingInfo: BackendReviewRankingInfo;
 };
 
 // ---------------------------------------------------------------------------
@@ -89,6 +97,16 @@ function normalizePageSize(value: unknown): number {
     : DEFAULT_PAGE_SIZE;
 }
 
+function resolveRankingSchoolId(schoolId: number | undefined): number | undefined {
+  if (typeof schoolId === 'number' && Number.isInteger(schoolId) && schoolId > 0) {
+    return schoolId;
+  }
+  if (typeof localStorage === 'undefined') {
+    return undefined;
+  }
+  return readCurrentSchoolPreference(localStorage)?.schoolId;
+}
+
 // ---------------------------------------------------------------------------
 // 类型守卫
 // ---------------------------------------------------------------------------
@@ -103,11 +121,16 @@ function isBackendShopRankingItem(value: unknown): value is BackendShopRankingIt
     typeof value.targetId === 'number' &&
     typeof value.targetName === 'string' &&
     typeof value.coverImage === 'string' &&
-    typeof value.isVerified === 'boolean'
+    typeof value.isVerified === 'boolean' &&
+    typeof value.avgScore === 'number'
   );
 }
 
-function isBackendRankingInfo(value: unknown): value is BackendRankingInfo {
+function isShopRankingPeriodType(value: unknown): value is ShopRankingPeriodType {
+  return value === '30d' || value === 'all';
+}
+
+function isBackendShopRankingInfo(value: unknown): value is BackendShopRankingInfo {
   if (!isRecord(value)) {
     return false;
   }
@@ -115,9 +138,49 @@ function isBackendRankingInfo(value: unknown): value is BackendRankingInfo {
     typeof value.rankingKey === 'string' &&
     typeof value.rankingName === 'string' &&
     typeof value.rankingType === 'number' &&
-    typeof value.reviewSubType === 'number' &&
-    typeof value.reviewSubTypeName === 'string' &&
+    typeof value.schoolId === 'number' &&
+    isShopRankingPeriodType(value.periodType) &&
     typeof value.calculatedAt === 'string'
+  );
+}
+
+function isBackendShopFilterInfo(value: unknown): value is BackendShopFilterInfo {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    typeof value.schoolId === 'number' &&
+    isShopRankingPeriodType(value.periodType) &&
+    typeof value.periodTypeName === 'string'
+  );
+}
+
+function isReviewRankingPeriodType(value: unknown): value is ReviewRankingPeriodType {
+  return value === '7d' || value === '30d';
+}
+
+function isBackendReviewRankingInfo(value: unknown): value is BackendReviewRankingInfo {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    typeof value.rankingKey === 'string' &&
+    typeof value.rankingName === 'string' &&
+    typeof value.rankingType === 'number' &&
+    typeof value.schoolId === 'number' &&
+    isReviewRankingPeriodType(value.periodType) &&
+    typeof value.calculatedAt === 'string'
+  );
+}
+
+function isBackendReviewFilterInfo(value: unknown): value is BackendReviewFilterInfo {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    typeof value.schoolId === 'number' &&
+    isReviewRankingPeriodType(value.periodType) &&
+    typeof value.periodTypeName === 'string'
   );
 }
 
@@ -140,7 +203,8 @@ function isBackendShopRankingData(value: unknown): value is BackendShopRankingDa
     return false;
   }
   return (
-    isBackendRankingInfo(value.rankingInfo) &&
+    isBackendShopRankingInfo(value.rankingInfo) &&
+    isBackendShopFilterInfo(value.filterInfo) &&
     isBackendRankingPageInfo(value.pageInfo) &&
     Array.isArray(value.list) &&
     value.list.every(isBackendShopRankingItem)
@@ -171,7 +235,8 @@ function isBackendReviewRankingData(value: unknown): value is BackendReviewRanki
     return false;
   }
   return (
-    isBackendRankingInfo(value.rankingInfo) &&
+    isBackendReviewRankingInfo(value.rankingInfo) &&
+    isBackendReviewFilterInfo(value.filterInfo) &&
     isBackendRankingPageInfo(value.pageInfo) &&
     Array.isArray(value.list) &&
     value.list.every(isBackendReviewRankingItem)
@@ -190,7 +255,7 @@ function mapShopRankingItem(item: BackendShopRankingItem): ShopRankingItem {
     finalScore: item.score,
     coverUrl: item.coverImage,
     isVerified: item.isVerified,
-    ratingScore: item.ratingScore,
+    ratingScore: item.avgScore,
     shopTagText: item.shopTagText,
     addressText: item.addressText,
     perCapitaText: item.perCapitaText,
@@ -237,13 +302,18 @@ function mapReviewRankingPagination(pageInfo: BackendRankingPageInfo): ReviewRan
 function buildShopRankingsEndpoint(query: ShopRankingQuery): string {
   const params = new URLSearchParams({
     page: String(normalizePage(query.page)),
+    periodType: query.periodType,
     size: String(normalizePageSize(query.size)),
   });
+  const schoolId = resolveRankingSchoolId(query.schoolId);
+  if (schoolId !== undefined) {
+    params.set('schoolId', String(schoolId));
+  }
   return `${SHOP_RANKINGS_ENDPOINT}?${params.toString()}`;
 }
 
 export async function getShopRankings(
-  query: ShopRankingQuery = {},
+  query: ShopRankingQuery,
 ): Promise<AuthApiResult<ShopRankingResult>> {
   const result = await getBackendJson<BackendShopRankingData>(buildShopRankingsEndpoint(query));
 
@@ -264,6 +334,7 @@ export async function getShopRankings(
   return {
     ok: true,
     data: {
+      filterInfo: data.filterInfo,
       items: data.list.map(mapShopRankingItem),
       pagination: mapShopRankingPagination(data.pageInfo),
       rankingInfo: data.rankingInfo,
@@ -278,9 +349,13 @@ export async function getShopRankings(
 function buildReviewRankingsEndpoint(query: ReviewRankingQuery): string {
   const params = new URLSearchParams({
     page: String(normalizePage(query.page)),
+    periodType: query.periodType,
     size: String(normalizePageSize(query.size)),
-    reviewSubType: String(query.reviewSubType),
   });
+  const schoolId = resolveRankingSchoolId(query.schoolId);
+  if (schoolId !== undefined) {
+    params.set('schoolId', String(schoolId));
+  }
   return `${REVIEW_RANKINGS_ENDPOINT}?${params.toString()}`;
 }
 
@@ -306,6 +381,7 @@ export async function getReviewRankings(
   return {
     ok: true,
     data: {
+      filterInfo: data.filterInfo,
       items: data.list.map(mapReviewRankingItem),
       pagination: mapReviewRankingPagination(data.pageInfo),
       rankingInfo: data.rankingInfo,
