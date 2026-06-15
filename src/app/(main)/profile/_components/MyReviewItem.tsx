@@ -58,6 +58,7 @@ export function MyReviewItem({ item, onRemove }: MyReviewItemProps) {
         },
       ],
       cancelText: '取消',
+      closeOnAction: true,
     });
   };
 
