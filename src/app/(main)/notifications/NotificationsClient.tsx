@@ -31,8 +31,25 @@ type Props = {
   initialTab: NotificationTab;
 };
 
+const NOTIFICATION_TABS: readonly NotificationTab[] = ['all', 'system', 'interaction'];
+
 function noopCleanup(): void {
   /* no-op cleanup used when pagination listeners are inactive */
+}
+
+function updateNotificationCacheReadStatus(
+  cache: Record<NotificationTab, readonly Notification[] | null>,
+  id: string,
+  readStatus: boolean,
+): void {
+  for (const tab of NOTIFICATION_TABS) {
+    const items = cache[tab];
+    if (items) {
+      cache[tab] = items.map((item) =>
+        item.id === id ? { ...item, read_status: readStatus } : item,
+      );
+    }
+  }
 }
 
 export function NotificationsClient({ initialTab }: Props) {
@@ -40,6 +57,11 @@ export function NotificationsClient({ initialTab }: Props) {
   const { items, markAsRead, setItems, setUnreadCount } = useNotifications();
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeTab, setActiveTab] = useState<NotificationTab>(initialTab);
+  const tabCacheRef = useRef<Record<NotificationTab, readonly Notification[] | null>>({
+    all: null,
+    system: null,
+    interaction: null,
+  });
   const [status, setStatus] = useState<NotificationsStatus>('loading');
   const [pagination, setPagination] = useState<NotificationsPagination | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -88,18 +110,21 @@ export function NotificationsClient({ initialTab }: Props) {
 
     async function loadNotifications() {
       const nextStatus = resolveNotificationsReloadStatus({
-        currentItemsCount: itemsCountRef.current,
+        currentItemsCount: tabCacheRef.current[activeTab]?.length ?? 0,
         currentStatus: statusRef.current,
       });
       statusRef.current = nextStatus;
       setStatus(nextStatus);
+      if (tabCacheRef.current[activeTab]) {
+        setItems(tabCacheRef.current[activeTab]);
+      }
       setPagination(null);
       setIsLoadingMore(false);
       setHasPaginationError(false);
       setHasUserScrolledForPagination(false);
       isLoadingMoreRef.current = false;
       const unreadResult = await getUnreadNotificationCount();
-      if (!active) {
+      if (!active || listRequestIdRef.current !== requestId) {
         return;
       }
       if (unreadResult.ok) {
@@ -128,6 +153,7 @@ export function NotificationsClient({ initialTab }: Props) {
         setUnreadCount(loadResult.unreadCount);
       }
       itemsCountRef.current = loadResult.list.items.length;
+      tabCacheRef.current[activeTab] = loadResult.list.items;
       setItems(loadResult.list.items);
       setPagination(loadResult.list.pagination);
       statusRef.current = 'normal';
@@ -137,8 +163,16 @@ export function NotificationsClient({ initialTab }: Props) {
     if (isAuthChecked) {
       void loadNotifications();
     }
+
+    function handleReload() {
+      tabCacheRef.current[activeTab] = null;
+      void loadNotifications();
+    }
+    window.addEventListener('shiyou-notifications-reload', handleReload);
+
     return () => {
       active = false;
+      window.removeEventListener('shiyou-notifications-reload', handleReload);
     };
   }, [activeTab, isAuthChecked, retryKey, setItems, setUnreadCount]);
 
@@ -183,7 +217,11 @@ export function NotificationsClient({ initialTab }: Props) {
         return;
       }
 
-      setItems((currentItems) => appendNotificationPage(currentItems, listResult.data.items));
+      setItems((currentItems) => {
+        const nextItems = appendNotificationPage(currentItems, listResult.data.items);
+        tabCacheRef.current[activeTab] = nextItems;
+        return nextItems;
+      });
       setPagination(listResult.data.pagination);
     },
     [
@@ -260,6 +298,7 @@ export function NotificationsClient({ initialTab }: Props) {
     }
     const result = await markNotificationAsRead(notification.id);
     if (!result.ok) {
+      updateNotificationCacheReadStatus(tabCacheRef.current, notification.id, false);
       setItems((currentItems) =>
         currentItems.map((item) =>
           item.id === notification.id ? { ...item, read_status: false } : item,
@@ -272,6 +311,7 @@ export function NotificationsClient({ initialTab }: Props) {
   function handleCardClick(notification: Notification) {
     const action = resolveNotificationClickAction(notification);
     if (action.shouldMarkAsRead) {
+      updateNotificationCacheReadStatus(tabCacheRef.current, notification.id, true);
       markAsRead(notification.id);
       void writeReadStatus(notification);
     }

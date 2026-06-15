@@ -17,7 +17,7 @@ export function resolveNotificationsReloadStatus(params: {
   currentItemsCount: number;
   currentStatus: NotificationsReloadStatus;
 }): 'loading' | 'normal' {
-  if (params.currentStatus === 'normal' && params.currentItemsCount === 0) {
+  if (params.currentStatus === 'normal' || params.currentItemsCount > 0) {
     return 'normal';
   }
   return 'loading';

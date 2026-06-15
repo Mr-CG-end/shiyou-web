@@ -57,13 +57,22 @@ describe('notifications load state', () => {
     ).toBe('normal');
   });
 
-  it('uses a blocking loading state when preserving empty state would show stale content', () => {
+  it('keeps cached content visible while the next request reloads', () => {
     expect(
       resolveNotificationsReloadStatus({
         currentItemsCount: 1,
         currentStatus: 'normal',
       }),
-    ).toBe('loading');
+    ).toBe('normal');
+    expect(
+      resolveNotificationsReloadStatus({
+        currentItemsCount: 1,
+        currentStatus: 'error',
+      }),
+    ).toBe('normal');
+  });
+
+  it('uses a blocking loading state without content to preserve', () => {
     expect(
       resolveNotificationsReloadStatus({
         currentItemsCount: 0,
