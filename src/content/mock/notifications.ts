@@ -79,7 +79,7 @@ export function getNotificationHref(notification: Notification): string | null {
         return null;
       }
       if (text.includes('补充')) {
-        return `/store/${relatedId}?sheet=supplement`;
+        return `/store/${relatedId}/supplement`;
       }
       return /(审核通过|已通过|正式上线)/.test(text) ? `/store/${relatedId}` : null;
     }

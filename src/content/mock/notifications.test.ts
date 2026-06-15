@@ -123,7 +123,7 @@ describe('notification route helpers', () => {
           type: 'shop_status',
         }),
       ),
-    ).toBe('/store/1?sheet=supplement');
+    ).toBe('/store/1/supplement');
     expect(
       getNotificationHref(
         makeNotification({

@@ -22,7 +22,6 @@ import {
   resolveStoreDetailStatus,
   resolveStoreHeroImageUrl,
   resolveStoreReviewPaginationFooterState,
-  resolveStoreSupplementDetail,
 } from '../store-detail-state';
 import { StoreDetailEmptyReviews } from './StoreDetailEmptyReviews';
 import { StoreDetailErrorState } from './StoreDetailErrorState';
@@ -34,7 +33,6 @@ import { StoreInfoList } from './StoreInfoList';
 import { StoreReviewCard } from './StoreReviewCard';
 import { StoreReviewToolbar } from './StoreReviewToolbar';
 import { StoreScoreOverview } from './StoreScoreOverview';
-import { StoreSupplementPopup } from './StoreSupplementPopup';
 
 const copy = appCopy.storeDetailPage;
 
@@ -52,14 +50,6 @@ function canLoadInitialReviews(
     initialStatus !== 'loading' &&
     initialStatus !== 'error'
   );
-}
-
-function shouldOpenInitialSupplement(params: {
-  hasOpened: boolean;
-  initialSheet: StoreDetailSheet | undefined;
-  supplementDetail: StoreDetailData | undefined;
-}): boolean {
-  return !params.hasOpened && params.initialSheet === 'supplement' && !!params.supplementDetail;
 }
 
 function isStoreContentVisible(pageStatus: StoreDetailStatus): boolean {
@@ -189,33 +179,16 @@ export function StoreDetailClient({
   const [sheet, setSheet] = useState<StoreDetailSheet | undefined>(initialSheet);
   // 店铺详情主体。初始来自 SSR；SSR 直连后端失败时由客户端兜底重新拉取并就地覆盖。
   const [detail, setDetail] = useState<StoreDetailData | undefined>(data);
-  const supplementDetail = resolveStoreSupplementDetail({
-    detail,
-    sheet: initialSheet,
-    storeId,
-  });
-
-  // 补充信息表单与状态
-  const [isSupplementOpen, setIsSupplementOpen] = useState(false);
-  const hasOpenedInitialSupplementRef = useRef(false);
 
   const handleOpenSupplement = () => {
-    setIsSupplementOpen(true);
+    router.push(`/store/${storeId}/supplement`);
   };
 
   useEffect(() => {
-    if (
-      !shouldOpenInitialSupplement({
-        hasOpened: hasOpenedInitialSupplementRef.current,
-        initialSheet,
-        supplementDetail,
-      })
-    ) {
-      return;
+    if (initialSheet === 'login') {
+      setSheet('login');
     }
-    hasOpenedInitialSupplementRef.current = true;
-    setIsSupplementOpen(true);
-  }, [initialSheet, supplementDetail]);
+  }, [initialSheet]);
 
   // 评价列表与分页相关状态
   const [reviews, setReviews] = useState<StoreDetailReviewItem[]>([]);
@@ -470,21 +443,6 @@ export function StoreDetailClient({
         triggerSource={copy.guestLogin.triggerSourceGoReview}
         visible={sheet === 'login'}
       />
-
-      {supplementDetail ? (
-        <StoreSupplementPopup
-          detail={supplementDetail}
-          onClose={() => {
-            setIsSupplementOpen(false);
-          }}
-          onSubmitted={() => {
-            setDetail((current) => (current ? { ...current, confirmStatus: 0 } : current));
-            setIsSupplementOpen(false);
-          }}
-          storeId={storeId}
-          visible={isSupplementOpen}
-        />
-      ) : null}
     </div>
   );
 }

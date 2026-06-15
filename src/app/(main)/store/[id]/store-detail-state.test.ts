@@ -3,7 +3,6 @@ import { MOCK_STORE_DETAIL } from '@/content/mock/store-detail';
 import {
   isBackendShopId,
   resolveStoreHeroImageUrl,
-  resolveStoreSupplementDetail,
   resolveStoreReviewPaginationFooterState,
   parseStoreDetailSheet,
   parseStoreDetailStatus,
@@ -39,12 +38,12 @@ describe('parseStoreDetailViewerRole', () => {
 });
 
 describe('parseStoreDetailSheet', () => {
-  it('keeps supported sheet keys', () => {
+  it('keeps supported detail sheet keys', () => {
     expect(parseStoreDetailSheet('login')).toBe('login');
-    expect(parseStoreDetailSheet('supplement')).toBe('supplement');
   });
 
   it('rejects unknown sheet keys', () => {
+    expect(parseStoreDetailSheet('supplement')).toBeUndefined();
     expect(parseStoreDetailSheet('report')).toBeUndefined();
     expect(parseStoreDetailSheet()).toBeUndefined();
   });
@@ -94,44 +93,6 @@ describe('resolveStoreDetailStatus', () => {
 
   it('falls back to normal when reviews exist', () => {
     expect(resolveStoreDetailStatus(baseData)).toBe('normal');
-  });
-});
-
-describe('resolveStoreSupplementDetail', () => {
-  it('uses existing detail data when it is available', () => {
-    expect(
-      resolveStoreSupplementDetail({
-        detail: MOCK_STORE_DETAIL,
-        sheet: 'supplement',
-        storeId: '47',
-      }),
-    ).toBe(MOCK_STORE_DETAIL);
-  });
-
-  it('builds a blank supplement form detail for pending shop notification deep links', () => {
-    expect(
-      resolveStoreSupplementDetail({
-        detail: undefined,
-        sheet: 'supplement',
-        storeId: '47',
-      }),
-    ).toMatchObject({
-      id: '47',
-      address: '',
-      confirmStatus: 3,
-      name: '',
-      primaryImageUrl: '/assets/defaults/default-store-cover.webp',
-    });
-  });
-
-  it('does not build fallback detail for non-supplement sheets', () => {
-    expect(
-      resolveStoreSupplementDetail({
-        detail: undefined,
-        sheet: 'login',
-        storeId: '47',
-      }),
-    ).toBeUndefined();
   });
 });
 
