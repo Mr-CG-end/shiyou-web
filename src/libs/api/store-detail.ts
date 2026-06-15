@@ -2,7 +2,7 @@ import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
 import type { AuthApiResult, AuthError } from '@/types/auth';
 import { normalizeBackendAvatarUrl } from './avatar';
-import { getBackendJson } from './client';
+import { getBackendJson, putBackendJson } from './client';
 
 const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
 // ⚠️ 评价列表必须以无斜杠结尾以防 301 重定向
@@ -163,6 +163,9 @@ function mapBackendShopDetail(detail: BackendShopDetail): StoreDetailData {
       category: categoryStr,
       locationDescription: detail.locationNote ?? '',
     },
+    confirmStatus: detail.confirmStatus,
+    shopScope: detail.shopScope,
+    internalShopType: detail.internalShopType,
   };
 }
 
@@ -224,8 +227,8 @@ export async function getStoreDetail(id: string): Promise<AuthApiResult<StoreDet
     return makeUnknownError();
   }
 
-  // 状态校验：status === 0（下线），或 confirmStatus 不是已确认（1）
-  if (detailData.status === 0 || detailData.confirmStatus !== 1) {
+  // 状态校验：status === 0（下线），或 confirmStatus 为 4（已合并）
+  if (detailData.status === 0 || detailData.confirmStatus === 4) {
     return { ok: true, data: null };
   }
 
@@ -274,4 +277,47 @@ export async function getStoreReviews(
       total: listData.total,
     },
   };
+}
+
+export type StoreSupplementPayload = {
+  address: string;
+  longitude: number;
+  latitude: number;
+  locationNote: string;
+  internalShopType: number;
+  schoolName?: string;
+  categories: string[];
+};
+
+export async function supplementStoreInfo(
+  id: string,
+  payload: StoreSupplementPayload,
+): Promise<AuthApiResult<void>> {
+  const body: Record<string, unknown> = {
+    address: payload.address,
+    longitude: payload.longitude,
+    latitude: payload.latitude,
+    locationNote: payload.locationNote,
+    internalShopType: payload.internalShopType,
+    categories: payload.categories,
+  };
+  if (payload.schoolName !== undefined) {
+    body.schoolName = payload.schoolName;
+  }
+
+  const result = await putBackendJson<unknown>(
+    `/api/v1/web/shop/pending/${encodeURIComponent(id)}/supplement`,
+    body,
+  );
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  const payloadData = result.data;
+  if (payloadData.code !== 200) {
+    return { ok: false, error: makeBackendError(payloadData.message) };
+  }
+
+  return { ok: true, data: undefined };
 }

@@ -12,7 +12,7 @@ const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
 
 export type StoreDetailStatus = 'loading' | 'normal' | 'empty_reviews' | 'unavailable' | 'error';
 export type StoreDetailViewerRole = 'guest' | 'user';
-export type StoreDetailSheet = 'login';
+export type StoreDetailSheet = 'login' | 'supplement';
 export type StoreReviewPaginationFooterState = 'idle' | 'loading' | 'error' | 'end';
 
 export function isBackendShopId(value: string): boolean {
@@ -44,7 +44,7 @@ export function parseStoreDetailViewerRole(value?: string): StoreDetailViewerRol
 }
 
 export function parseStoreDetailSheet(value?: string): StoreDetailSheet | undefined {
-  if (value === 'login') {
+  if (value === 'login' || value === 'supplement') {
     return value;
   }
   return undefined;

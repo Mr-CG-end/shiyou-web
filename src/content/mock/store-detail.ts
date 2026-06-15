@@ -42,6 +42,9 @@ export type StoreDetailData = {
     locationDescription?: string;
   };
   reviews?: StoreDetailReviewItem[];
+  confirmStatus?: number;
+  shopScope?: number;
+  internalShopType?: number | null;
 };
 
 const RETAO_STORE_DETAIL: StoreDetailData = {

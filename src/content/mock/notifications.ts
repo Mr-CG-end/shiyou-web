@@ -78,7 +78,7 @@ export function getNotificationHref(notification: Notification): string | null {
       if (!hasValidRelatedId || /(合并|拒绝|驳回)/.test(text)) {
         return null;
       }
-      if (/补充/.test(text)) {
+      if (text.includes('补充')) {
         return `/store/${relatedId}?sheet=supplement`;
       }
       return /(审核通过|已通过|正式上线)/.test(text) ? `/store/${relatedId}` : null;
