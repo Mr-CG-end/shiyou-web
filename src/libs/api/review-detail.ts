@@ -1,18 +1,23 @@
 import { appCopy } from '@/content/copy';
+import type { AuthApiResult, AuthError } from '@/types/auth';
 import type {
   ReviewComment,
   ReviewDetailData,
+  ReviewDetailImage,
   ReviewInteractionState,
-} from '@/content/mock/review-detail';
-import type { AuthApiResult, AuthError } from '@/types/auth';
+} from '@/types/review-detail';
 import { normalizeBackendAvatarUrl } from './avatar';
 import { getBackendJson, postBackendJson, deleteBackendJson } from './client';
 
 const REVIEW_DETAIL_ENDPOINT = '/api/v1/reviews';
+
+/**
+ * Note: Interaction endpoints (like voteReview, toggleCommentLike) use the singular
+ * form `/api/v1/review` as their prefix, while general info endpoints use the plural `/api/v1/reviews`.
+ * This is an intentional backend design.
+ */
 const REVIEW_COMMENTS_ENDPOINT = '/api/v1/review';
 const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
-
-// 详情接口未返回店铺封面，统一走占位图（与 home.ts 保持一致）。
 
 // 已验证消费阈值：verified_status === 2。后端枚举语义待确认（见阶段计划待确认清单）。
 const VERIFIED_STATUS_DONE = 2;
@@ -258,14 +263,20 @@ function resolvePublishedReplyTo(comment: BackendReviewCommentWritePayload): str
   return normalizedReplyUser?.nickname;
 }
 
-function mapImages(detail: BackendReviewDetail): string[] {
+function mapImages(detail: BackendReviewDetail): ReviewDetailImage[] {
   if (Array.isArray(detail.images) && detail.images.length > 0) {
     return [...detail.images]
       .toSorted((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      .map((image) => image.display_url ?? image.url ?? '')
-      .filter((url) => url.length > 0);
+      .map((image) => {
+        const displayUrl = image.display_url ?? image.url ?? image.original_url ?? '';
+        const originalUrl = image.original_url ?? displayUrl;
+        return { displayUrl, originalUrl };
+      })
+      .filter((image) => image.displayUrl.length > 0);
   }
-  return detail.cover_image && detail.cover_image.length > 0 ? [detail.cover_image] : [];
+  return detail.cover_image && detail.cover_image.length > 0
+    ? [{ displayUrl: detail.cover_image, originalUrl: detail.cover_image }]
+    : [];
 }
 
 function resolveStoreCoverUrl(detail: BackendReviewDetail): string {

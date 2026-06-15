@@ -231,6 +231,7 @@ describe('home API adapter', () => {
   it('accepts current backend reviews when tags or images are omitted', async () => {
     const reviewWithoutOptionalFields = {
       ...backendReview,
+      shop: { ...backendReview.shop, cover_image: '' },
       tags: undefined,
       cover_image: undefined,
       images: undefined,
@@ -255,7 +256,7 @@ describe('home API adapter', () => {
     expect(result.data.feedItems[0]).toMatchObject({
       images: [],
       keyTags: [],
-      storeThumb: '',
+      storeThumb: '/assets/defaults/default-store-cover.webp',
     });
   });
 
@@ -319,7 +320,7 @@ describe('home API adapter', () => {
     expect(result.data.feedItems).toHaveLength(1);
     expect(result.data.feedItems[0]).toMatchObject({
       storeName: '未知店铺',
-      storeThumb: '',
+      storeThumb: '/assets/defaults/default-store-cover.webp',
     });
   });
 

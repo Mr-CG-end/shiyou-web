@@ -1,4 +1,4 @@
-import type { ReviewInteractionState } from '@/content/mock/review-detail';
+import type { ReviewInteractionState } from '@/types/review-detail';
 
 export type ReviewInteractionPatch = {
   likeCount: number;

@@ -6,23 +6,22 @@ import { useEffect, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getReviewRankings, getShopRankings } from '@/libs/api/rankings';
 import { Env } from '@/libs/Env';
-import type {
-  ReviewRankingItem,
-  ShopRankingItem,
-  ShopRankingPeriodType,
-} from '@/types/ranking';
+import type { ReviewRankingItem, ShopRankingItem, ShopRankingPeriodType } from '@/types/ranking';
+import { useCurrentSchool } from '../_school/CurrentSchoolContext';
 import { RankingsHeader } from './_components/RankingsHeader';
 import {
   RankingsEmptyState,
   RankingsErrorState,
   RankingsLoadingSkeleton,
+  RankingsSchoolRequiredState,
 } from './_components/RankingsStatusFallback';
 import { ReviewRankingCard } from './_components/ReviewRankingCard';
 import { ShopRankingCard } from './_components/ShopRankingCard';
+import { getRankingSchoolGateStatus } from './rankings-state';
 
 export type RankingType = 'shop_score' | 'review_hot';
 export type ReviewSubType = 'hot_all' | 'weekly_selected';
-type Status = 'normal' | 'loading' | 'empty' | 'error';
+type Status = 'normal' | 'loading' | 'empty' | 'error' | 'school-required';
 
 const copy = appCopy.rankingPage;
 
@@ -86,21 +85,45 @@ function RankingsList({
   );
 }
 
-export function RankingsClient({
-  initialRankingType = 'review_hot',
-  initialReviewSubType = 'hot_all',
-  initialShopPeriodType = '30d',
+function RankingsStatusContent({
+  onRetry,
+  rankingType,
+  reviewItems,
+  shopItems,
+  status,
 }: {
-  initialRankingType?: RankingType;
-  initialReviewSubType?: ReviewSubType;
-  initialShopPeriodType?: ShopRankingPeriodType;
+  onRetry: () => void;
+  rankingType: RankingType;
+  reviewItems: ReviewRankingItem[];
+  shopItems: ShopRankingItem[];
+  status: Status;
 }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const [rankingType, setRankingType] = useState<RankingType>(initialRankingType);
-  const [reviewSubType, setReviewSubType] = useState<ReviewSubType>(initialReviewSubType);
-  const [shopPeriodType, setShopPeriodType] =
-    useState<ShopRankingPeriodType>(initialShopPeriodType);
+  if (status === 'error') {
+    return <RankingsErrorState onRetry={onRetry} />;
+  }
+  if (status === 'school-required') {
+    return <RankingsSchoolRequiredState />;
+  }
+  if (status === 'empty') {
+    return <RankingsEmptyState />;
+  }
+  if (status === 'loading') {
+    return <RankingsLoadingSkeleton />;
+  }
+  return <RankingsList rankingType={rankingType} shopItems={shopItems} reviewItems={reviewItems} />;
+}
+
+function useRankingsData({
+  rankingType,
+  reviewSubType,
+  shopPeriodType,
+}: {
+  rankingType: RankingType;
+  reviewSubType: ReviewSubType;
+  shopPeriodType: ShopRankingPeriodType;
+}) {
+  const { currentSchool, isSchoolReady } = useCurrentSchool();
+  const schoolId = currentSchool?.schoolId;
   const [status, setStatus] = useState<Status>('loading');
   const [shopItems, setShopItems] = useState<ShopRankingItem[]>([]);
   const [shopRankingName, setShopRankingName] = useState(copy.tabs.shopScore);
@@ -108,12 +131,17 @@ export function RankingsClient({
   const [reviewItems, setReviewItems] = useState<ReviewRankingItem[]>([]);
   const [reviewRankingName, setReviewRankingName] = useState(copy.tabs.reviewHot);
   const [reviewCalculatedAt, setReviewCalculatedAt] = useState('');
+  const [requestVersion, setRequestVersion] = useState(0);
 
-  // 店铺评分榜：接入真实 API
   useEffect(() => {
     if (rankingType !== 'shop_score') {
       return noopCleanup;
     }
+    if (!isSchoolReady || schoolId === undefined) {
+      setStatus(getRankingSchoolGateStatus({ isSchoolReady, schoolId }) ?? 'loading');
+      return noopCleanup;
+    }
+    const requestSchoolId = schoolId;
 
     const devOverride = readDevStatusOverride();
     if (devOverride) {
@@ -125,7 +153,12 @@ export function RankingsClient({
     setStatus('loading');
 
     async function loadShopRankings() {
-      const result = await getShopRankings({ page: 1, periodType: shopPeriodType, size: 10 });
+      const result = await getShopRankings({
+        page: 1,
+        periodType: shopPeriodType,
+        schoolId: requestSchoolId,
+        size: 10,
+      });
       if (cancelled) {
         return;
       }
@@ -144,13 +177,17 @@ export function RankingsClient({
     return () => {
       cancelled = true;
     };
-  }, [rankingType, shopPeriodType]);
+  }, [isSchoolReady, rankingType, requestVersion, schoolId, shopPeriodType]);
 
-  // 评价热度榜：接入真实 API
   useEffect(() => {
     if (rankingType !== 'review_hot') {
       return noopCleanup;
     }
+    if (!isSchoolReady || schoolId === undefined) {
+      setStatus(getRankingSchoolGateStatus({ isSchoolReady, schoolId }) ?? 'loading');
+      return noopCleanup;
+    }
+    const requestSchoolId = schoolId;
 
     const devOverride = readDevStatusOverride();
     if (devOverride) {
@@ -164,7 +201,12 @@ export function RankingsClient({
     const periodType = reviewSubType === 'weekly_selected' ? '7d' : '30d';
 
     async function loadReviewRankings() {
-      const result = await getReviewRankings({ page: 1, periodType, size: 10 });
+      const result = await getReviewRankings({
+        page: 1,
+        periodType,
+        schoolId: requestSchoolId,
+        size: 10,
+      });
       if (cancelled) {
         return;
       }
@@ -183,7 +225,48 @@ export function RankingsClient({
     return () => {
       cancelled = true;
     };
-  }, [rankingType, reviewSubType]);
+  }, [isSchoolReady, rankingType, requestVersion, reviewSubType, schoolId]);
+
+  return {
+    retry: () => {
+      setStatus('loading');
+      setRequestVersion((current) => current + 1);
+    },
+    reviewCalculatedAt,
+    reviewItems,
+    reviewRankingName,
+    shopCalculatedAt,
+    shopItems,
+    shopRankingName,
+    status,
+  };
+}
+
+export function RankingsClient({
+  initialRankingType = 'review_hot',
+  initialReviewSubType = 'hot_all',
+  initialShopPeriodType = '30d',
+}: {
+  initialRankingType?: RankingType;
+  initialReviewSubType?: ReviewSubType;
+  initialShopPeriodType?: ShopRankingPeriodType;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [rankingType, setRankingType] = useState<RankingType>(initialRankingType);
+  const [reviewSubType, setReviewSubType] = useState<ReviewSubType>(initialReviewSubType);
+  const [shopPeriodType, setShopPeriodType] =
+    useState<ShopRankingPeriodType>(initialShopPeriodType);
+  const {
+    retry,
+    reviewCalculatedAt,
+    reviewItems,
+    reviewRankingName,
+    shopCalculatedAt,
+    shopItems,
+    shopRankingName,
+    status,
+  } = useRankingsData({ rankingType, reviewSubType, shopPeriodType });
 
   useEffect(() => {
     const currentQueryString =
@@ -199,7 +282,6 @@ export function RankingsClient({
     router.replace(`${pathname}?${nextQueryString}`, { scroll: false });
   }, [pathname, rankingType, reviewSubType, router, shopPeriodType]);
 
-  const showList = status === 'normal';
   const calculatedAt = rankingType === 'shop_score' ? shopCalculatedAt : reviewCalculatedAt;
   const updateTimeText = copy.updateTimeTemplate(
     calculatedAt ? calculatedAt.replace(/^\d{4}-/, '').replace(/:\d{2}$/, '') : '--',
@@ -326,21 +408,13 @@ export function RankingsClient({
           <span className="shrink-0">{updateTimeText}</span>
         </div>
 
-        {status === 'error' ? (
-          <RankingsErrorState
-            onRetry={() => {
-              setStatus('loading');
-            }}
-          />
-        ) : null}
-
-        {status === 'empty' ? <RankingsEmptyState /> : null}
-
-        {status === 'loading' ? <RankingsLoadingSkeleton /> : null}
-
-        {showList ? (
-          <RankingsList rankingType={rankingType} shopItems={shopItems} reviewItems={reviewItems} />
-        ) : null}
+        <RankingsStatusContent
+          onRetry={retry}
+          rankingType={rankingType}
+          reviewItems={reviewItems}
+          shopItems={shopItems}
+          status={status}
+        />
       </div>
     </div>
   );

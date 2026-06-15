@@ -1,6 +1,6 @@
-import type { ReviewViewerRole } from '@/content/mock/review-detail';
 import type { AuthSession } from '@/types/auth';
 import type { ProfileUser } from '@/types/profile';
+import type { ReviewViewerRole } from '@/types/review-detail';
 
 type ReviewDetailViewerContext = {
   currentUserId: string;

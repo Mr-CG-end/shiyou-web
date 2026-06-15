@@ -33,9 +33,10 @@ function normalizeValue(value: unknown): unknown {
 export const queryKeys = {
   comments: (reviewId: string, page: number, size: number) =>
     ['review-comments', reviewId, page, size] as const,
-  homeReviewRankings: (periodType: string, size: number) =>
-    ['home-review-rankings', periodType, size] as const,
-  homeShopRankings: (size: number) => ['home-shop-rankings', size] as const,
+  homeReviewRankings: (schoolId: number | null, periodType: string, size: number) =>
+    ['home-review-rankings', schoolId, periodType, size] as const,
+  homeShopRankings: (schoolId: number | null, periodType: string, size: number) =>
+    ['home-shop-rankings', schoolId, periodType, size] as const,
   homeSnapshot: (query: HomeSnapshotQuery) => ['home-snapshot', normalizeValue(query)] as const,
   profileLikes: (page: number, size: number) => ['profile-likes', page, size] as const,
   reviewDetail: (reviewId: string) => ['review-detail', reviewId] as const,

@@ -1,6 +1,5 @@
 'use client';
 
-import { ImageViewer } from 'antd-mobile';
 import { MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -75,29 +74,15 @@ export function StoreReviewCard({
             {visibleImages.map((src, index) => (
               <li
                 className="relative aspect-square overflow-hidden rounded-sy-md bg-sy-primary-light"
-                key={src}
+                key={`${src}-${index}`}
               >
-                <button
-                  aria-label={copy.imageAltTemplate(storeName, index + 1)}
-                  className="absolute inset-0 block h-full w-full text-left active:opacity-90"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    ImageViewer.Multi.show({
-                      images: review.images,
-                      defaultIndex: index,
-                    });
-                  }}
-                  type="button"
-                >
-                  <Image
-                    alt={copy.imageAltTemplate(storeName, index + 1)}
-                    className="object-cover"
-                    fill
-                    sizes="(max-width: 448px) 30vw, 130px"
-                    src={src}
-                  />
-                </button>
+                <Image
+                  alt={copy.imageAltTemplate(storeName, index + 1)}
+                  className="object-cover"
+                  fill
+                  sizes="(max-width: 448px) 30vw, 130px"
+                  src={src}
+                />
                 {index === visibleImages.length - 1 && overflowCount > 0 ? (
                   <span
                     aria-hidden="true"

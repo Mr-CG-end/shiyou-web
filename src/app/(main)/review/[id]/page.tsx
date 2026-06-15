@@ -1,6 +1,6 @@
-import type { ReviewDetailData } from '@/content/mock/review-detail';
 import type { ReviewCommentsPagination } from '@/libs/api/review-detail';
 import { getReviewComments, getReviewDetail } from '@/libs/api/review-detail';
+import type { ReviewDetailData } from '@/types/review-detail';
 import type { ReviewDetailSheet, ReviewDetailStatus } from './_components/ReviewDetailClient';
 import { ReviewDetailClient } from './_components/ReviewDetailClient';
 

@@ -29,7 +29,6 @@ const homeData: {
 const reviewItem: ReviewFeedItem & { dislikeCount: number } = {
   id: 'review-1',
   storeName: '校门口奶茶店',
-  storeType: '校园美食',
   storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
   verified: true,
   rating: 4.8,
@@ -45,7 +44,6 @@ const reviewItem: ReviewFeedItem & { dislikeCount: number } = {
   dislikeCount: 7,
   commentCount: 34,
   keyTags: ['超值划算', '分量十足'],
-  categoryKey: 'off-campus-shop',
 };
 
 vi.mock('./HomeDataContext', () => ({

@@ -98,6 +98,7 @@ export const appCopy = {
         likeAriaLabel: (count: number) => `${count} 次点赞`,
         commentAriaLabel: (count: number) => `${count} 条评论`,
       },
+      storeThumbAltTemplate: (storeName: string) => `${storeName} 店铺缩略图`,
       imageAltTemplate: (storeName: string, index: number) => `${storeName} 评价配图 ${index}`,
       pagination: {
         loadingMore: '正在加载更多评价',
@@ -131,7 +132,7 @@ export const appCopy = {
       hotAll: '近30天热门评价',
       weeklySelected: '本周精选评价',
       shopRecent30Days: '最近30天',
-      shopAll: '全站店铺排名',
+      shopAll: '全部时间',
     },
     rules: {
       shopScore: '综合评分、有效评价数、已验证占比和近期热度综合排序',
@@ -190,6 +191,12 @@ export const appCopy = {
       description: '网络有点慢，点击刷新再试一次',
       action: '重新加载',
       illustrationAlt: '榜单加载失败插画',
+    },
+    schoolRequired: {
+      title: '请先选择学校',
+      description: '请先选择学校，再查看校内榜单',
+      action: '返回首页选择学校',
+      illustrationAlt: '未选择学校提示插画',
     },
     loadingAriaLabel: '榜单加载中',
     priceTemplate: (yuan: string | number) => `¥${yuan}/人`,
@@ -464,6 +471,7 @@ export const appCopy = {
       deleteConfirmOk: '确认删除',
       deleteConfirmCancel: '再想想',
       deletedToast: '评价已删除',
+      deleteErrorToast: '删除失败，请稍后重试',
       countTemplate: (count: number) => `共 ${count} 条`,
     },
     likesPage: {
@@ -472,6 +480,7 @@ export const appCopy = {
       goExplore: '去逛逛',
       unlikeAction: '取消点赞',
       unlikedToast: '已取消点赞',
+      unlikeErrorToast: '操作失败，请稍后重试',
       anonymousAuthor: '已注销用户',
       likedAtTemplate: (date: string) => `${date} 点赞`,
       likeCountTemplate: (n: number) => `${n} 赞`,

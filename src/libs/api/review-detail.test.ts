@@ -87,7 +87,6 @@ describe('getReviewDetail', () => {
           id: '1',
           name: '学苑食堂一楼',
           coverUrl: 'http://img/shop-cover.webp',
-          category: '',
           verifiedInfo: '',
           rating: 4.5,
           pricePerPerson: 12,
@@ -102,7 +101,16 @@ describe('getReviewDetail', () => {
         timeAgo: '1天前',
         isPublished: true,
         content: '包子皮薄馅大',
-        images: ['http://img/a.webp', 'http://img/b.webp'],
+        images: [
+          {
+            displayUrl: 'http://img/a.webp',
+            originalUrl: 'http://img/original-a.webp',
+          },
+          {
+            displayUrl: 'http://img/b.webp',
+            originalUrl: 'http://img/original-b.webp',
+          },
+        ],
         tags: ['香辣过瘾', '清淡健康'],
         subRatings: { taste: 4.8, value: 4.5, environment: 4.2, service: 4 },
         metrics: { likes: 46, commentsCount: 9 },
@@ -111,7 +119,7 @@ describe('getReviewDetail', () => {
     });
   });
 
-  it('anonymizes a null user and degrades a missing category', async () => {
+  it('anonymizes a null user and uses the default store cover when needed', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -125,7 +133,10 @@ describe('getReviewDetail', () => {
 
     expect(result).toMatchObject({
       ok: true,
-      data: { author: { id: '', name: '已注销用户' }, store: { category: '' } },
+      data: {
+        author: { id: '', name: '已注销用户' },
+        store: { coverUrl: '/assets/defaults/default-store-cover.webp' },
+      },
     });
     if (result.ok && result.data) {
       expect(result.data.author).not.toHaveProperty('avatarUrl');
@@ -145,8 +156,8 @@ describe('getReviewDetail', () => {
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
       data: {
-        images: ['http://img/only.webp'],
-        store: { coverUrl: 'http://img/only.webp' },
+        images: [{ displayUrl: 'http://img/only.webp', originalUrl: 'http://img/only.webp' }],
+        store: { coverUrl: 'http://img/shop-cover.webp' },
       },
     });
   });

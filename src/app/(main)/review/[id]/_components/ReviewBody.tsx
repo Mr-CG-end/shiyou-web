@@ -5,7 +5,7 @@ import { Star, Store, Timer, Utensils, Wallet } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
 import { appCopy } from '@/content/copy';
-import type { ReviewDetailData } from '@/content/mock/review-detail';
+import type { ReviewDetailData } from '@/types/review-detail';
 
 const SUB_RATING_ICON = {
   taste: Utensils,
@@ -55,6 +55,7 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
   const copy = appCopy.reviewDetailPage;
   const { author, content, images, tags, subRatings, store } = data;
   const [authorAvatarFailed, setAuthorAvatarFailed] = useState(false);
+  const viewerImages = images.map((image) => image.originalUrl);
 
   return (
     <div className="m-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
@@ -111,15 +112,15 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
             return 'grid-cols-3';
           })()}`}
         >
-          {images.map((src, index) => (
+          {images.map((image, index) => (
             <button
               className={`relative block overflow-hidden rounded-sy-lg bg-sy-border text-left ${
                 images.length === 1 ? 'aspect-[4/3]' : 'aspect-square'
               } active:opacity-90`}
-              key={src}
+              key={`${image.displayUrl}-${index}`}
               onClick={() => {
                 ImageViewer.Multi.show({
-                  images,
+                  images: viewerImages,
                   defaultIndex: index,
                 });
               }}
@@ -130,7 +131,7 @@ export function ReviewBody({ data }: { data: ReviewDetailData }) {
                 className="object-cover"
                 fill
                 sizes="(max-width: 448px) 30vw, 136px"
-                src={src}
+                src={image.displayUrl}
               />
             </button>
           ))}

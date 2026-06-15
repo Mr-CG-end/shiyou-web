@@ -1,6 +1,16 @@
-import type { RankedReview, RankedStore, ReviewCategory, ReviewFeedItem } from '@/types/home';
+import type {
+  RankedReview,
+  RankedStore,
+  ReviewCategory,
+  ReviewCategoryKey,
+  ReviewFeedItem,
+} from '@/types/home';
 
 export type { ReviewFeedItem } from '@/types/home';
+
+type MockReviewFeedItem = ReviewFeedItem & {
+  categoryKey: Exclude<ReviewCategoryKey, 'overall'>;
+};
 
 export const homeRankedStores: RankedStore[] = [
   {
@@ -67,11 +77,10 @@ export const homeReviewCategories: ReviewCategory[] = [
   { id: 'delivery', label: '外卖' },
 ];
 
-export const homeReviewFeed: ReviewFeedItem[] = [
+export const homeReviewFeed: MockReviewFeedItem[] = [
   {
     id: 'review-retao',
     storeName: '热涛食堂二楼',
-    storeType: '风味档口',
     storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
     verified: true,
     rating: 4.8,
@@ -105,7 +114,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-panda',
     storeName: '熊猫炸鸡',
-    storeType: '炸鸡小吃',
     storeThumb: '/assets/mock/mobile-home/stores/store-panda-fried-chicken.webp',
     verified: true,
     rating: 4.7,
@@ -139,7 +147,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-hushangayi',
     storeName: '沪上阿姨(大学城店)',
-    storeType: '奶茶咖啡',
     storeThumb: '/assets/mock/mobile-home/stores/store-hushangayi.webp',
     verified: true,
     rating: 4.6,
@@ -165,7 +172,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-late-night-stew',
     storeName: '夜归人砂锅米线',
-    storeType: '夜宵摊位',
     storeThumb: '/assets/mock/mobile-home/stores/store-canteen-interior.webp',
     verified: false,
     rating: 4.5,
@@ -195,7 +201,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-delivery-rice',
     storeName: '黄焖鸡米饭(校门外卖店)',
-    storeType: '外卖店铺',
     storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
     verified: true,
     rating: 4.3,
@@ -221,7 +226,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-canteen-noodle',
     storeName: '一食堂三楼面馆',
-    storeType: '面食粉类',
     storeThumb: '/assets/mock/mobile-home/stores/store-canteen-interior.webp',
     verified: false,
     rating: 4.4,
@@ -251,7 +255,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-gate-skewers',
     storeName: '老王烧烤炸串',
-    storeType: '校门口小店',
     storeThumb: '/assets/mock/mobile-home/stores/store-panda-fried-chicken.webp',
     verified: true,
     rating: 4.5,
@@ -285,7 +288,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-coffee-study',
     storeName: '豆芽咖啡(图书馆店)',
-    storeType: '奶茶咖啡',
     storeThumb: '/assets/mock/mobile-home/stores/store-hushangayi.webp',
     verified: false,
     rating: 4.2,
@@ -311,7 +313,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-delivery-cold-noodle',
     storeName: '凉皮王(大学城外卖)',
-    storeType: '外卖店铺',
     storeThumb: '/assets/mock/mobile-home/stores/store-retao-canteen.webp',
     verified: false,
     rating: 4.1,
@@ -341,7 +342,6 @@ export const homeReviewFeed: ReviewFeedItem[] = [
   {
     id: 'review-late-night-bbq',
     storeName: '北门夜市烤冷面',
-    storeType: '夜宵摊位',
     storeThumb: '/assets/mock/mobile-home/stores/store-panda-fried-chicken.webp',
     verified: true,
     rating: 4.6,

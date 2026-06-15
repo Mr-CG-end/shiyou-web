@@ -4,7 +4,7 @@ import { ThumbsUp, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
 import { appCopy } from '@/content/copy';
-import type { ReviewComment } from '@/content/mock/review-detail';
+import type { ReviewComment } from '@/types/review-detail';
 
 type ReplyTarget = {
   parentCommentId: string;

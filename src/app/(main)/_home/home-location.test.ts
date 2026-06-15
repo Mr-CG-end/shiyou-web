@@ -620,7 +620,6 @@ function makeFeedItem(id: string): ReviewFeedItem {
   return {
     id,
     storeName: '门店',
-    storeType: '小吃',
     storeThumb: '',
     verified: false,
     rating: 0,
@@ -632,7 +631,6 @@ function makeFeedItem(id: string): ReviewFeedItem {
     likeCount: 0,
     commentCount: 0,
     keyTags: [],
-    categoryKey: 'canteen',
   };
 }
 

@@ -15,6 +15,7 @@ const HOME_REVIEWS_ENDPOINT = '/api/v1/reviews/';
 const HOME_SNAPSHOT_DEFAULT_PAGE = 1;
 const HOME_SNAPSHOT_DEFAULT_PAGE_SIZE = 20;
 const HOME_SNAPSHOT_MAX_PAGE_SIZE = 20;
+const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
 
 const REACTION_LIKED = 1;
 
@@ -273,7 +274,9 @@ export function mapBackendReviewToFeedItem(
         : interactionState,
     storeName: item.shop?.name ?? feedCopy.unknownStore,
     storeThumb:
-      item.shop?.cover_image && item.shop.cover_image.length > 0 ? item.shop.cover_image : '',
+      item.shop?.cover_image && item.shop.cover_image.length > 0
+        ? item.shop.cover_image
+        : DEFAULT_STORE_COVER_URL,
     verified: item.verified_status === 2,
     rating: item.overall_score,
     pricePerPerson: String(item.avg_price),
