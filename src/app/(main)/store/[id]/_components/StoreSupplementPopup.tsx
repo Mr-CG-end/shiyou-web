@@ -22,6 +22,10 @@ function ErrorText({ message }: { message: string | undefined }) {
   return message ? <span className="text-[11px] text-sy-error">{message}</span> : null;
 }
 
+function isCampusInternalShopType(value: number | ''): boolean {
+  return value === 1 || value === 2;
+}
+
 export function StoreSupplementPopup({
   detail,
   onClose,
@@ -38,6 +42,7 @@ export function StoreSupplementPopup({
   const [categories, setCategories] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const shouldShowSchoolName = detail.shopScope === 1 || isCampusInternalShopType(internalShopType);
 
   useEffect(() => {
     if (!visible) {
@@ -85,7 +90,7 @@ export function StoreSupplementPopup({
     if (internalShopType === '') {
       nextErrors.internalShopType = copy.internalShopTypeRequired;
     }
-    if (detail.shopScope === 1 && !schoolName.trim()) {
+    if (shouldShowSchoolName && !schoolName.trim()) {
       nextErrors.schoolName = copy.schoolNameRequired;
     }
     if (categories.length === 0) {
@@ -118,7 +123,7 @@ export function StoreSupplementPopup({
         internalShopType: Number(internalShopType),
         categories,
       };
-      if (detail.shopScope === 1) {
+      if (shouldShowSchoolName) {
         payload.schoolName = schoolName.trim();
       }
 
@@ -259,7 +264,7 @@ export function StoreSupplementPopup({
             <ErrorText message={errors.internalShopType} />
           </div>
 
-          {detail.shopScope === 1 ? (
+          {shouldShowSchoolName ? (
             <div className="flex flex-col gap-1.5">
               <span className="text-[12px] font-medium text-sy-text-secondary">
                 {copy.schoolNameLabel}

@@ -151,6 +151,45 @@ export function detailToTagsShopType(
   return 2;
 }
 
+type PublishStoreDetailForSelection = {
+  id: string;
+  name: string;
+  address: string;
+  rating: number | null;
+  reviewsCount: number;
+  scopeLabel?: string;
+  category?: string;
+  locationDescription?: string;
+  shopScope?: number;
+  internalShopType?: number | null;
+};
+
+export function storeDetailToPublishSelectedStore(
+  detail: PublishStoreDetailForSelection,
+): PublishSelectedStore {
+  const selectedStore: PublishSelectedStore = {
+    id: detail.id,
+    name: detail.name,
+    address: detail.address,
+    rating: detail.rating,
+    reviewCount: detail.reviewsCount,
+    tagsShopType: detailToTagsShopType(detail.shopScope ?? 2, detail.internalShopType ?? null),
+    isPending: false,
+  };
+
+  if (detail.scopeLabel) {
+    selectedStore.scopeLabel = detail.scopeLabel;
+  }
+  if (detail.category) {
+    selectedStore.category = detail.category;
+  }
+  if (detail.locationDescription) {
+    selectedStore.locationNote = detail.locationDescription;
+  }
+
+  return selectedStore;
+}
+
 // 后端实测正文下限为 20 字（少于 20 会 400 'Content min'）；前端与之对齐。
 export const PUBLISH_REVIEW_CONTENT_MIN = 20;
 export const PUBLISH_REVIEW_CONTENT_MAX = 500;

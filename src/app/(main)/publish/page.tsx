@@ -13,6 +13,7 @@ type PublishPageSearchParams = {
   sheet?: string | string[];
   scope?: string | string[];
   status?: string | string[];
+  storeId?: string | string[];
   voucher?: string | string[];
 };
 
@@ -32,6 +33,7 @@ export default async function PublishPage(props: {
   const initialScope = parsePublishScopeFilter(firstQueryValue(searchParams.scope)) ?? 'all';
   const initialSubmitStatus =
     parsePublishSubmitStatus(firstQueryValue(searchParams.status)) ?? 'idle';
+  const initialStoreId = firstQueryValue(searchParams.storeId);
   const previewVoucherUploaded = firstQueryValue(searchParams.voucher) === 'uploaded';
 
   return (
@@ -39,6 +41,7 @@ export default async function PublishPage(props: {
       initialScope={initialScope}
       initialSheet={initialSheet}
       initialStep={initialStep}
+      initialStoreId={initialStoreId}
       initialSubmitStatus={initialSubmitStatus}
       previewVoucherUploaded={previewVoucherUploaded}
       viewerRole={viewerRole}

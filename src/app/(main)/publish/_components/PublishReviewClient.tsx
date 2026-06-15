@@ -15,6 +15,7 @@ import {
   uploadVoucher,
 } from '@/libs/api/publish-review';
 import type { CreatePendingShopPayload, PublishNamedOption } from '@/libs/api/publish-review';
+import { getStoreDetail } from '@/libs/api/store-detail';
 import { autoCompressImage } from '@/libs/utils/image-compression';
 import type { SearchShopResult } from '@/types/search';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
@@ -42,6 +43,7 @@ import {
   storeKindToScope,
   storeKindToShopScope,
   storeKindToTagsShopType,
+  storeDetailToPublishSelectedStore,
   shouldResetPendingStoreDraftOnEntry,
   validatePublishContent,
   validatePublishImage,
@@ -76,6 +78,7 @@ type PublishReviewClientProps = {
   initialSheet: PublishSheet | undefined;
   initialScope: PublishScopeFilter;
   initialSubmitStatus: PublishSubmitStatus;
+  initialStoreId?: string;
   previewVoucherUploaded: boolean;
   viewerRole: PublishViewerRole;
 };
@@ -123,6 +126,7 @@ export function PublishReviewClient({
   initialSheet,
   initialScope,
   initialSubmitStatus,
+  initialStoreId,
   previewVoucherUploaded,
   viewerRole,
 }: PublishReviewClientProps) {
@@ -185,6 +189,7 @@ export function PublishReviewClient({
   const imageCompressionQueueRef = useRef<PendingImageCompressionTask[]>([]);
   const imageCompressionRunningRef = useRef(false);
   const isMountedRef = useRef(true);
+  const initialStoreIdAppliedRef = useRef<string | null>(null);
   const voucherUploadTokenRef = useRef(0);
   // 跟踪本地预览用的 objectURL，卸载时统一回收，避免内存泄漏。
   const objectUrlsRef = useRef<Set<string>>(new Set());
@@ -254,6 +259,28 @@ export function PublishReviewClient({
       clearPublishPendingStoreDraft(window.sessionStorage);
     }
   }, [initialStep]);
+
+  useEffect(() => {
+    if (!initialStoreId || initialStoreIdAppliedRef.current === initialStoreId) {
+      return noopCleanup;
+    }
+
+    initialStoreIdAppliedRef.current = initialStoreId;
+    let active = true;
+    void (async () => {
+      const result = await getStoreDetail(initialStoreId);
+      if (!active || !result.ok || !result.data) {
+        return;
+      }
+      setSelectedStore(storeDetailToPublishSelectedStore(result.data));
+      setIsPendingStore(false);
+      setStep('reviewForm');
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [initialStoreId]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || step !== 'pendingStore') {

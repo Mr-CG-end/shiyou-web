@@ -77,6 +77,42 @@ export function resolveStoreDetailStatus(
   return 'normal';
 }
 
+export function resolveStoreSupplementDetail(params: {
+  detail: StoreDetailData | undefined;
+  sheet: StoreDetailSheet | undefined;
+  storeId: string;
+}): StoreDetailData | undefined {
+  if (params.detail) {
+    return params.detail;
+  }
+  if (params.sheet !== 'supplement' || !isBackendShopId(params.storeId)) {
+    return undefined;
+  }
+  return {
+    id: params.storeId,
+    name: '',
+    category: '',
+    scopeLabel: '',
+    locationDescription: '',
+    address: '',
+    rating: null,
+    reviewsCount: 0,
+    pricePerPerson: null,
+    openHours: '',
+    verified: false,
+    primaryImageUrl: DEFAULT_STORE_COVER_URL,
+    thumbnailUrls: [],
+    scoreOverview: {
+      rating: null,
+      reviewsCount: 0,
+      verifiedPercent: null,
+    },
+    info: {},
+    confirmStatus: 3,
+    internalShopType: null,
+  };
+}
+
 export function resolveStoreReviewPaginationFooterState(params: {
   hasMore: boolean;
   hasPaginationError: boolean;

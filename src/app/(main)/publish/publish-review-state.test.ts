@@ -15,6 +15,7 @@ import {
   storeKindToScope,
   storeKindToShopScope,
   storeKindToTagsShopType,
+  storeDetailToPublishSelectedStore,
   validatePublishContent,
   validatePublishImage,
   validatePublishPerCapita,
@@ -251,5 +252,35 @@ describe('detailToTagsShopType', () => {
     expect(detailToTagsShopType(1, 3)).toBe(3);
     expect(detailToTagsShopType(1, 4)).toBe(2);
     expect(detailToTagsShopType(1, null)).toBe(2);
+  });
+});
+
+describe('storeDetailToPublishSelectedStore', () => {
+  it('turns store detail into a selected review target', () => {
+    expect(
+      storeDetailToPublishSelectedStore({
+        id: '47',
+        name: '阿强炸鸡汉堡',
+        address: '平原路 100 号',
+        rating: 4.6,
+        reviewsCount: 12,
+        scopeLabel: '校内 · 商业店铺',
+        category: '炸鸡 · 汉堡',
+        locationDescription: '图书馆东侧',
+        shopScope: 1,
+        internalShopType: 2,
+      }),
+    ).toEqual({
+      id: '47',
+      name: '阿强炸鸡汉堡',
+      address: '平原路 100 号',
+      rating: 4.6,
+      reviewCount: 12,
+      scopeLabel: '校内 · 商业店铺',
+      category: '炸鸡 · 汉堡',
+      locationNote: '图书馆东侧',
+      tagsShopType: 2,
+      isPending: false,
+    });
   });
 });

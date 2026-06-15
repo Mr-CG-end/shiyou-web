@@ -22,6 +22,7 @@ import {
   resolveStoreDetailStatus,
   resolveStoreHeroImageUrl,
   resolveStoreReviewPaginationFooterState,
+  resolveStoreSupplementDetail,
 } from '../store-detail-state';
 import { StoreDetailEmptyReviews } from './StoreDetailEmptyReviews';
 import { StoreDetailErrorState } from './StoreDetailErrorState';
@@ -54,13 +55,11 @@ function canLoadInitialReviews(
 }
 
 function shouldOpenInitialSupplement(params: {
-  detail: StoreDetailData | undefined;
   hasOpened: boolean;
   initialSheet: StoreDetailSheet | undefined;
+  supplementDetail: StoreDetailData | undefined;
 }): boolean {
-  return (
-    !params.hasOpened && params.initialSheet === 'supplement' && params.detail?.confirmStatus === 3
-  );
+  return !params.hasOpened && params.initialSheet === 'supplement' && !!params.supplementDetail;
 }
 
 function isStoreContentVisible(pageStatus: StoreDetailStatus): boolean {
@@ -190,6 +189,11 @@ export function StoreDetailClient({
   const [sheet, setSheet] = useState<StoreDetailSheet | undefined>(initialSheet);
   // 店铺详情主体。初始来自 SSR；SSR 直连后端失败时由客户端兜底重新拉取并就地覆盖。
   const [detail, setDetail] = useState<StoreDetailData | undefined>(data);
+  const supplementDetail = resolveStoreSupplementDetail({
+    detail,
+    sheet: initialSheet,
+    storeId,
+  });
 
   // 补充信息表单与状态
   const [isSupplementOpen, setIsSupplementOpen] = useState(false);
@@ -202,16 +206,16 @@ export function StoreDetailClient({
   useEffect(() => {
     if (
       !shouldOpenInitialSupplement({
-        detail,
         hasOpened: hasOpenedInitialSupplementRef.current,
         initialSheet,
+        supplementDetail,
       })
     ) {
       return;
     }
     hasOpenedInitialSupplementRef.current = true;
     setIsSupplementOpen(true);
-  }, [detail, initialSheet]);
+  }, [initialSheet, supplementDetail]);
 
   // 评价列表与分页相关状态
   const [reviews, setReviews] = useState<StoreDetailReviewItem[]>([]);
@@ -467,9 +471,9 @@ export function StoreDetailClient({
         visible={sheet === 'login'}
       />
 
-      {detail ? (
+      {supplementDetail ? (
         <StoreSupplementPopup
-          detail={detail}
+          detail={supplementDetail}
           onClose={() => {
             setIsSupplementOpen(false);
           }}
