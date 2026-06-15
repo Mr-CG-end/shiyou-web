@@ -11,8 +11,10 @@ export type NotificationTab = 'all' | 'system' | 'interaction';
 export type Notification = {
   id: string;
   type: NotificationType;
+  sub_type?: string;
   title: string;
   content: string;
+  related_type?: number;
   related_id: string;
   read_status: boolean;
   created_at: string;
@@ -49,36 +51,42 @@ export const TYPE_ICON_PATH: Record<NotificationType, string> = {
 // ---------------------------------------------------------------------------
 
 /**
- * Whether the notification card is clickable (has a route target).
- * @param type - The notification type to check.
- * @returns True if the card should be clickable.
- */
-export function isClickableType(type: NotificationType): boolean {
-  return type !== 'report_result';
-}
-
-/**
  * Route target for a notification.
- * @param type - The notification type.
- * @param relatedId - The related entity id used to build the route.
+ * @param notification - Full notification metadata used to decide whether its target is reliable.
  * @returns The href string, or null for non-clickable types.
  */
-export function getNotificationHref(type: NotificationType, relatedId: string): string | null {
-  if (relatedId === '0') {
-    return null;
-  }
+export function getNotificationHref(notification: Notification): string | null {
+  const { content, related_id: relatedId, related_type: relatedType, title, type } = notification;
+  const text = `${title} ${content}`;
+  const hasValidRelatedId = /^\d+$/.test(relatedId) && Number(relatedId) > 0;
+  const isNegativeResult = /(拒绝|驳回|未通过|下架|失败)/.test(text);
 
   switch (type) {
-    case 'voucher_audit':
     case 'review_audit':
+    case 'voucher_audit': {
+      if (!hasValidRelatedId || isNegativeResult) {
+        return null;
+      }
+      return /(审核通过|已通过|验证通过)/.test(text) ? `/review/${relatedId}` : null;
+    }
     case 'interaction_reply': {
-      return `/review/${relatedId}`;
+      return hasValidRelatedId && (relatedType === 1 || relatedType === 2)
+        ? `/review/${relatedId}`
+        : null;
     }
     case 'shop_status': {
-      return `/store/${relatedId}`;
+      if (!hasValidRelatedId || /(合并|拒绝|驳回)/.test(text)) {
+        return null;
+      }
+      if (/补充/.test(text)) {
+        return `/store/${relatedId}?sheet=supplement`;
+      }
+      return /(审核通过|已通过|正式上线)/.test(text) ? `/store/${relatedId}` : null;
     }
     case 'account_status': {
-      return '/profile/settings';
+      return /(账号安全|新设备|异地登录|修改密码|手机号|邮箱)/.test(text)
+        ? '/profile/settings'
+        : null;
     }
     case 'report_result': {
       return null;
@@ -87,6 +95,25 @@ export function getNotificationHref(type: NotificationType, relatedId: string): 
       return null;
     }
   }
+}
+
+/**
+ * Whether the notification card has a route target.
+ * @param notification - Full notification metadata used to resolve the target.
+ * @returns True when clicking the card should navigate.
+ */
+export function isClickableType(notification: Notification): boolean {
+  return getNotificationHref(notification) !== null;
+}
+
+export function resolveNotificationClickAction(notification: Notification): {
+  href: string | null;
+  shouldMarkAsRead: boolean;
+} {
+  return {
+    href: getNotificationHref(notification),
+    shouldMarkAsRead: !notification.read_status,
+  };
 }
 
 /**

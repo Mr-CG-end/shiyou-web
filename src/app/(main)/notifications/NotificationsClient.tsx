@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getNotificationHref } from '@/content/mock/notifications';
+import { resolveNotificationClickAction } from '@/content/mock/notifications';
 import type { Notification, NotificationTab } from '@/content/mock/notifications';
 import {
   getNotifications,
@@ -255,27 +255,29 @@ export function NotificationsClient({ initialTab }: Props) {
   }
 
   async function writeReadStatus(notification: Notification) {
+    if (notification.read_status) {
+      return;
+    }
     const result = await markNotificationAsRead(notification.id);
     if (!result.ok) {
       setItems((currentItems) =>
         currentItems.map((item) =>
-          item.id === notification.id ? { ...item, read_status: notification.read_status } : item,
+          item.id === notification.id ? { ...item, read_status: false } : item,
         ),
       );
-      if (!notification.read_status) {
-        setUnreadCount((prev) => prev + 1);
-      }
+      setUnreadCount((prev) => prev + 1);
     }
   }
 
   function handleCardClick(notification: Notification) {
-    const href = getNotificationHref(notification.type, notification.related_id);
-    if (href === null) {
-      return;
+    const action = resolveNotificationClickAction(notification);
+    if (action.shouldMarkAsRead) {
+      markAsRead(notification.id);
+      void writeReadStatus(notification);
     }
-    markAsRead(notification.id);
-    void writeReadStatus(notification);
-    router.push(href);
+    if (action.href !== null) {
+      router.push(action.href);
+    }
   }
 
   function handleRetry() {

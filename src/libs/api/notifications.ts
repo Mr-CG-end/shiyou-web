@@ -178,11 +178,46 @@ function buildNotificationsEndpoint(query: NotificationsQuery): string {
 }
 
 function mapBackendType(item: BackendNotificationItem): NotificationType {
+  const subType = item.sub_type?.trim();
+  if (subType === 'review_audit') {
+    return 'review_audit';
+  }
+  if (subType === 'voucher_audit') {
+    return 'voucher_audit';
+  }
+  if (subType === 'shop_status') {
+    return 'shop_status';
+  }
+  if (subType === 'report_result') {
+    return 'report_result';
+  }
+  if (
+    subType === 'interaction_like' ||
+    subType === 'interaction_comment' ||
+    subType === 'interaction_reply'
+  ) {
+    return 'interaction_reply';
+  }
+  if (subType === 'account_status') {
+    return 'account_status';
+  }
+
   if (item.type === 1) {
     return 'interaction_reply';
   }
-  if (item.type === 2 && item.related_type === 1) {
-    return 'review_audit';
+  if (item.type === 2) {
+    if (item.related_type === 1) {
+      return 'review_audit';
+    }
+    if (item.related_type === 2) {
+      return 'voucher_audit';
+    }
+    if (item.related_type === 3) {
+      return 'shop_status';
+    }
+    if (item.related_type === 4) {
+      return 'report_result';
+    }
   }
   return 'account_status';
 }
@@ -200,8 +235,10 @@ function mapBackendItem(item: BackendNotificationItem): Notification {
   return {
     id: String(item.id),
     type: mapBackendType(item),
+    sub_type: item.sub_type?.trim() ?? '',
     title: item.title,
     content: item.content,
+    related_type: item.related_type,
     related_id: formatRelatedId(item.related_id),
     read_status: item.is_read,
     created_at: item.created_at,

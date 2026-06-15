@@ -667,6 +667,7 @@ export const appCopy = {
       interaction: '互动',
     },
     cardEnterAriaLabel: (title: string) => `进入「${title}」详情`,
+    cardMarkReadAriaLabel: (title: string) => `将「${title}」标记为已读`,
     pagination: {
       loadMoreAriaLabel: '加载更多通知',
       loadingMore: '正在加载更多通知',
