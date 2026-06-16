@@ -46,19 +46,27 @@ type PublishPendingStoreStepProps = {
 function FieldGroup({
   label,
   error,
+  asLabel = true,
   children,
 }: {
   label: string;
   error?: string;
+  asLabel?: boolean;
   children: React.ReactNode;
 }) {
-  return (
-    <label className="flex flex-col gap-1.5">
+  const content = (
+    <>
       <span className="text-[12px] text-sy-text-secondary">{label}</span>
       {children}
       {error ? <span className="text-[11px] text-sy-error">{error}</span> : null}
-    </label>
+    </>
   );
+
+  if (!asLabel) {
+    return <div className="flex flex-col gap-1.5">{content}</div>;
+  }
+
+  return <label className="flex flex-col gap-1.5">{content}</label>;
 }
 
 export function PublishPendingStoreStep({
@@ -185,7 +193,7 @@ export function PublishPendingStoreStep({
       </section>
 
       <section className="mx-4 flex flex-col gap-4 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
-        <FieldGroup error={errors.storeKind} label={pendingCopy.storeKindLabel}>
+        <FieldGroup asLabel={false} error={errors.storeKind} label={pendingCopy.storeKindLabel}>
           <div className="hide-scrollbar -mx-1 overflow-x-auto px-1">
             <div className="flex w-max gap-3 pt-1 pb-1">
               {pendingCopy.storeKindOptions.map((option) => {
@@ -269,7 +277,7 @@ export function PublishPendingStoreStep({
           />
         </FieldGroup>
 
-        <FieldGroup error={errors.categories} label={pendingCopy.categoryLabel}>
+        <FieldGroup asLabel={false} error={errors.categories} label={pendingCopy.categoryLabel}>
           <span className="text-[11px] text-sy-text-placeholder">{pendingCopy.categoryHint}</span>
           <ul className="flex flex-wrap gap-2">
             {pendingCopy.categoryOptions.map((category) => {
