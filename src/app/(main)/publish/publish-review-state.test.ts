@@ -160,12 +160,12 @@ describe('validatePublishPerCapita', () => {
 });
 
 describe('isPublishMainFormReady', () => {
-  it('requires a store id, non-empty content, at least one rating, valid per-capita, and no uploading image', () => {
+  it('requires a store id, non-empty content, all ratings, valid per-capita, and no uploading image', () => {
     expect(
       isPublishMainFormReady({
         storeId: 'shop-1',
         contentLength: 1,
-        ratingsCount: 1,
+        ratingsCount: 4,
         perCapitaValid: true,
         hasUploadingImage: false,
       }),
@@ -176,7 +176,7 @@ describe('isPublishMainFormReady', () => {
     const base = {
       storeId: 'shop-1',
       contentLength: 1,
-      ratingsCount: 1,
+      ratingsCount: 4,
       perCapitaValid: true,
       hasUploadingImage: false,
     };
@@ -186,6 +186,7 @@ describe('isPublishMainFormReady', () => {
       false,
     );
     expect(isPublishMainFormReady({ ...base, ratingsCount: 0 })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, ratingsCount: 1 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, perCapitaValid: false })).toBe(false);
     expect(isPublishMainFormReady({ ...base, hasUploadingImage: true })).toBe(false);
   });

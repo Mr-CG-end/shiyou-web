@@ -46,7 +46,9 @@ export function useVoucherUpload({ reviewId, onSuccess }: UseVoucherUploadOption
         return;
       }
 
-      const updateResult = await updateReview(reviewId, { voucherUrl: uploadResult.data });
+      const updateResult = await updateReview(reviewId, {
+        voucherUrl: uploadResult.data.original_url,
+      });
       toastHandler.close();
       if (!updateResult.ok) {
         Toast.show({

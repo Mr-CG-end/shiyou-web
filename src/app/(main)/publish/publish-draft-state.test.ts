@@ -43,7 +43,12 @@ describe('publish review draft state', () => {
       storeId: 'shop-1',
       tagIds: [1, 2],
       timestamp: 123,
-      uploadedImages: ['https://img.example.com/a.jpg'],
+      uploadedImages: [
+        {
+          display_url: 'https://img.example.com/display-a.jpg',
+          original_url: 'https://img.example.com/original-a.png',
+        },
+      ],
     });
 
     expect(readPublishReviewDraft(storage)).toEqual({
@@ -54,8 +59,37 @@ describe('publish review draft state', () => {
       storeId: 'shop-1',
       tagIds: [1, 2],
       timestamp: 123,
-      uploadedImages: ['https://img.example.com/a.jpg'],
+      uploadedImages: [
+        {
+          display_url: 'https://img.example.com/display-a.jpg',
+          original_url: 'https://img.example.com/original-a.png',
+        },
+      ],
     });
+  });
+
+  it('migrates legacy uploaded image urls to image assets', () => {
+    const storage = makeStorage();
+    storage.setItem(
+      'sy_publish_review_draft',
+      JSON.stringify({
+        content: '有效正文',
+        dishCategoryIds: [],
+        perCapita: '',
+        ratings: {},
+        storeId: 'shop-1',
+        tagIds: [],
+        timestamp: 123,
+        uploadedImages: ['https://img.example.com/legacy.jpg'],
+      }),
+    );
+
+    expect(readPublishReviewDraft(storage)?.uploadedImages).toEqual([
+      {
+        display_url: 'https://img.example.com/legacy.jpg',
+        original_url: 'https://img.example.com/legacy.jpg',
+      },
+    ]);
   });
 
   it('returns null for malformed JSON', () => {
@@ -90,10 +124,10 @@ describe('publish review draft state', () => {
           'blob:local',
           ['javascript', 'alert(1)'].join(':'),
           '/relative.jpg',
-          ...Array.from(
-            { length: PUBLISH_REVIEW_IMAGE_MAX + 2 },
-            (_, index) => `https://img/${index}.jpg`,
-          ),
+          ...Array.from({ length: PUBLISH_REVIEW_IMAGE_MAX + 2 }, (_, index) => ({
+            display_url: `https://img/display-${index}.jpg`,
+            original_url: `https://img/original-${index}.png`,
+          })),
           9,
         ],
       }),
@@ -107,10 +141,10 @@ describe('publish review draft state', () => {
       storeId: 'shop-1',
       tagIds: [1, 2],
       timestamp: 456,
-      uploadedImages: Array.from(
-        { length: PUBLISH_REVIEW_IMAGE_MAX },
-        (_, index) => `https://img/${index}.jpg`,
-      ),
+      uploadedImages: Array.from({ length: PUBLISH_REVIEW_IMAGE_MAX }, (_, index) => ({
+        display_url: `https://img/display-${index}.jpg`,
+        original_url: `https://img/original-${index}.png`,
+      })),
     });
   });
 

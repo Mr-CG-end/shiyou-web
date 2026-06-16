@@ -362,7 +362,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
     if (contentValidation.length < PUBLISH_REVIEW_CONTENT_MIN) {
       missingItems.push(copy.submitBar.missingContent);
     }
-    if (ratingsCount === 0) {
+    if (ratingsCount < PUBLISH_RATING_DIMENSIONS.length) {
       missingItems.push(copy.submitBar.missingRating);
     }
     if (!perCapitaValidation.ok) {
@@ -430,7 +430,14 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
         className={`mx-4 mt-3 flex flex-col gap-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm ${submitting ? 'pointer-events-none opacity-60' : ''}`}
       >
         <header>
-          <h2 className="text-[14px] font-semibold text-sy-text">{formCopy.sectionTitleRatings}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[14px] font-semibold text-sy-text">
+              {formCopy.sectionTitleRatings}
+            </h2>
+            <span className="shrink-0 rounded-sy-full bg-sy-primary-light px-2 py-0.5 text-[11px] font-medium text-sy-primary">
+              {formCopy.ratingProgressTemplate(ratingsCount, PUBLISH_RATING_DIMENSIONS.length)}
+            </span>
+          </div>
           <p className="mt-1 text-[11px] text-sy-text-placeholder">{formCopy.ratingsHint}</p>
         </header>
         {PUBLISH_RATING_DIMENSIONS.map((dim) => (

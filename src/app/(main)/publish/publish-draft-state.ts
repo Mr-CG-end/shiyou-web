@@ -1,3 +1,4 @@
+import type { PublishUploadedAsset } from '@/libs/api/publish-review';
 import type { PublishRatingsState } from './_components/PublishMainFormStep';
 import { PUBLISH_RATING_DIMENSIONS, PUBLISH_REVIEW_IMAGE_MAX } from './publish-review-state';
 
@@ -8,8 +9,8 @@ export type PublishReviewDraft = {
   tagIds: number[];
   dishCategoryIds: number[];
   perCapita: string;
-  // 仅保存已成功上传的图片 URL（上传中或失败的不保存）
-  uploadedImages: string[];
+  // 仅保存已成功上传的图片 asset（上传中或失败的不保存）
+  uploadedImages: PublishUploadedAsset[];
   // timestamp 用于可选的有效期判断
   timestamp: number;
 };
@@ -51,14 +52,32 @@ function isSafeUploadedImageUrl(value: string): boolean {
   }
 }
 
-function readUploadedImages(value: unknown): string[] {
+function readUploadedImages(value: unknown): PublishUploadedAsset[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value
-    .filter((item): item is string => typeof item === 'string' && isSafeUploadedImageUrl(item))
-    .map((item) => item.trim())
-    .slice(0, PUBLISH_REVIEW_IMAGE_MAX);
+  const assets: PublishUploadedAsset[] = [];
+  for (const item of value) {
+    if (typeof item === 'string' && isSafeUploadedImageUrl(item)) {
+      const url = item.trim();
+      assets.push({ original_url: url, display_url: url });
+      continue;
+    }
+    if (!isRecord(item)) {
+      continue;
+    }
+    const originalUrl = item.original_url;
+    const displayUrl = item.display_url;
+    if (
+      typeof originalUrl === 'string' &&
+      isSafeUploadedImageUrl(originalUrl) &&
+      typeof displayUrl === 'string' &&
+      isSafeUploadedImageUrl(displayUrl)
+    ) {
+      assets.push({ original_url: originalUrl.trim(), display_url: displayUrl.trim() });
+    }
+  }
+  return assets.slice(0, PUBLISH_REVIEW_IMAGE_MAX);
 }
 
 function readRatings(value: unknown): PublishRatingsState {

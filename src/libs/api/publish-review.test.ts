@@ -54,12 +54,19 @@ afterEach(() => {
 });
 
 describe('publish-review upload adapter', () => {
-  it('posts multipart form data and returns the first url', async () => {
+  it('posts multipart form data and returns the first image asset', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
         code: 200,
         message: '成功',
-        data: { urls: ['http://192.168.10.7:9000/review-images/a.png'] },
+        data: {
+          image_assets: [
+            {
+              original_url: 'http://192.168.10.7:9000/review-images/original/a.png',
+              display_url: 'http://192.168.10.7:9000/review-images/display/a.jpg',
+            },
+          ],
+        },
       }),
     );
 
@@ -81,7 +88,10 @@ describe('publish-review upload adapter', () => {
 
     expect(result).toEqual({
       ok: true,
-      data: 'http://192.168.10.7:9000/review-images/a.png',
+      data: {
+        original_url: 'http://192.168.10.7:9000/review-images/original/a.png',
+        display_url: 'http://192.168.10.7:9000/review-images/display/a.jpg',
+      },
     });
   });
 
@@ -95,9 +105,9 @@ describe('publish-review upload adapter', () => {
     expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '上传失败' } });
   });
 
-  it('treats an empty urls payload as a format error', async () => {
+  it('treats an empty image_assets payload as a format error', async () => {
     fetchMock.mockResolvedValueOnce(
-      backendResponse({ code: 200, message: '成功', data: { urls: [] } }),
+      backendResponse({ code: 200, message: '成功', data: { image_assets: [] } }),
     );
 
     const result = await uploadReviewImage(sampleImage());
@@ -121,12 +131,17 @@ describe('publish-review upload adapter', () => {
 });
 
 describe('uploadVoucher', () => {
-  it('posts multipart form data with field "voucher" and returns the url', async () => {
+  it('posts multipart form data with field "voucher" and returns the voucher asset', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
         code: 200,
         message: '成功',
-        data: { url: 'http://192.168.10.7:9000/voucher/a.png' },
+        data: {
+          voucher_asset: {
+            original_url: 'http://192.168.10.7:9000/voucher/original/a.png',
+            display_url: 'http://192.168.10.7:9000/voucher/display/a.jpg',
+          },
+        },
       }),
     );
 
@@ -138,7 +153,13 @@ describe('uploadVoucher', () => {
     if (body instanceof FormData) {
       expect(body.get('voucher')).toBeInstanceOf(File);
     }
-    expect(result).toEqual({ ok: true, data: 'http://192.168.10.7:9000/voucher/a.png' });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        original_url: 'http://192.168.10.7:9000/voucher/original/a.png',
+        display_url: 'http://192.168.10.7:9000/voucher/display/a.jpg',
+      },
+    });
   });
 
   it('maps code !== 200 to an unknown error', async () => {
@@ -151,7 +172,7 @@ describe('uploadVoucher', () => {
     expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '上传失败' } });
   });
 
-  it('treats a missing url as a format error', async () => {
+  it('treats a missing voucher_asset as a format error', async () => {
     fetchMock.mockResolvedValueOnce(backendResponse({ code: 200, message: '成功', data: {} }));
 
     const result = await uploadVoucher(sampleImage());
@@ -161,7 +182,7 @@ describe('uploadVoucher', () => {
 });
 
 describe('submitReview', () => {
-  it('maps camelCase payload to snake_case body and returns the reviewID', async () => {
+  it('maps camelCase payload to the publish-review OpenAPI body and returns the reviewID', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({ code: 200, message: '成功', data: { reviewID: 42 } }),
     );
@@ -174,10 +195,18 @@ describe('submitReview', () => {
       environmentScore: 4,
       serviceScore: 5,
       avgPrice: 25,
-      images: ['http://img/a.png'],
+      imageAssets: [
+        {
+          original_url: 'http://img/original-a.png',
+          display_url: 'http://img/display-a.jpg',
+        },
+      ],
       tagIds: [1, 2],
       dishCategoryIds: [3],
-      voucherUrl: 'http://voucher/b.png',
+      voucherAsset: {
+        original_url: 'http://voucher/original-b.png',
+        display_url: 'http://voucher/display-b.jpg',
+      },
     });
 
     expect(requestUrlAt().pathname).toBe('/api/v1/reviews');
@@ -189,10 +218,18 @@ describe('submitReview', () => {
       environment_score: 4,
       service_score: 5,
       avg_price: 25,
-      images: ['http://img/a.png'],
+      image_assets: [
+        {
+          original_url: 'http://img/original-a.png',
+          display_url: 'http://img/display-a.jpg',
+        },
+      ],
       tag_ids: [1, 2],
-      dish_category_ids: [3],
-      voucher_url: 'http://voucher/b.png',
+      dish_category_ids: ['3'],
+      voucher_asset: {
+        original_url: 'http://voucher/original-b.png',
+        display_url: 'http://voucher/display-b.jpg',
+      },
     });
     expect(result).toEqual({ ok: true, data: '42' });
   });
@@ -205,14 +242,19 @@ describe('submitReview', () => {
     await submitReview({
       shopId: 7,
       content: '内容内容内容内容内容',
-      images: [],
+      tasteScore: 4.5,
+      priceScore: 4.5,
+      environmentScore: 4.5,
+      serviceScore: 4.5,
+      imageAssets: [],
       tagIds: [],
       dishCategoryIds: [],
     });
 
     const body = requestBodyAt();
-    expect(body).not.toHaveProperty('taste_score');
     expect(body).not.toHaveProperty('avg_price');
+    expect(body).not.toHaveProperty('voucher_asset');
+    expect(body).not.toHaveProperty('images');
     expect(body).not.toHaveProperty('voucher_url');
   });
 
@@ -224,7 +266,11 @@ describe('submitReview', () => {
     const result = await submitReview({
       shopId: 7,
       content: '内容内容内容内容内容',
-      images: [],
+      tasteScore: 4.5,
+      priceScore: 4.5,
+      environmentScore: 4.5,
+      serviceScore: 4.5,
+      imageAssets: [],
       tagIds: [],
       dishCategoryIds: [],
     });
@@ -241,7 +287,11 @@ describe('submitReview', () => {
     const result = await submitReview({
       shopId: 7,
       content: '内容内容内容内容内容',
-      images: [],
+      tasteScore: 4.5,
+      priceScore: 4.5,
+      environmentScore: 4.5,
+      serviceScore: 4.5,
+      imageAssets: [],
       tagIds: [],
       dishCategoryIds: [],
     });

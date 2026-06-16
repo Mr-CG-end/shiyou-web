@@ -14,7 +14,11 @@ import {
   uploadReviewImage,
   uploadVoucher,
 } from '@/libs/api/publish-review';
-import type { CreatePendingShopPayload, PublishNamedOption } from '@/libs/api/publish-review';
+import type {
+  CreatePendingShopPayload,
+  PublishNamedOption,
+  PublishUploadedAsset,
+} from '@/libs/api/publish-review';
 import { getStoreDetail } from '@/libs/api/store-detail';
 import { autoCompressImage } from '@/libs/utils/image-compression';
 import type { SearchShopResult } from '@/types/search';
@@ -34,6 +38,7 @@ import {
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   buildPublishLoginReturnTo,
+  PUBLISH_RATING_DIMENSIONS,
   PUBLISH_REVIEW_IMAGE_MAX,
   PUBLISH_REVIEW_IMAGE_MAX_BYTES,
   PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES,
@@ -158,7 +163,7 @@ export function PublishReviewClient({
       ? '/assets/illustrations/publish-review/receipt-redacted-sample.webp'
       : undefined,
   );
-  const [voucherUrl, setVoucherUrl] = useState<string | undefined>();
+  const [voucherAsset, setVoucherAsset] = useState<PublishUploadedAsset | undefined>();
 
   const [tagOptions, setTagOptions] = useState<PublishNamedOption[]>([]);
   const [tagsStatus, setTagsStatus] = useState<PublishOptionsStatus>('loading');
@@ -387,7 +392,12 @@ export function PublishReviewClient({
         tagIds,
         dishCategoryIds,
         perCapita,
-        uploadedImages: images.filter((i) => i.status === 'uploaded').map((i) => i.url),
+        uploadedImages: images
+          .filter(
+            (i): i is PublishReviewImageItem & { asset: PublishUploadedAsset } =>
+              i.status === 'uploaded' && i.asset !== undefined,
+          )
+          .map((i) => i.asset),
         timestamp: Date.now(),
       });
     }, 500);
@@ -429,7 +439,7 @@ export function PublishReviewClient({
     }
     setVoucherStatus('none');
     setVoucherThumbUrl(undefined);
-    setVoucherUrl(undefined);
+    setVoucherAsset(undefined);
     tagExcludeIdsRef.current = [];
   };
 
@@ -509,9 +519,10 @@ export function PublishReviewClient({
         setTagIds(draft.tagIds);
         setDishCategoryIds(draft.dishCategoryIds);
         setPerCapita(draft.perCapita);
-        const restoredImages = draft.uploadedImages.map((url, idx) => ({
+        const restoredImages = draft.uploadedImages.map((asset, idx) => ({
           id: `${idSeed}-img-restored-${idx}`,
-          url,
+          url: asset.display_url,
+          asset,
           status: 'uploaded' as const,
         }));
         updateImages(restoredImages);
@@ -622,7 +633,9 @@ export function PublishReviewClient({
       imageFilesRef.current.delete(id);
       updateImages((prev) =>
         prev.map((item) =>
-          item.id === id ? { ...item, url: result.data, status: 'uploaded' } : item,
+          item.id === id
+            ? { ...item, url: result.data.display_url, asset: result.data, status: 'uploaded' }
+            : item,
         ),
       );
       return;
@@ -745,7 +758,9 @@ export function PublishReviewClient({
       return;
     }
     if (result.ok) {
-      setVoucherUrl(result.data);
+      revokeObjectUrl(previewUrl);
+      setVoucherThumbUrl(result.data.display_url);
+      setVoucherAsset(result.data);
       setVoucherStatus('uploaded');
       return;
     }
@@ -768,7 +783,7 @@ export function PublishReviewClient({
     objectUrlsRef.current.add(previewUrl);
     const token = nextVoucherUploadToken();
     setVoucherThumbUrl(previewUrl);
-    setVoucherUrl(undefined);
+    setVoucherAsset(undefined);
     setVoucherStatus('uploading');
     void runVoucherUpload(file, previewUrl, token);
   };
@@ -788,7 +803,7 @@ export function PublishReviewClient({
     }
     setVoucherStatus('none');
     setVoucherThumbUrl(undefined);
-    setVoucherUrl(undefined);
+    setVoucherAsset(undefined);
   };
 
   const handleVoucherRemove = () => {
@@ -848,7 +863,7 @@ export function PublishReviewClient({
       Toast.show({ icon: 'fail', content: copy.errors.contentRequired });
       return;
     }
-    if (Object.keys(ratings).length === 0) {
+    if (PUBLISH_RATING_DIMENSIONS.some((dim) => typeof ratings[dim] !== 'number')) {
       Toast.show({ icon: 'fail', content: copy.errors.ratingRequired });
       return;
     }
@@ -924,19 +939,39 @@ export function PublishReviewClient({
       shopId = created.data;
     }
 
+    const tasteScore = ratings.taste;
+    const priceScore = ratings.value;
+    const environmentScore = ratings.env;
+    const serviceScore = ratings.service;
+    if (
+      tasteScore === undefined ||
+      priceScore === undefined ||
+      environmentScore === undefined ||
+      serviceScore === undefined
+    ) {
+      setSubmitStatus('idle');
+      Toast.show({ icon: 'fail', content: copy.errors.ratingRequired });
+      return;
+    }
+
     // 可选字段直接传 undefined，由 submitReview 决定是否写入 body。
     const result = await submitReview({
       shopId,
       content,
-      tasteScore: ratings.taste,
-      priceScore: ratings.value,
-      environmentScore: ratings.env,
-      serviceScore: ratings.service,
+      tasteScore,
+      priceScore,
+      environmentScore,
+      serviceScore,
       avgPrice: resolveAvgPrice(),
-      images: images.filter((item) => item.status === 'uploaded').map((item) => item.url),
+      imageAssets: images
+        .filter(
+          (item): item is PublishReviewImageItem & { asset: PublishUploadedAsset } =>
+            item.status === 'uploaded' && item.asset !== undefined,
+        )
+        .map((item) => item.asset),
       tagIds,
       dishCategoryIds,
-      voucherUrl,
+      voucherAsset,
     });
 
     if (result.ok) {

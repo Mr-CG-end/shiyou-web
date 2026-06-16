@@ -68,4 +68,27 @@ describe('PublishMainFormStep', () => {
     expect(html).not.toContain(formCopy.tagsLoadingLabel);
     expect(html).not.toContain(formCopy.categoryLoadingLabel);
   });
+
+  it('shows rating completion and a precise disabled hint when only part of the required ratings are filled', () => {
+    const html = renderMainForm({
+      content: '这家店整体体验不错',
+      ratings: { taste: 4.5 },
+      store: {
+        address: '东区食堂二楼',
+        id: '1',
+        isPending: false,
+        name: '热涛食堂二楼',
+        rating: 4.6,
+        reviewCount: 12,
+        tagsShopType: 1,
+      },
+    });
+
+    expect(html).toContain(formCopy.ratingProgressTemplate(1, 4));
+    expect(html).toContain(
+      appCopy.publishReviewPage.submitBar.disabledHintTemplate([
+        appCopy.publishReviewPage.submitBar.missingRating,
+      ]),
+    );
+  });
 });

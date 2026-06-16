@@ -323,7 +323,7 @@ type PublishMainFormSnapshot = {
 };
 
 /**
- * 主表单是否满足提交前置条件：选了店铺、正文非空、至少一个评分项、可选人均合法、无图片上传中。
+ * 主表单是否满足提交前置条件：选了店铺、正文非空、四项评分完整、可选人均合法、无图片上传中。
  * @param snapshot 主表单当前关键字段的快照。
  * @returns 是否可以触发发布前确认。
  */
@@ -332,7 +332,7 @@ export function isPublishMainFormReady(snapshot: PublishMainFormSnapshot): boole
     Boolean(snapshot.storeId) &&
     snapshot.contentLength >= PUBLISH_REVIEW_CONTENT_MIN &&
     snapshot.contentLength <= PUBLISH_REVIEW_CONTENT_MAX &&
-    snapshot.ratingsCount > 0 &&
+    snapshot.ratingsCount === PUBLISH_RATING_DIMENSIONS.length &&
     snapshot.perCapitaValid &&
     !snapshot.hasUploadingImage
   );

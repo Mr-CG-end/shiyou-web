@@ -43,23 +43,40 @@ function mapNamedOptions(data: unknown): PublishNamedOption[] {
 }
 
 type BackendReviewImageUploadData = {
-  urls?: unknown;
+  image_assets?: unknown;
 };
 
-function extractFirstUrl(data: BackendReviewImageUploadData | null): string | undefined {
-  if (!data || !Array.isArray(data.urls)) {
+export type PublishUploadedAsset = {
+  original_url: string;
+  display_url: string;
+};
+
+function isPublishUploadedAsset(value: unknown): value is PublishUploadedAsset {
+  return (
+    isRecord(value) &&
+    typeof value.original_url === 'string' &&
+    value.original_url.length > 0 &&
+    typeof value.display_url === 'string' &&
+    value.display_url.length > 0
+  );
+}
+
+function extractFirstImageAsset(
+  data: BackendReviewImageUploadData | null,
+): PublishUploadedAsset | undefined {
+  if (!data || !Array.isArray(data.image_assets)) {
     return undefined;
   }
-  return data.urls.find((item): item is string => typeof item === 'string' && item.length > 0);
+  return data.image_assets.find(isPublishUploadedAsset);
 }
 
 /**
  * 上传单张评价图片（multipart/form-data，字段名 images）。
- * 后端转存对象存储后返回可访问 URL；前端只保存该 URL，不在本地保留二进制。
+ * 后端转存对象存储后返回原图/展示图 asset；前端不在本地保留二进制。
  * @param file 用户选中的图片文件。
- * @returns 成功时返回图片访问 URL；失败时返回统一错误信封。
+ * @returns 成功时返回图片 asset；失败时返回统一错误信封。
  */
-export async function uploadReviewImage(file: File): Promise<AuthApiResult<string>> {
+export async function uploadReviewImage(file: File): Promise<AuthApiResult<PublishUploadedAsset>> {
   const formData = new FormData();
   formData.append(REVIEW_IMAGE_UPLOAD_FIELD, file);
 
@@ -74,24 +91,24 @@ export async function uploadReviewImage(file: File): Promise<AuthApiResult<strin
     return { ok: false, error: { code: 'unknown', message: result.data.message } };
   }
 
-  const url = extractFirstUrl(result.data.data);
-  if (!url) {
+  const asset = extractFirstImageAsset(result.data.data);
+  if (!asset) {
     return { ok: false, error: { code: 'unknown', message: '服务返回格式异常，请稍后重试' } };
   }
-  return { ok: true, data: url };
+  return { ok: true, data: asset };
 }
 
 type BackendVoucherUploadData = {
-  url?: unknown;
+  voucher_asset?: unknown;
 };
 
 /**
  * 上传消费凭证（multipart/form-data，字段名 voucher）。
- * 仿 uploadReviewImage：成功取 data.url。
+ * 仿 uploadReviewImage：成功取 data.voucher_asset。
  * @param file 用户选中的凭证图片文件。
- * @returns 成功时返回凭证访问 URL；失败时返回统一错误信封。
+ * @returns 成功时返回凭证 asset；失败时返回统一错误信封。
  */
-export async function uploadVoucher(file: File): Promise<AuthApiResult<string>> {
+export async function uploadVoucher(file: File): Promise<AuthApiResult<PublishUploadedAsset>> {
   const formData = new FormData();
   formData.append(REVIEW_VOUCHER_UPLOAD_FIELD, file);
 
@@ -106,25 +123,25 @@ export async function uploadVoucher(file: File): Promise<AuthApiResult<string>> 
     return { ok: false, error: makeBackendError(result.data.message) };
   }
 
-  const url = result.data.data?.url;
-  if (typeof url !== 'string' || url.length === 0) {
+  const asset = result.data.data?.voucher_asset;
+  if (!isPublishUploadedAsset(asset)) {
     return makeUnknownError();
   }
-  return { ok: true, data: url };
+  return { ok: true, data: asset };
 }
 
 type SubmitReviewPayload = {
   shopId: number;
   content: string;
-  tasteScore?: number;
-  priceScore?: number;
-  environmentScore?: number;
-  serviceScore?: number;
+  tasteScore: number;
+  priceScore: number;
+  environmentScore: number;
+  serviceScore: number;
   avgPrice?: number;
-  images: string[];
+  imageAssets: PublishUploadedAsset[];
   tagIds: number[];
   dishCategoryIds: number[];
-  voucherUrl?: string;
+  voucherAsset?: PublishUploadedAsset;
 };
 
 type BackendSubmitReviewData = {
@@ -134,34 +151,26 @@ type BackendSubmitReviewData = {
 /**
  * 发布评价。区分网络错误 / 业务码非 200（透传 message 供重复/上限弹窗判定）。
  * 成功取 data.reviewID（注意大小写）。
- * @param payload 评价提交字段，已按驼峰命名。
+ * @param payload 评价提交字段，已按驼峰命名；请求体按发布评价 OpenAPI 转为 snake_case。
  * @returns 成功时返回 reviewID 字符串；失败时返回统一错误信封（透传后端 message）。
  */
 export async function submitReview(payload: SubmitReviewPayload): Promise<AuthApiResult<string>> {
   const body: Record<string, unknown> = {
     shop_id: payload.shopId,
     content: payload.content,
-    images: payload.images,
+    taste_score: payload.tasteScore,
+    price_score: payload.priceScore,
+    environment_score: payload.environmentScore,
+    service_score: payload.serviceScore,
+    image_assets: payload.imageAssets,
     tag_ids: payload.tagIds,
-    dish_category_ids: payload.dishCategoryIds,
+    dish_category_ids: payload.dishCategoryIds.map(String),
   };
-  if (payload.tasteScore !== undefined) {
-    body.taste_score = payload.tasteScore;
-  }
-  if (payload.priceScore !== undefined) {
-    body.price_score = payload.priceScore;
-  }
-  if (payload.environmentScore !== undefined) {
-    body.environment_score = payload.environmentScore;
-  }
-  if (payload.serviceScore !== undefined) {
-    body.service_score = payload.serviceScore;
-  }
   if (payload.avgPrice !== undefined) {
     body.avg_price = payload.avgPrice;
   }
-  if (payload.voucherUrl) {
-    body.voucher_url = payload.voucherUrl;
+  if (payload.voucherAsset) {
+    body.voucher_asset = payload.voucherAsset;
   }
 
   const result = await postBackendJson<BackendSubmitReviewData>(REVIEWS_ENDPOINT, body);
