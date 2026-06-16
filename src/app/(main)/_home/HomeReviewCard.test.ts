@@ -4,6 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ReviewFeedItem } from '@/types/home';
 import { HomeReviewCard } from './HomeReviewCard';
 
+vi.mock('antd-mobile', () => ({
+  Toast: {
+    show: vi.fn(),
+  },
+}));
+
 vi.mock('./useReviewInteractionGuard', () => ({
   useReviewInteractionGuard: () => ({
     notifyLoginRequired: (action: () => void) => {

@@ -64,9 +64,7 @@ export function HomeReviewCard(props: {
   };
 
   const handleComment = () => {
-    notifyLoginRequired(() => {
-      router.push(`/review/${item.id}#comments`);
-    });
+    router.push(`/review/${item.id}#comments`);
   };
 
   return (
