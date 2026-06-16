@@ -1035,7 +1035,7 @@ export const appCopy = {
         { value: 1, label: '食堂档口' },
         { value: 2, label: '校内店铺' },
         { value: 3, label: '校外店铺' },
-        { value: 4, label: '外卖等等' },
+        { value: 4, label: '外卖' },
       ] as const,
       universityLabel: '所属学校',
       universityPlaceholder: '请选择学校',

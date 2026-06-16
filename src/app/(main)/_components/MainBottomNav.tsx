@@ -50,7 +50,7 @@ export function MainBottomNav({ isAuthenticated, unreadCount }: MainBottomNavPro
       aria-label={appCopy.mainNav.ariaLabel}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md"
     >
-      <div className="pointer-events-auto border-t border-sy-border bg-sy-bg-card pb-[env(safe-area-inset-bottom)]">
+      <div className="pointer-events-auto border-t border-sy-border bg-sy-bg-card pb-[max(env(safe-area-inset-bottom),12px)]">
         <ul className="grid h-16 grid-cols-5 items-center">
           {TAB_ITEMS.map((item) => {
             const active = isTabActive(pathname, item);

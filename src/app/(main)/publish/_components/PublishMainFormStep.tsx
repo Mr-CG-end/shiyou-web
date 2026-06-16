@@ -264,7 +264,7 @@ function VoucherEntryCard({
   );
 }
 
-type PublishMainFormStepProps = {
+export type PublishMainFormStepProps = {
   store?: PublishSelectedStore;
   isPendingStore: boolean;
   content: string;

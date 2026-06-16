@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getSchools } from '@/libs/api/publish-review';
@@ -185,27 +186,29 @@ export function PublishPendingStoreStep({
 
       <section className="mx-4 flex flex-col gap-4 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
         <FieldGroup error={errors.storeKind} label={pendingCopy.storeKindLabel}>
-          <div className="grid grid-cols-2 gap-2">
-            {pendingCopy.storeKindOptions.map((option) => {
-              const active = draft.storeKind === option.value;
-              return (
-                <button
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? 'h-10 rounded-sy-full bg-sy-primary text-[13px] font-medium text-sy-primary-foreground shadow-sy-sm'
-                      : 'h-10 rounded-sy-full bg-sy-bg text-[13px] text-sy-text-secondary ring-1 ring-sy-border'
-                  }
-                  key={option.value}
-                  onClick={() => {
-                    handleStoreKindChange(option.value);
-                  }}
-                  type="button"
-                >
-                  {option.label}
-                </button>
-              );
-            })}
+          <div className="hide-scrollbar -mx-1 overflow-x-auto px-1">
+            <div className="flex w-max gap-3 pt-1 pb-1">
+              {pendingCopy.storeKindOptions.map((option) => {
+                const active = draft.storeKind === option.value;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className={
+                      active
+                        ? 'flex h-10 items-center justify-center rounded-sy-md bg-sy-primary-light/40 px-5 text-[14px] font-medium text-sy-primary ring-1 ring-sy-primary transition-all active:scale-95'
+                        : 'active:bg-sy-bg-card-hover flex h-10 items-center justify-center rounded-sy-md bg-sy-bg px-5 text-[14px] text-sy-text-secondary ring-1 ring-sy-border transition-all'
+                    }
+                    key={option.value}
+                    onClick={() => {
+                      handleStoreKindChange(option.value);
+                    }}
+                    type="button"
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </FieldGroup>
 
@@ -213,7 +216,7 @@ export function PublishPendingStoreStep({
           <FieldGroup error={errors.schoolName} label={pendingCopy.universityLabel}>
             {schools.status === 'error' ? (
               <button
-                className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-left text-[14px] text-sy-error outline-none"
+                className="flex h-11 w-full items-center rounded-sy-md border border-sy-error/50 bg-sy-error/5 px-3.5 text-left text-[15px] text-sy-error transition-colors outline-none active:bg-sy-error/10"
                 onClick={() => {
                   setSchoolsRetryToken((token) => token + 1);
                 }}
@@ -222,34 +225,39 @@ export function PublishPendingStoreStep({
                 {pendingCopy.universityErrorHint}
               </button>
             ) : (
-              <select
-                className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary disabled:opacity-60"
-                disabled={schools.status !== 'success'}
-                onChange={(event) => {
-                  handleSchoolChange(event.target.value);
-                }}
-                value={draft.schoolId === undefined ? '' : String(draft.schoolId)}
-              >
-                <option value="">
+              <div className="relative">
+                <select
+                  className="h-11 w-full appearance-none rounded-sy-md border border-sy-border bg-sy-bg-card pr-10 pl-3.5 text-[15px] text-sy-text transition-shadow outline-none focus:border-sy-primary focus:ring-2 focus:ring-sy-primary/20 disabled:opacity-60"
+                  disabled={schools.status !== 'success'}
+                  onChange={(event) => {
+                    handleSchoolChange(event.target.value);
+                  }}
+                  value={draft.schoolId === undefined ? '' : String(draft.schoolId)}
+                >
+                  <option value="">
+                    {schools.status === 'success'
+                      ? pendingCopy.universityPlaceholder
+                      : pendingCopy.universityLoadingPlaceholder}
+                  </option>
                   {schools.status === 'success'
-                    ? pendingCopy.universityPlaceholder
-                    : pendingCopy.universityLoadingPlaceholder}
-                </option>
-                {schools.status === 'success'
-                  ? schools.schools.map((school) => (
-                      <option key={school.id} value={String(school.id)}>
-                        {school.name}
-                      </option>
-                    ))
-                  : null}
-              </select>
+                    ? schools.schools.map((school) => (
+                        <option key={school.id} value={String(school.id)}>
+                          {school.name}
+                        </option>
+                      ))
+                    : null}
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sy-text-secondary">
+                  <ChevronDown className="h-4 w-4 opacity-60" />
+                </div>
+              </div>
             )}
           </FieldGroup>
         ) : null}
 
         <FieldGroup error={errors.name} label={pendingCopy.nameLabel}>
           <input
-            className="h-10 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3 text-[14px] text-sy-text outline-none focus:border-sy-primary"
+            className="h-11 w-full rounded-sy-md border border-sy-border bg-sy-bg-card px-3.5 text-[15px] text-sy-text transition-shadow outline-none focus:border-sy-primary focus:ring-2 focus:ring-sy-primary/20"
             maxLength={PUBLISH_PENDING_STORE_NAME_MAX}
             onChange={(event) => {
               onChange({ ...draft, name: event.target.value });
@@ -272,8 +280,8 @@ export function PublishPendingStoreStep({
                     aria-pressed={active}
                     className={
                       active
-                        ? 'rounded-sy-full bg-sy-primary px-3 py-1 text-[12px] font-medium text-sy-primary-foreground'
-                        : 'rounded-sy-full bg-sy-bg px-3 py-1 text-[12px] text-sy-text-secondary ring-1 ring-sy-border'
+                        ? 'rounded-sy-full bg-sy-primary px-3.5 py-1.5 text-[13px] font-medium text-sy-primary-foreground shadow-sy-sm transition-transform active:scale-95'
+                        : 'active:bg-sy-bg-card-hover rounded-sy-full bg-sy-bg px-3.5 py-1.5 text-[13px] text-sy-text-secondary ring-1 ring-sy-border transition-colors'
                     }
                     onClick={() => {
                       toggleCategory(category);
@@ -328,7 +336,7 @@ export function PublishPendingStoreStep({
 
         <FieldGroup error={errors.locationNote} label={pendingCopy.locationLabel}>
           <textarea
-            className="min-h-16 w-full resize-none rounded-sy-md border border-sy-border bg-sy-bg-card px-3 py-2 text-[14px] leading-6 text-sy-text outline-none focus:border-sy-primary"
+            className="min-h-20 w-full resize-none rounded-sy-md border border-sy-border bg-sy-bg-card px-3.5 py-3 text-[15px] leading-relaxed text-sy-text transition-shadow outline-none focus:border-sy-primary focus:ring-2 focus:ring-sy-primary/20"
             maxLength={80}
             onChange={(event) => {
               onChange({ ...draft, locationNote: event.target.value });
