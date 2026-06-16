@@ -11,6 +11,7 @@ import { PublishStepHeader } from './PublishStepHeader';
 import { PublishStoreCard } from './PublishStoreCard';
 
 const copy = appCopy.publishReviewPage;
+const NEARBY_SHOPS_PAGE_SIZE = 5;
 
 type PublishStoreSearchStepProps = {
   keyword: string;
@@ -103,6 +104,42 @@ function PublishStoreSearchEmptyInline({ onCreate }: { onCreate: () => void }) {
   );
 }
 
+function PublishStoreSearchNearbySkeleton() {
+  return (
+    <div
+      aria-label={copy.storeSearch.nearbyLoadingLabel}
+      className="flex flex-col gap-2"
+      role="status"
+    >
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div
+          className="rounded-sy-lg bg-sy-bg-card p-3 shadow-sy-sm ring-1 ring-sy-border"
+          key={`nearby-skeleton-${index}`}
+        >
+          <div className="h-4 w-32 animate-pulse rounded-sy-full bg-sy-primary-light" />
+          <div className="mt-2 h-3 w-48 animate-pulse rounded-sy-full bg-sy-bg" />
+          <div className="mt-2 h-3 w-40 animate-pulse rounded-sy-full bg-sy-bg" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PublishStoreSearchNearbyMessage({
+  description,
+  title,
+}: {
+  description: string;
+  title: string;
+}) {
+  return (
+    <div className="rounded-sy-lg bg-sy-bg-card p-4 text-center shadow-sy-sm ring-1 ring-sy-border">
+      <h3 className="text-[14px] font-semibold text-sy-text">{title}</h3>
+      <p className="mt-1 text-[12px] leading-5 text-sy-text-secondary">{description}</p>
+    </div>
+  );
+}
+
 export function PublishStoreSearchStep({
   keyword,
   searchKeyword,
@@ -117,6 +154,7 @@ export function PublishStoreSearchStep({
 }: PublishStoreSearchStepProps) {
   const inputId = useId();
   const [search, setSearch] = useState<SearchState>({ status: 'idle' });
+  const [nearby, setNearby] = useState<SearchState>({ status: 'idle' });
   // 「重新搜索」用：递增后触发 effect 重跑。
   const [retryToken, setRetryToken] = useState(0);
   const trimmedKeyword = searchKeyword.trim();
@@ -160,7 +198,47 @@ export function PublishStoreSearchStep({
     };
   }, [isSchoolReady, retryToken, schoolId, scope, trimmedKeyword]);
 
+  useEffect(() => {
+    if (showResultsSection) {
+      setNearby({ status: 'idle' });
+      return noopCleanup;
+    }
+    if (!isSchoolReady) {
+      return noopCleanup;
+    }
+    if (!schoolId) {
+      setNearby({ status: 'error' });
+      return noopCleanup;
+    }
+
+    let active = true;
+    setNearby({ status: 'loading' });
+    const shopScope = scopeToShopScope(scope);
+    void (async () => {
+      const result = await getSearchResults({
+        keyword: '',
+        schoolId,
+        tab: 'shop',
+        pageSize: NEARBY_SHOPS_PAGE_SIZE,
+        ...(shopScope ? { shopScope } : {}),
+      });
+      if (!active) {
+        return;
+      }
+      if (result.ok && result.data.tab === 'shop') {
+        setNearby({ status: 'success', shops: result.data.shops });
+        return;
+      }
+      setNearby({ status: 'error' });
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isSchoolReady, schoolId, scope, showResultsSection]);
+
   const results = search.status === 'success' ? search.shops : [];
+  const nearbyShops = nearby.status === 'success' ? nearby.shops : [];
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg">
@@ -230,12 +308,6 @@ export function PublishStoreSearchStep({
         </ul>
       </div>
 
-      {showResultsSection ? null : (
-        <div className="mt-3 px-4">
-          <PublishStoreSearchNotFoundCard onCreate={onCreatePending} />
-        </div>
-      )}
-
       <div className="mt-4 flex flex-1 flex-col gap-4 px-4 pb-8">
         {showResultsSection ? (
           <section>
@@ -290,7 +362,46 @@ export function PublishStoreSearchStep({
               <PublishStoreSearchEmptyInline onCreate={onCreatePending} />
             ) : null}
           </section>
-        ) : null}
+        ) : (
+          <section className="flex flex-col gap-3">
+            <div>
+              <h2 className="text-[14px] font-semibold text-sy-text">
+                {copy.storeSearch.nearbySectionTitle}
+              </h2>
+              <p className="mt-0.5 text-[12px] text-sy-text-secondary">
+                {copy.storeSearch.nearbySectionDescription}
+              </p>
+            </div>
+
+            {nearby.status === 'loading' ? <PublishStoreSearchNearbySkeleton /> : null}
+
+            {nearby.status === 'error' ? (
+              <PublishStoreSearchNearbyMessage
+                description={copy.storeSearch.nearbyErrorDescription}
+                title={copy.storeSearch.nearbyErrorTitle}
+              />
+            ) : null}
+
+            {nearby.status === 'success' && nearbyShops.length > 0 ? (
+              <ul className="flex flex-col gap-2">
+                {nearbyShops.map((store) => (
+                  <li key={store.id}>
+                    <PublishStoreCard onSelect={onSelectStore} store={store} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {nearby.status === 'success' && nearbyShops.length === 0 ? (
+              <PublishStoreSearchNearbyMessage
+                description={copy.storeSearch.nearbyEmptyDescription}
+                title={copy.storeSearch.nearbyEmptyTitle}
+              />
+            ) : null}
+
+            <PublishStoreSearchNotFoundCard onCreate={onCreatePending} />
+          </section>
+        )}
       </div>
     </div>
   );

@@ -342,6 +342,43 @@ describe('search API adapter', () => {
     ]);
   });
 
+  it('allows empty keyword shop requests for school-based nearby shops', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          keyword: '',
+          shop_tab: {
+            list: [],
+            total: 0,
+            page: 1,
+            size: 5,
+            total_page: 0,
+          },
+        },
+      }),
+    );
+
+    const result = await getSearchResults({
+      keyword: '',
+      schoolId: 4,
+      shopScope: 2,
+      tab: 'shop',
+      pageSize: 5,
+    });
+
+    expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
+      keyword: '',
+      tab: 'shop',
+      page: '1',
+      size: '5',
+      schoolId: '4',
+      shopScope: '2',
+    });
+    expect(result.ok).toBe(true);
+  });
+
   it('maps a null shop avg_price to an empty price string', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
