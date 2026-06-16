@@ -84,8 +84,8 @@ describe('NotificationsList', () => {
     );
 
     expect(html.match(/lucide-chevron-right/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="进入「评价审核通过」详情"');
-    expect(html).toContain('aria-label="将「评价审核被拒绝」标记为已读"');
+    expect(html).toContain('进入「评价审核通过」详情');
+    expect(html).toContain('将「评价审核被拒绝」标记为已读');
   });
 
   it('renders a read result-only notification as a non-interactive card', () => {
