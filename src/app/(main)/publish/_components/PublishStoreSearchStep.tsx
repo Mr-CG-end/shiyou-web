@@ -364,6 +364,8 @@ export function PublishStoreSearchStep({
           </section>
         ) : (
           <section className="flex flex-col gap-3">
+            <PublishStoreSearchNotFoundCard onCreate={onCreatePending} />
+
             <div>
               <h2 className="text-[14px] font-semibold text-sy-text">
                 {copy.storeSearch.nearbySectionTitle}
@@ -398,8 +400,6 @@ export function PublishStoreSearchStep({
                 title={copy.storeSearch.nearbyEmptyTitle}
               />
             ) : null}
-
-            <PublishStoreSearchNotFoundCard onCreate={onCreatePending} />
           </section>
         )}
       </div>
