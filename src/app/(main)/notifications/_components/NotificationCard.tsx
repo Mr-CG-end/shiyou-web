@@ -53,10 +53,7 @@ export function NotificationCard({ notification, onClick }: Props) {
 
   if (!interactive) {
     return (
-      <div
-        aria-label={ariaLabel}
-        className="relative flex items-center gap-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm"
-      >
+      <div className="relative flex items-center gap-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
         {content}
       </div>
     );
@@ -64,7 +61,6 @@ export function NotificationCard({ notification, onClick }: Props) {
 
   return (
     <button
-      aria-label={ariaLabel}
       className="relative flex w-full items-center gap-3 rounded-sy-lg bg-sy-bg-card p-4 text-left shadow-sy-sm transition-colors hover:bg-sy-bg focus-visible:ring-2 focus-visible:ring-sy-primary focus-visible:outline-none"
       onClick={() => {
         onClick(notification);
@@ -72,6 +68,7 @@ export function NotificationCard({ notification, onClick }: Props) {
       type="button"
     >
       {content}
+      <span className="sr-only">{ariaLabel}</span>
     </button>
   );
 }
