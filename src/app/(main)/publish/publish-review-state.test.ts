@@ -101,13 +101,17 @@ describe('buildPublishLoginReturnTo', () => {
 });
 
 describe('validatePublishContent', () => {
-  it('flags content that is too short', () => {
-    expect(validatePublishContent('短').ok).toBe(false);
-    const result = validatePublishContent('1234');
+  it('flags empty content as too short', () => {
+    const result = validatePublishContent('');
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.reason).toBe('too_short');
     }
+  });
+
+  it('accepts short non-empty content', () => {
+    expect(validatePublishContent('短').ok).toBe(true);
+    expect(validatePublishContent('1234').ok).toBe(true);
   });
 
   it('accepts content within the allowed range', () => {
@@ -156,11 +160,11 @@ describe('validatePublishPerCapita', () => {
 });
 
 describe('isPublishMainFormReady', () => {
-  it('requires a store id, sufficient content, at least one rating, valid per-capita, and no uploading image', () => {
+  it('requires a store id, non-empty content, at least one rating, valid per-capita, and no uploading image', () => {
     expect(
       isPublishMainFormReady({
         storeId: 'shop-1',
-        contentLength: 20,
+        contentLength: 1,
         ratingsCount: 1,
         perCapitaValid: true,
         hasUploadingImage: false,
@@ -171,13 +175,13 @@ describe('isPublishMainFormReady', () => {
   it('blocks when missing store, content too short, no rating, per-capita invalid, or an image is uploading', () => {
     const base = {
       storeId: 'shop-1',
-      contentLength: 20,
+      contentLength: 1,
       ratingsCount: 1,
       perCapitaValid: true,
       hasUploadingImage: false,
     };
     expect(isPublishMainFormReady({ ...base, storeId: undefined })).toBe(false);
-    expect(isPublishMainFormReady({ ...base, contentLength: 5 })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, contentLength: 0 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, contentLength: PUBLISH_REVIEW_CONTENT_MAX + 1 })).toBe(
       false,
     );

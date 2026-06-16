@@ -845,7 +845,7 @@ export function PublishReviewClient({
     }
     const c = validatePublishContent(content);
     if (!c.ok) {
-      Toast.show({ icon: 'fail', content: copy.errors.contentTooShort });
+      Toast.show({ icon: 'fail', content: copy.errors.contentRequired });
       return;
     }
     if (Object.keys(ratings).length === 0) {

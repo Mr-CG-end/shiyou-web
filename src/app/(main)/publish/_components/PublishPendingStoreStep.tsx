@@ -1,5 +1,6 @@
 'use client';
 
+import { Picker } from 'antd-mobile';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { appCopy } from '@/content/copy';
@@ -79,6 +80,7 @@ export function PublishPendingStoreStep({
   const [errors, setErrors] = useState<Errors>({});
   const [schools, setSchools] = useState<SchoolsState>({ status: 'idle' });
   const [schoolsRetryToken, setSchoolsRetryToken] = useState(0);
+  const [pickerVisible, setPickerVisible] = useState(false);
   const titleId = useId();
 
   const isCampus = draft.storeKind !== undefined && storeKindToScope(draft.storeKind) === 'in';
@@ -192,7 +194,7 @@ export function PublishPendingStoreStep({
         </h1>
       </section>
 
-      <section className="mx-4 flex flex-col gap-4 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
+      <section className="mx-4 flex flex-col gap-4 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm ring-1 ring-sy-border/40">
         <FieldGroup asLabel={false} error={errors.storeKind} label={pendingCopy.storeKindLabel}>
           <div className="hide-scrollbar -mx-1 overflow-x-auto px-1">
             <div className="flex w-max gap-3 pt-1 pb-1">
@@ -204,7 +206,7 @@ export function PublishPendingStoreStep({
                     className={
                       active
                         ? 'flex h-10 items-center justify-center rounded-sy-md bg-sy-primary-light/40 px-5 text-[14px] font-medium text-sy-primary ring-1 ring-sy-primary transition-all active:scale-95'
-                        : 'active:bg-sy-bg-card-hover flex h-10 items-center justify-center rounded-sy-md bg-sy-bg px-5 text-[14px] text-sy-text-secondary ring-1 ring-sy-border transition-all'
+                        : 'flex h-10 items-center justify-center rounded-sy-md bg-sy-bg px-5 text-[14px] text-sy-text-secondary ring-1 ring-sy-border transition-all active:bg-sy-primary-light/20'
                     }
                     key={option.value}
                     onClick={() => {
@@ -234,30 +236,49 @@ export function PublishPendingStoreStep({
               </button>
             ) : (
               <div className="relative">
-                <select
-                  className="h-11 w-full appearance-none rounded-sy-md border border-sy-border bg-sy-bg-card pr-10 pl-3.5 text-[15px] text-sy-text transition-shadow outline-none focus:border-sy-primary focus:ring-2 focus:ring-sy-primary/20 disabled:opacity-60"
-                  disabled={schools.status !== 'success'}
-                  onChange={(event) => {
-                    handleSchoolChange(event.target.value);
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (schools.status === 'success') {
+                      setPickerVisible(true);
+                    }
                   }}
-                  value={draft.schoolId === undefined ? '' : String(draft.schoolId)}
+                  disabled={schools.status !== 'success'}
+                  className="flex h-11 w-full items-center justify-between rounded-sy-md border border-sy-border bg-sy-bg-card px-3.5 text-[15px] text-sy-text transition-all outline-none focus-within:border-sy-primary focus-within:ring-2 focus-within:ring-sy-primary/20 active:bg-sy-primary-light/10 disabled:opacity-60"
                 >
-                  <option value="">
-                    {schools.status === 'success'
-                      ? pendingCopy.universityPlaceholder
-                      : pendingCopy.universityLoadingPlaceholder}
-                  </option>
-                  {schools.status === 'success'
-                    ? schools.schools.map((school) => (
-                        <option key={school.id} value={String(school.id)}>
-                          {school.name}
-                        </option>
-                      ))
-                    : null}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sy-text-secondary">
-                  <ChevronDown className="h-4 w-4 opacity-60" />
-                </div>
+                  <span className={draft.schoolName ? 'text-sy-text' : 'text-sy-text-placeholder'}>
+                    {draft.schoolName ??
+                      (schools.status === 'success'
+                        ? pendingCopy.universityPlaceholder
+                        : pendingCopy.universityLoadingPlaceholder)}
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-sy-text-secondary opacity-60" />
+                </button>
+                <Picker
+                  columns={[
+                    schools.status === 'success'
+                      ? schools.schools.map((school) => ({
+                          label: school.name,
+                          value: String(school.id),
+                        }))
+                      : [],
+                  ]}
+                  visible={pickerVisible}
+                  onClose={() => {
+                    setPickerVisible(false);
+                  }}
+                  value={draft.schoolId === undefined ? [] : [String(draft.schoolId)]}
+                  onConfirm={(val) => {
+                    const [selectedVal] = val;
+                    if (selectedVal !== null && selectedVal !== undefined) {
+                      handleSchoolChange(String(selectedVal));
+                    }
+                    setPickerVisible(false);
+                  }}
+                  title={pendingCopy.universityPlaceholder}
+                  cancelText={pendingCopy.cancelAction}
+                  confirmText={pendingCopy.confirmAction}
+                />
               </div>
             )}
           </FieldGroup>
@@ -289,7 +310,7 @@ export function PublishPendingStoreStep({
                     className={
                       active
                         ? 'rounded-sy-full bg-sy-primary px-3.5 py-1.5 text-[13px] font-medium text-sy-primary-foreground shadow-sy-sm transition-transform active:scale-95'
-                        : 'active:bg-sy-bg-card-hover rounded-sy-full bg-sy-bg px-3.5 py-1.5 text-[13px] text-sy-text-secondary ring-1 ring-sy-border transition-colors'
+                        : 'rounded-sy-full bg-sy-bg px-3.5 py-1.5 text-[13px] text-sy-text-secondary ring-1 ring-sy-border transition-colors active:bg-sy-primary-light/20'
                     }
                     onClick={() => {
                       toggleCategory(category);

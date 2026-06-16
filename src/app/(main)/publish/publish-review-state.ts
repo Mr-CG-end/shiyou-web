@@ -190,8 +190,8 @@ export function storeDetailToPublishSelectedStore(
   return selectedStore;
 }
 
-// 后端实测正文下限为 20 字（少于 20 会 400 'Content min'）；前端与之对齐。
-export const PUBLISH_REVIEW_CONTENT_MIN = 20;
+// 正文仍需填写，但不再要求达到固定字数。
+export const PUBLISH_REVIEW_CONTENT_MIN = 1;
 export const PUBLISH_REVIEW_CONTENT_MAX = 500;
 export const PUBLISH_REVIEW_IMAGE_MAX = 9;
 export const PUBLISH_REVIEW_TAG_MAX = 5;
@@ -323,7 +323,7 @@ type PublishMainFormSnapshot = {
 };
 
 /**
- * 主表单是否满足提交前置条件：选了店铺、正文足够长、至少一个评分项、可选人均合法、无图片上传中。
+ * 主表单是否满足提交前置条件：选了店铺、正文非空、至少一个评分项、可选人均合法、无图片上传中。
  * @param snapshot 主表单当前关键字段的快照。
  * @returns 是否可以触发发布前确认。
  */

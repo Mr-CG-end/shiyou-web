@@ -3,10 +3,17 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { appCopy } from '@/content/copy';
+import type { PublishStoreKind } from '../publish-review-state';
 import { PublishPendingStoreStep } from './PublishPendingStoreStep';
 
 vi.mock('antd-mobile', () => ({
   NavBar: ({ children }: { children: ReactNode }) => createElement('header', null, children),
+  Picker: ({ visible, title }: { visible: boolean; title?: string }) => {
+    if (!visible) {
+      return null;
+    }
+    return createElement('div', { 'data-testid': 'mock-picker', 'data-title': title });
+  },
 }));
 
 vi.mock('@/libs/api/publish-review', () => ({
@@ -21,7 +28,7 @@ vi.mock('next/navigation', () => ({
 
 const pendingCopy = appCopy.publishReviewPage.pendingStore;
 
-function renderPendingStoreStep() {
+function renderPendingStoreStep(storeKind?: PublishStoreKind) {
   return renderToStaticMarkup(
     createElement(PublishPendingStoreStep, {
       draft: {
@@ -29,6 +36,7 @@ function renderPendingStoreStep() {
         categories: [],
         locationNote: '',
         name: '',
+        storeKind,
       },
       onBack: vi.fn(),
       onChange: vi.fn(),
@@ -56,5 +64,17 @@ describe('PublishPendingStoreStep', () => {
 
     expect(storeKindField).not.toContain('</label>');
     expect(categoryField).not.toContain('</label>');
+  });
+
+  it('renders styled trigger button and no native select for campus stores', () => {
+    const html = renderPendingStoreStep(1); // 1 = Canteen Stall (campus store type)
+
+    // Verify native select element is absent
+    expect(html).not.toContain('<select');
+    expect(html).not.toContain('</select>');
+
+    // Verify trigger button with loading placeholder label exists
+    expect(html).toContain('button');
+    expect(html).toContain(pendingCopy.universityLoadingPlaceholder);
   });
 });
