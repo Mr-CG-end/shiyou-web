@@ -36,7 +36,8 @@ function LoginPageInner() {
       try {
         session = getSession() ?? (await restoreSession());
       } catch {
-        }
+        // Restore failures mean the visitor should continue to the login form.
+      }
 
       // 已登录访客跳转到目标页；导航受 ignored 守卫，避免重复跳转。
       if (session !== null) {
