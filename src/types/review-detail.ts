@@ -28,6 +28,7 @@ export type ReviewDetailData = {
   id: string;
   viewerRole?: ReviewViewerRole;
   interactionState?: ReviewInteractionState;
+  verifiedStatus: number;
   store: {
     id: string;
     name: string;

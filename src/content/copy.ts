@@ -839,6 +839,27 @@ export const appCopy = {
   },
   reviewDetailPage: {
     navTitle: '评价详情',
+    reuploadBanner: {
+      warningText: '评价未通过/需重新上传',
+      editContentButton: '修改内容',
+      reuploadVoucherButton: '重新上传凭证',
+    },
+    editPopup: {
+      title: '修改评价内容',
+      placeholder: '请输入修改后的评价内容...',
+      cancelButton: '取消',
+      submitButton: '确认修改',
+      validationTooShort: (min: number) => `评价内容最少需要 ${min} 个字`,
+      validationTooLong: (max: number) => `评价内容最多 ${max} 个字`,
+    },
+    reuploadToasts: {
+      uploadingVoucher: '正在上传凭证...',
+      voucherUploaded: '凭证已重新上传',
+      updatingContent: '正在修改内容...',
+      contentUpdated: '内容已修改',
+      uploadFailed: '上传凭证失败，请重试',
+      updateFailed: '修改失败，请重试',
+    },
     backLabel: '返回',
     shareLabel: '分享',
     moreActionsLabel: '更多操作',

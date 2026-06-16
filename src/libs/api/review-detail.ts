@@ -7,7 +7,7 @@ import type {
   ReviewInteractionState,
 } from '@/types/review-detail';
 import { normalizeBackendAvatarUrl } from './avatar';
-import { getBackendJson, postBackendJson, deleteBackendJson } from './client';
+import { getBackendJson, postBackendJson, deleteBackendJson, putBackendJson } from './client';
 
 const REVIEW_DETAIL_ENDPOINT = '/api/v1/reviews';
 
@@ -298,6 +298,7 @@ function mapBackendReviewDetail(detail: BackendReviewDetail): ReviewDetailData {
   return {
     id: String(detail.id),
     interactionState: mapInteractionState(detail.user_reaction),
+    verifiedStatus: detail.verified_status,
     store: {
       id: String(detail.shop.id),
       name: detail.shop.name,
@@ -594,6 +595,39 @@ export async function deleteReview(reviewId: string): Promise<AuthApiResult<void
   const endpoint = `${REVIEW_DETAIL_ENDPOINT}/${encodeURIComponent(reviewId)}`;
   const result = await deleteBackendJson<never>(endpoint);
 
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+
+  return { ok: true, data: undefined };
+}
+
+export type ReviewUpdatePayload = {
+  content?: string;
+  voucherUrl?: string;
+  images?: string[];
+};
+
+export async function updateReview(
+  id: string,
+  payload: ReviewUpdatePayload,
+): Promise<AuthApiResult<void>> {
+  const endpoint = `${REVIEW_DETAIL_ENDPOINT}/${encodeURIComponent(id)}`;
+  const body: Record<string, unknown> = {};
+  if (payload.content !== undefined) {
+    body.content = payload.content;
+  }
+  if (payload.voucherUrl !== undefined) {
+    body.voucher_url = payload.voucherUrl;
+  }
+  if (payload.images !== undefined) {
+    body.images = payload.images;
+  }
+
+  const result = await putBackendJson<never>(endpoint, body);
   if (!result.ok) {
     return { ok: false, error: result.error };
   }

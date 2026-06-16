@@ -1,21 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBackendJson, postBackendJson } from './client';
+import { getBackendJson, postBackendJson, putBackendJson } from './client';
 import {
   getReviewComments,
   getReviewDetail,
   publishComment,
   publishReply,
   voteReview,
+  updateReview,
 } from './review-detail';
 
 vi.mock('./client', () => ({
   deleteBackendJson: vi.fn(),
   getBackendJson: vi.fn(),
   postBackendJson: vi.fn(),
+  putBackendJson: vi.fn(),
 }));
 
 const getBackendJsonMock = vi.mocked(getBackendJson);
 const postBackendJsonMock = vi.mocked(postBackendJson);
+const putBackendJsonMock = vi.mocked(putBackendJson);
 
 function makeDetailPayload(overrides: Record<string, unknown> = {}) {
   return {
@@ -69,6 +72,7 @@ function makeDetailPayload(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   getBackendJsonMock.mockReset();
   postBackendJsonMock.mockReset();
+  putBackendJsonMock.mockReset();
 });
 
 describe('getReviewDetail', () => {
@@ -83,6 +87,7 @@ describe('getReviewDetail', () => {
       data: {
         id: '1',
         interactionState: 'none',
+        verifiedStatus: 2,
         store: {
           id: '1',
           name: '学苑食堂一楼',
@@ -555,6 +560,40 @@ describe('publishComment / publishReply', () => {
     });
     expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/review-comment/1/reply', {
       content: '接口联调验证回复发布',
+    });
+  });
+});
+
+describe('updateReview', () => {
+  it('sends PUT request to update content and returns void result on success', async () => {
+    putBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: null },
+    });
+
+    await expect(updateReview('1', { content: '新修改的评价内容' })).resolves.toEqual({
+      ok: true,
+      data: undefined,
+    });
+
+    expect(putBackendJsonMock).toHaveBeenCalledWith('/api/v1/reviews/1', {
+      content: '新修改的评价内容',
+    });
+  });
+
+  it('sends PUT request to update voucherUrl and returns void result on success', async () => {
+    putBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: null },
+    });
+
+    await expect(updateReview('1', { voucherUrl: 'http://voucher/url.png' })).resolves.toEqual({
+      ok: true,
+      data: undefined,
+    });
+
+    expect(putBackendJsonMock).toHaveBeenCalledWith('/api/v1/reviews/1', {
+      voucher_url: 'http://voucher/url.png',
     });
   });
 });
