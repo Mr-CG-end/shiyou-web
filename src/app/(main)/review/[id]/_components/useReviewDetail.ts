@@ -28,6 +28,7 @@ import type {
 } from '@/types/review-detail';
 import { isReviewViewerReady, resolveReviewDetailViewerContext } from '../review-detail-auth';
 import type { ReplyTarget } from './CommentsSection';
+import { updateCommentLike } from './review-comment-state';
 import { useVoucherUpload } from './useVoucherUpload';
 
 export type ReviewDetailStatus = 'normal' | 'loading' | 'empty' | 'error';
@@ -60,28 +61,6 @@ type LoadedReviewState =
   | {
       status: 'empty' | 'error';
     };
-
-function updateCommentLike(comments: ReviewComment[], commentId: string): ReviewComment[] {
-  return comments.map((comment) => {
-    if (comment.id === commentId) {
-      const isLiked = comment.isLiked ?? false;
-      return {
-        ...comment,
-        isLiked: !isLiked,
-        likes: Math.max(0, comment.likes + (isLiked ? -1 : 1)),
-      };
-    }
-
-    if (comment.replies) {
-      return {
-        ...comment,
-        replies: updateCommentLike(comment.replies, commentId),
-      };
-    }
-
-    return comment;
-  });
-}
 
 function appendReply(
   comments: ReviewComment[],
@@ -442,7 +421,17 @@ export function useReviewDetail({
 
     const result = await toggleCommentLike(commentId);
 
-    if (!result.ok) {
+    if (result.ok) {
+      setData((current) => {
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          comments: updateCommentLike(current.comments, commentId, result.data),
+        };
+      });
+    } else {
       setData((current) => {
         if (!current) {
           return current;
