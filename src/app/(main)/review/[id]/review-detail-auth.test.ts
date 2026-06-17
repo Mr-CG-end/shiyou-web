@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AuthSession } from '@/types/auth';
 import {
   getReviewDetailCurrentUserId,
+  hasReviewDetailUserScopedSession,
   isReviewViewerReady,
   resolveReviewDetailViewerContext,
 } from './review-detail-auth';
@@ -82,5 +83,48 @@ describe('isReviewViewerReady', () => {
 
   it('waits when a logged-in session has no cached profile yet', () => {
     expect(isReviewViewerReady(makeSession({ user_id: 2 }), null)).toBe(false);
+  });
+});
+
+describe('hasReviewDetailUserScopedSession', () => {
+  it('uses the cached session before restoring from cookie', async () => {
+    const session = makeSession({ user_id: 2 });
+    let restoreCalled = false;
+
+    await expect(
+      hasReviewDetailUserScopedSession(
+        () => session,
+        async () => {
+          restoreCalled = true;
+          await Promise.resolve();
+          return null;
+        },
+      ),
+    ).resolves.toBe(true);
+    expect(restoreCalled).toBe(false);
+  });
+
+  it('restores a session for user-scoped detail refresh without profile data', async () => {
+    await expect(
+      hasReviewDetailUserScopedSession(
+        () => null,
+        async () => {
+          await Promise.resolve();
+          return makeSession({ user_id: 2 });
+        },
+      ),
+    ).resolves.toBe(true);
+  });
+
+  it('keeps anonymous detail when no session can be restored', async () => {
+    await expect(
+      hasReviewDetailUserScopedSession(
+        () => null,
+        async () => {
+          await Promise.resolve();
+          return null;
+        },
+      ),
+    ).resolves.toBe(false);
   });
 });

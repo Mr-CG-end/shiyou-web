@@ -18,7 +18,7 @@ import {
 } from '@/libs/api/review-detail';
 import type { ReviewCommentsPagination } from '@/libs/api/review-detail';
 import { getCachedCurrentUser, getCurrentUser } from '@/libs/auth/current-user';
-import { getSession } from '@/libs/auth/session';
+import { getSession, restoreSession } from '@/libs/auth/session';
 import { queryKeys } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
 import type {
@@ -26,7 +26,11 @@ import type {
   ReviewDetailData,
   ReviewInteractionState,
 } from '@/types/review-detail';
-import { isReviewViewerReady, resolveReviewDetailViewerContext } from '../review-detail-auth';
+import {
+  hasReviewDetailUserScopedSession,
+  isReviewViewerReady,
+  resolveReviewDetailViewerContext,
+} from '../review-detail-auth';
 import type { ReplyTarget } from './CommentsSection';
 import { updateCommentLike } from './review-comment-state';
 import { useVoucherUpload } from './useVoucherUpload';
@@ -235,8 +239,11 @@ export function useReviewDetail({
     const startedCommentVersion = localCommentVersionRef.current;
 
     async function fetchReviewData() {
-      const currentUser = await getCurrentUser();
-      if (!currentUser || !isActive) {
+      const hasUserScopedSession = await hasReviewDetailUserScopedSession(
+        getSession,
+        restoreSession,
+      );
+      if (!hasUserScopedSession || !isActive) {
         return;
       }
       const loaded = await loadReviewState(reviewId, queryClient);
