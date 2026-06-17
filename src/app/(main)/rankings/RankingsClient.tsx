@@ -1,8 +1,9 @@
 'use client';
 
+import { InfiniteScroll } from 'antd-mobile';
 import { Flame, Trophy } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getReviewRankings, getShopRankings } from '@/libs/api/rankings';
 import { Env } from '@/libs/Env';
@@ -25,6 +26,7 @@ export type ReviewSubType = 'hot_all' | 'weekly_selected';
 type Status = 'normal' | 'loading' | 'empty' | 'error';
 
 const copy = appCopy.rankingPage;
+const RANKING_PAGE_SIZE = 10;
 
 function noopCleanup(): void {
   /* no-op cleanup used when the current ranking tab is inactive */
@@ -103,11 +105,21 @@ export function RankingsClient({
     useState<ShopRankingPeriodType>(initialShopPeriodType);
   const [status, setStatus] = useState<Status>('loading');
   const [shopItems, setShopItems] = useState<ShopRankingItem[]>([]);
+  const [shopPage, setShopPage] = useState(1);
+  const [shopHasMore, setShopHasMore] = useState(false);
   const [shopRankingName, setShopRankingName] = useState(copy.tabs.shopScore);
   const [shopCalculatedAt, setShopCalculatedAt] = useState('');
   const [reviewItems, setReviewItems] = useState<ReviewRankingItem[]>([]);
+  const [reviewPage, setReviewPage] = useState(1);
+  const [reviewHasMore, setReviewHasMore] = useState(false);
   const [reviewRankingName, setReviewRankingName] = useState(copy.tabs.reviewHot);
   const [reviewCalculatedAt, setReviewCalculatedAt] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const activeQueryRef = useRef({ rankingType, reviewSubType, shopPeriodType });
+
+  useEffect(() => {
+    activeQueryRef.current = { rankingType, reviewSubType, shopPeriodType };
+  }, [rankingType, reviewSubType, shopPeriodType]);
 
   // 店铺评分榜：接入真实 API
   useEffect(() => {
@@ -123,9 +135,16 @@ export function RankingsClient({
 
     let cancelled = false;
     setStatus('loading');
+    setShopItems([]);
+    setShopPage(1);
+    setShopHasMore(false);
 
     async function loadShopRankings() {
-      const result = await getShopRankings({ page: 1, periodType: shopPeriodType, size: 10 });
+      const result = await getShopRankings({
+        page: 1,
+        periodType: shopPeriodType,
+        size: RANKING_PAGE_SIZE,
+      });
       if (cancelled) {
         return;
       }
@@ -134,6 +153,8 @@ export function RankingsClient({
         return;
       }
       setShopItems(result.data.items);
+      setShopPage(1);
+      setShopHasMore(result.data.pagination.hasMore);
       setShopRankingName(result.data.rankingInfo.rankingName);
       setShopCalculatedAt(result.data.rankingInfo.calculatedAt);
       setStatus(result.data.items.length > 0 ? 'normal' : 'empty');
@@ -144,7 +165,7 @@ export function RankingsClient({
     return () => {
       cancelled = true;
     };
-  }, [rankingType, shopPeriodType]);
+  }, [rankingType, reloadKey, shopPeriodType]);
 
   // 评价热度榜：接入真实 API
   useEffect(() => {
@@ -160,11 +181,18 @@ export function RankingsClient({
 
     let cancelled = false;
     setStatus('loading');
+    setReviewItems([]);
+    setReviewPage(1);
+    setReviewHasMore(false);
 
     const periodType = reviewSubType === 'weekly_selected' ? '7d' : '30d';
 
     async function loadReviewRankings() {
-      const result = await getReviewRankings({ page: 1, periodType, size: 10 });
+      const result = await getReviewRankings({
+        page: 1,
+        periodType,
+        size: RANKING_PAGE_SIZE,
+      });
       if (cancelled) {
         return;
       }
@@ -173,6 +201,8 @@ export function RankingsClient({
         return;
       }
       setReviewItems(result.data.items);
+      setReviewPage(1);
+      setReviewHasMore(result.data.pagination.hasMore);
       setReviewRankingName(result.data.rankingInfo.rankingName);
       setReviewCalculatedAt(result.data.rankingInfo.calculatedAt);
       setStatus(result.data.items.length > 0 ? 'normal' : 'empty');
@@ -183,7 +213,56 @@ export function RankingsClient({
     return () => {
       cancelled = true;
     };
-  }, [rankingType, reviewSubType]);
+  }, [rankingType, reloadKey, reviewSubType]);
+
+  async function loadMoreShopRankings() {
+    const nextPage = shopPage + 1;
+    const requestedPeriodType = shopPeriodType;
+    const result = await getShopRankings({
+      page: nextPage,
+      periodType: requestedPeriodType,
+      size: RANKING_PAGE_SIZE,
+    });
+    if (!result.ok) {
+      throw new Error(result.error.message);
+    }
+    if (
+      activeQueryRef.current.rankingType !== 'shop_score' ||
+      activeQueryRef.current.shopPeriodType !== requestedPeriodType
+    ) {
+      return;
+    }
+    setShopItems((items) => [...items, ...result.data.items]);
+    setShopPage(nextPage);
+    setShopHasMore(result.data.pagination.hasMore);
+    setShopRankingName(result.data.rankingInfo.rankingName);
+    setShopCalculatedAt(result.data.rankingInfo.calculatedAt);
+  }
+
+  async function loadMoreReviewRankings() {
+    const nextPage = reviewPage + 1;
+    const periodType = reviewSubType === 'weekly_selected' ? '7d' : '30d';
+    const requestedReviewSubType = reviewSubType;
+    const result = await getReviewRankings({
+      page: nextPage,
+      periodType,
+      size: RANKING_PAGE_SIZE,
+    });
+    if (!result.ok) {
+      throw new Error(result.error.message);
+    }
+    if (
+      activeQueryRef.current.rankingType !== 'review_hot' ||
+      activeQueryRef.current.reviewSubType !== requestedReviewSubType
+    ) {
+      return;
+    }
+    setReviewItems((items) => [...items, ...result.data.items]);
+    setReviewPage(nextPage);
+    setReviewHasMore(result.data.pagination.hasMore);
+    setReviewRankingName(result.data.rankingInfo.rankingName);
+    setReviewCalculatedAt(result.data.rankingInfo.calculatedAt);
+  }
 
   useEffect(() => {
     const currentQueryString =
@@ -200,6 +279,8 @@ export function RankingsClient({
   }, [pathname, rankingType, reviewSubType, router, shopPeriodType]);
 
   const showList = status === 'normal';
+  const hasMore = rankingType === 'shop_score' ? shopHasMore : reviewHasMore;
+  const loadMore = rankingType === 'shop_score' ? loadMoreShopRankings : loadMoreReviewRankings;
   const calculatedAt = rankingType === 'shop_score' ? shopCalculatedAt : reviewCalculatedAt;
   const updateTimeText = copy.updateTimeTemplate(
     calculatedAt ? calculatedAt.replace(/^\d{4}-/, '').replace(/:\d{2}$/, '') : '--',
@@ -330,6 +411,7 @@ export function RankingsClient({
           <RankingsErrorState
             onRetry={() => {
               setStatus('loading');
+              setReloadKey((key) => key + 1);
             }}
           />
         ) : null}
@@ -339,7 +421,19 @@ export function RankingsClient({
         {status === 'loading' ? <RankingsLoadingSkeleton /> : null}
 
         {showList ? (
-          <RankingsList rankingType={rankingType} shopItems={shopItems} reviewItems={reviewItems} />
+          <>
+            <RankingsList
+              rankingType={rankingType}
+              shopItems={shopItems}
+              reviewItems={reviewItems}
+            />
+            <InfiniteScroll
+              className="py-4 text-center text-xs text-sy-text-placeholder"
+              hasMore={hasMore}
+              loadMore={loadMore}
+              threshold={120}
+            />
+          </>
         ) : null}
       </div>
     </div>
