@@ -287,7 +287,7 @@ export async function submitReview(payload: SubmitReviewPayload): Promise<AuthAp
     service_score: payload.serviceScore,
     image_assets: payload.imageAssets,
     tag_ids: payload.tagIds,
-    dish_category_ids: payload.dishCategoryIds.map(String),
+    dish_category_ids: payload.dishCategoryIds,
   };
   if (payload.avgPrice !== undefined) {
     body.avg_price = payload.avgPrice;

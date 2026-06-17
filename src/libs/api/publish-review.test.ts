@@ -226,7 +226,7 @@ describe('submitReview', () => {
         },
       ],
       tag_ids: [1, 2],
-      dish_category_ids: ['3'],
+      dish_category_ids: [3],
       voucher_asset: {
         original_url: 'http://voucher/original-b.png',
         display_url: 'http://voucher/display-b.jpg',
