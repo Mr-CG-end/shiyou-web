@@ -6,10 +6,7 @@ import { useEffect, useId, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { getSchools } from '@/libs/api/publish-review';
 import type { PublishNamedOption } from '@/libs/api/publish-review';
-import {
-  formatPublishLocationSummary,
-  isPendingStoreLocationNoteReady,
-} from '../publish-location-state';
+import { formatPublishLocationSummary } from '../publish-location-state';
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   PUBLISH_PENDING_STORE_NAME_MAX,
@@ -26,7 +23,7 @@ function noopCleanup(): void {
   /* no-op cleanup used when school options are inactive */
 }
 
-type ErrorKey = 'name' | 'storeKind' | 'categories' | 'schoolName' | 'location' | 'locationNote';
+type ErrorKey = 'name' | 'storeKind' | 'categories' | 'schoolName' | 'location';
 type Errors = Partial<Record<ErrorKey, string>>;
 
 type SchoolsState =
@@ -169,9 +166,6 @@ export function PublishPendingStoreStep({
     }
     if (!hasSelectedLocation) {
       next.location = pendingCopy.validation.locationRequired;
-    }
-    if (!isPendingStoreLocationNoteReady(draft.locationNote)) {
-      next.locationNote = pendingCopy.validation.locationNoteRequired;
     }
     return next;
   };
@@ -363,13 +357,12 @@ export function PublishPendingStoreStep({
           ) : null}
         </section>
 
-        <FieldGroup error={errors.locationNote} label={pendingCopy.locationLabel}>
+        <FieldGroup label={pendingCopy.locationLabel}>
           <textarea
             className="min-h-20 w-full resize-none rounded-sy-md border border-sy-border bg-sy-bg-card px-3.5 py-3 text-[15px] leading-relaxed text-sy-text transition-shadow outline-none focus:border-sy-primary focus:ring-2 focus:ring-sy-primary/20"
             maxLength={80}
             onChange={(event) => {
               onChange({ ...draft, locationNote: event.target.value });
-              clearError('locationNote');
             }}
             placeholder={pendingCopy.locationPlaceholder}
             value={draft.locationNote}

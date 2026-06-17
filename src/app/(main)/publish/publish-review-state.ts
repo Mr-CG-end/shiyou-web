@@ -313,11 +313,7 @@ function resolvePublishReviewCleanBackAction(
 export function resolvePublishReviewBackAction(
   context: PublishReviewBackActionContext,
 ): PublishReviewBackAction {
-  const cleanAction = resolvePublishReviewCleanBackAction(context);
-  if (context.step === 'reviewForm' && context.isDirty) {
-    return { action: cleanAction, type: 'confirmDiscard' };
-  }
-  return cleanAction;
+  return resolvePublishReviewCleanBackAction(context);
 }
 
 export function resolvePublishReviewBackTargetAfterStoreSelection(

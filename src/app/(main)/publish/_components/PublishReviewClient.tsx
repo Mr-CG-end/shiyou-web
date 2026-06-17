@@ -1,6 +1,6 @@
 'use client';
 
-import { Dialog, Toast } from 'antd-mobile';
+import { Toast } from 'antd-mobile';
 import { useRouter } from 'next/navigation';
 import type { ChangeEvent, SetStateAction } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -250,17 +250,6 @@ export function PublishReviewClient({
     return voucherUploadTokenRef.current;
   };
 
-  const clearReviewImages = () => {
-    imageCompressionQueueRef.current = [];
-    imageFilesRef.current.clear();
-    for (const image of imagesRef.current) {
-      if (image.url.startsWith('blob:')) {
-        revokeObjectUrl(image.url);
-      }
-    }
-    updateImages([]);
-  };
-
   // 服务端意图变化时，对齐当前步骤；客户端推进过的步骤只在 URL 显式回退时被覆盖。
   useEffect(() => {
     setStep(initialStep);
@@ -435,46 +424,22 @@ export function PublishReviewClient({
     }
   };
 
-  const resetReviewForm = () => {
-    setContent('');
+  const resetStoreSpecificReviewFields = () => {
     setRatings({});
     setTagIds([]);
     setDishCategoryIds([]);
     setPerCapita('');
-    clearReviewImages();
-    nextVoucherUploadToken();
-    if (voucherThumbUrl) {
-      revokeObjectUrl(voucherThumbUrl);
-    }
-    setVoucherStatus('none');
-    setVoucherThumbUrl(undefined);
-    setVoucherAsset(undefined);
     tagExcludeIdsRef.current = [];
   };
 
   const applyBackAction = (action: PublishReviewBackAction) => {
-    if (action.type === 'confirmDiscard') {
-      // Dialog.confirm 返回 Promise<boolean>；这里用 onConfirm 回调驱动，主动忽略 Promise。
-      void Dialog.confirm({
-        title: copy.discardConfirm.title,
-        content: copy.discardConfirm.description,
-        confirmText: copy.discardConfirm.confirmAction,
-        cancelText: copy.discardConfirm.cancelAction,
-        onConfirm: () => {
-          clearPendingStoreDraft();
-          resetReviewForm();
-          applyBackAction(action.action);
-        },
-      });
-      return;
-    }
-
-    clearPendingStoreDraft();
     if (action.type === 'step') {
       setStep(action.step);
       return;
     }
-    router.replace(action.href);
+    if (action.type === 'route') {
+      router.replace(action.href);
+    }
   };
 
   const handleBackOrDiscard = () => {
@@ -512,7 +477,7 @@ export function PublishReviewClient({
     }
     const hadSelectedStore = Boolean(selectedStore);
     if (hadSelectedStore) {
-      resetReviewForm();
+      resetStoreSpecificReviewFields();
     }
     // 先用搜索结果占位进入主表单，标签按兜底 shopType；再异步补全详情。
     setSelectedStore({
@@ -608,7 +573,7 @@ export function PublishReviewClient({
     setSelectedStore(stub);
     setIsPendingStore(true);
     if (hadSelectedStore) {
-      resetReviewForm();
+      resetStoreSpecificReviewFields();
     }
     setStep('reviewForm');
   };
@@ -1068,8 +1033,19 @@ export function PublishReviewClient({
 
   // pendingAudit 仅由 URL（?step=pendingAudit / ?status=pending_audit）驱动，用于设计稿预览；
   // 真实发布成功统一进入「发布成功」，不再自动进入此态。
-  if (step === 'pendingAudit' || submitStatus === 'pending_audit') {
-    return <PublishPendingAuditScreen onBackToStore={handleBackToStore} />;
+  // 注意：如果是带凭证的发布 (voucherUploaded)，拦截成功态并统一进入新的高级“凭证审核中”页面。
+  if (
+    step === 'pendingAudit' ||
+    submitStatus === 'pending_audit' ||
+    (step === 'success' && voucherUploaded)
+  ) {
+    return (
+      <PublishPendingAuditScreen
+        onBackToHome={() => {
+          router.replace('/');
+        }}
+      />
+    );
   }
 
   if (step === 'success') {
@@ -1077,7 +1053,7 @@ export function PublishReviewClient({
       <PublishSuccessScreen
         onBackToStore={handleBackToStore}
         onViewReview={handleViewReview}
-        voucherPending={voucherUploaded}
+        voucherPending={false} // 已在上方被拦截，因此此处传入 false 即可
       />
     );
   }

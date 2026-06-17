@@ -46,8 +46,9 @@ export function isValidPublishCoordinatePair(latitude: unknown, longitude: unkno
   );
 }
 
-export function isPendingStoreLocationNoteReady(locationNote: string): boolean {
-  return locationNote.trim().length > 0;
+// 位置说明是选填字段；保留 helper 供提交链路表达“此字段不阻塞创建”。
+export function isPendingStoreLocationNoteReady(_locationNote: string): boolean {
+  return true;
 }
 
 function isPublishPendingStoreDraft(value: unknown): value is PublishPendingStoreDraft {

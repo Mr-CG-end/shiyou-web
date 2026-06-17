@@ -27,7 +27,7 @@ export function shouldRemoveFromLikedList(state: ReviewInteractionState): boolea
 }
 
 type ProfileLikesCacheData = {
-  items: Array<{ id: string }>;
+  items: { id: string }[];
 };
 
 type ProfileLikesQueryResultCacheData =
@@ -55,21 +55,24 @@ export function removeReviewFromProfileLikesCache(
   queryClient: QueryClient,
   reviewId: string,
 ): void {
-  queryClient.setQueriesData<ProfileLikesCachedValue>({ queryKey: ['profile-likes'] }, (current) => {
-    if (!current) {
+  queryClient.setQueriesData<ProfileLikesCachedValue>(
+    { queryKey: ['profile-likes'] },
+    (current) => {
+      if (!current) {
+        return current;
+      }
+      if ('items' in current) {
+        return removeReviewFromProfileLikesData(current, reviewId);
+      }
+      if (current.ok) {
+        return {
+          ...current,
+          data: removeReviewFromProfileLikesData(current.data, reviewId),
+        };
+      }
       return current;
-    }
-    if ('items' in current) {
-      return removeReviewFromProfileLikesData(current, reviewId);
-    }
-    if (current.ok) {
-      return {
-        ...current,
-        data: removeReviewFromProfileLikesData(current.data, reviewId),
-      };
-    }
-    return current;
-  });
+    },
+  );
 }
 
 export function syncProfileLikesCacheAfterReviewVote(

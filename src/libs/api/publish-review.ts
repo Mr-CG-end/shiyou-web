@@ -331,7 +331,7 @@ type BackendCreatePendingShopData = {
 
 /**
  * 创建待确认店铺。校内传 schoolId（实测后端按 id 查校，传 schoolName 会 3001）。
- * internalShopType / locationNote 为后端必填；校外不传 schoolId。成功取 data.shopId。
+ * internalShopType 为后端必填；locationNote 前端选填，空值按空字符串传递；校外不传 schoolId。成功取 data.shopId。
  * @param payload 待确认店铺字段，已按驼峰命名。
  * @returns 成功时返回新建店铺的 shopId（number）；失败时返回统一错误信封。
  */

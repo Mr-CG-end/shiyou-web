@@ -132,9 +132,9 @@ describe('applyPublishLocationSelection', () => {
 });
 
 describe('isPendingStoreLocationNoteReady', () => {
-  it('rejects empty or whitespace-only location notes before creating a pending shop', () => {
-    expect(isPendingStoreLocationNoteReady('')).toBe(false);
-    expect(isPendingStoreLocationNoteReady('   ')).toBe(false);
+  it('accepts empty or whitespace-only location notes because they are optional', () => {
+    expect(isPendingStoreLocationNoteReady('')).toBe(true);
+    expect(isPendingStoreLocationNoteReady('   ')).toBe(true);
   });
 
   it('accepts a non-empty location note after trimming', () => {
