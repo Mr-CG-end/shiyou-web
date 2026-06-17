@@ -1,7 +1,10 @@
 import type { PublishStoreShopType } from '@/app/(main)/publish/publish-review-state';
 import { detailToTagsShopType } from '@/app/(main)/publish/publish-review-state';
 import type { AuthApiResult, AuthError } from '@/types/auth';
+import type { HomePagination } from '@/types/home';
+import type { SearchShopResult } from '@/types/search';
 import { getBackendJson, postBackendFormData, postBackendJson } from './client';
+import { mapBackendPagination } from './home';
 
 const REVIEW_IMAGE_UPLOAD_ENDPOINT = '/api/v1/reviews/upload/review-images';
 // 后端约定的 multipart 字段名（OAS：上传评价图片）。
@@ -14,6 +17,7 @@ const SCHOOLS_ENDPOINT = '/api/v1/web/schools';
 const DISH_CATEGORIES_ENDPOINT = '/api/v1/web/dish-categories';
 const APPLICABLE_TAGS_ENDPOINT = '/api/v1/web/tags/applicable';
 const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
+const NEARBY_SHOPS_ENDPOINT = '/api/v1/web/shops/nearby';
 
 function makeBackendError(message: string): AuthError {
   return { code: 'unknown', message };
@@ -30,6 +34,41 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // 免登录字典接口统一形状：data = [{id, name}]。
 export type PublishNamedOption = { id: number; name: string };
 
+export type NearbyShopsQuery = {
+  latitude: number;
+  longitude: number;
+  schoolId: number;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type NearbyShopsResult = {
+  shops: SearchShopResult[];
+  pagination: HomePagination;
+};
+
+type BackendNearbyShopItem = {
+  id: number;
+  name: string;
+  address: string;
+  locationNote: string;
+  cover_image: string;
+  categories: string[];
+  internalShopType: number;
+  avgScore: number | null;
+  effectiveReviewCount: number;
+  distance: number;
+};
+
+type BackendNearbyShopsData = {
+  list: BackendNearbyShopItem[];
+  total: number;
+  page: number;
+  size: number;
+  total_page: number;
+};
+
 function mapNamedOptions(data: unknown): PublishNamedOption[] {
   if (!Array.isArray(data)) {
     return [];
@@ -40,6 +79,90 @@ function mapNamedOptions(data: unknown): PublishNamedOption[] {
         isRecord(item) && typeof item.id === 'number' && typeof item.name === 'string',
     )
     .map((item) => ({ id: item.id, name: item.name }));
+}
+
+function isBackendNearbyShopItem(value: unknown): value is BackendNearbyShopItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'number' &&
+    typeof value.name === 'string' &&
+    typeof value.address === 'string' &&
+    typeof value.locationNote === 'string' &&
+    typeof value.cover_image === 'string' &&
+    Array.isArray(value.categories) &&
+    value.categories.every((category) => typeof category === 'string') &&
+    typeof value.internalShopType === 'number' &&
+    (typeof value.avgScore === 'number' || value.avgScore === null) &&
+    typeof value.effectiveReviewCount === 'number' &&
+    typeof value.distance === 'number'
+  );
+}
+
+function isBackendNearbyShopsData(value: unknown): value is BackendNearbyShopsData {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.list) &&
+    value.list.every(isBackendNearbyShopItem) &&
+    typeof value.total === 'number' &&
+    typeof value.page === 'number' &&
+    typeof value.size === 'number' &&
+    typeof value.total_page === 'number'
+  );
+}
+
+function mapNearbyShopItem(item: BackendNearbyShopItem): SearchShopResult {
+  return {
+    id: String(item.id),
+    name: item.name,
+    thumb: item.cover_image,
+    location: item.locationNote || item.address,
+    rating: item.avgScore ?? 0,
+    reviewCount: item.effectiveReviewCount,
+    pricePerPerson: '',
+  };
+}
+
+/**
+ * 查看发布评价入口的附近店铺。新接口强制要求用户坐标和 schoolId。
+ * @param query 经纬度、学校、分页与可选关键词。
+ * @returns 适配到选店组件复用的店铺结果与分页信息。
+ */
+export async function getNearbyShops(
+  query: NearbyShopsQuery,
+): Promise<AuthApiResult<NearbyShopsResult>> {
+  const params = new URLSearchParams({
+    lat: String(query.latitude),
+    lng: String(query.longitude),
+    schoolId: String(query.schoolId),
+  });
+  if (query.keyword !== undefined) {
+    params.set('keyword', query.keyword);
+  }
+  if (query.page !== undefined) {
+    params.set('page', String(query.page));
+  }
+  if (query.pageSize !== undefined) {
+    params.set('size', String(query.pageSize));
+  }
+
+  const result = await getBackendJson<unknown>(`${NEARBY_SHOPS_ENDPOINT}?${params.toString()}`);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+  if (!isBackendNearbyShopsData(result.data.data)) {
+    return makeUnknownError();
+  }
+
+  return {
+    ok: true,
+    data: {
+      shops: result.data.data.list.map(mapNearbyShopItem),
+      pagination: mapBackendPagination(result.data.data),
+    },
+  };
 }
 
 type BackendReviewImageUploadData = {

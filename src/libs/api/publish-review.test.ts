@@ -3,6 +3,7 @@ import {
   createPendingShop,
   getApplicableTags,
   getDishCategories,
+  getNearbyShops,
   getPublishStoreDetail,
   getSchools,
   submitReview,
@@ -510,6 +511,139 @@ describe('getApplicableTags', () => {
     const result = await getApplicableTags({ shopType: 2 });
 
     expect(result).toEqual({ ok: false, error: { code: 'unknown', message: '服务繁忙' } });
+  });
+});
+
+describe('getNearbyShops', () => {
+  it('calls the nearby shops endpoint and maps the OpenAPI response to search shop cards', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          list: [
+            {
+              id: 9425,
+              name: '喜来乐馄饨包子',
+              address: '发展·红星城市广场1-104商铺',
+              locationNote: '红星城市广场东门',
+              cover_image: 'http://img/shop-cover.jpg',
+              categories: ['小吃快餐'],
+              internalShopType: 3,
+              avgScore: null,
+              effectiveReviewCount: 0,
+              distance: 1435,
+            },
+          ],
+          total: 1,
+          page: 1,
+          size: 5,
+          total_page: 1,
+        },
+      }),
+    );
+
+    const result = await getNearbyShops({
+      latitude: 35.303_241,
+      longitude: 113.926_682,
+      schoolId: 4,
+      keyword: '',
+      page: 1,
+      pageSize: 5,
+    });
+
+    const url = requestUrlAt();
+    expect(url.pathname).toBe('/api/v1/web/shops/nearby');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      lat: '35.303241',
+      lng: '113.926682',
+      schoolId: '4',
+      keyword: '',
+      page: '1',
+      size: '5',
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        shops: [
+          {
+            id: '9425',
+            name: '喜来乐馄饨包子',
+            thumb: 'http://img/shop-cover.jpg',
+            location: '红星城市广场东门',
+            rating: 0,
+            reviewCount: 0,
+            pricePerPerson: '',
+          },
+        ],
+        pagination: {
+          page: 1,
+          pageSize: 5,
+          total: 1,
+          hasMore: false,
+        },
+      },
+    });
+  });
+
+  it('falls back to address when locationNote is empty and keeps numeric avgScore', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          list: [
+            {
+              id: 1,
+              name: '学苑食堂',
+              address: '河南师范大学东区',
+              locationNote: '',
+              cover_image: '',
+              categories: [],
+              internalShopType: 1,
+              avgScore: 4.6,
+              effectiveReviewCount: 12,
+              distance: 80,
+            },
+          ],
+          total: 1,
+          page: 1,
+          size: 20,
+          total_page: 1,
+        },
+      }),
+    );
+
+    const result = await getNearbyShops({
+      latitude: 35.3,
+      longitude: 113.9,
+      schoolId: 4,
+    });
+
+    expect(requestUrlAt().searchParams.has('keyword')).toBe(false);
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error('expected nearby shops result');
+    }
+    expect(result.data.shops[0]).toMatchObject({
+      location: '河南师范大学东区',
+      rating: 4.6,
+      reviewCount: 12,
+    });
+  });
+
+  it('returns a format error when the nearby payload shape is malformed', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({ code: 200, message: '成功', data: { list: [{ id: 1 }] } }),
+    );
+
+    const result = await getNearbyShops({
+      latitude: 35.3,
+      longitude: 113.9,
+      schoolId: 4,
+    });
+
+    expect(result.ok).toBe(false);
   });
 });
 

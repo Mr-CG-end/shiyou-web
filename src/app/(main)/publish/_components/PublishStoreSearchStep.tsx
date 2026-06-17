@@ -4,8 +4,10 @@ import { Search, X } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useId, useState } from 'react';
 import { appCopy } from '@/content/copy';
+import { getNearbyShops } from '@/libs/api/publish-review';
 import { getSearchResults } from '@/libs/api/search';
 import type { SearchShopResult } from '@/types/search';
+import { requestLocation } from '../../_home/home-location';
 import type { PublishScopeFilter } from '../publish-review-state';
 import { PublishStepHeader } from './PublishStepHeader';
 import { PublishStoreCard } from './PublishStoreCard';
@@ -213,19 +215,25 @@ export function PublishStoreSearchStep({
 
     let active = true;
     setNearby({ status: 'loading' });
-    const shopScope = scopeToShopScope(scope);
     void (async () => {
-      const result = await getSearchResults({
-        keyword: '',
+      const location = await requestLocation();
+      if (!active) {
+        return;
+      }
+      if (location.status !== 'located' || !location.coordinates) {
+        setNearby({ status: 'error' });
+        return;
+      }
+      const result = await getNearbyShops({
+        latitude: location.coordinates.latitude,
+        longitude: location.coordinates.longitude,
         schoolId,
-        tab: 'shop',
         pageSize: NEARBY_SHOPS_PAGE_SIZE,
-        ...(shopScope ? { shopScope } : {}),
       });
       if (!active) {
         return;
       }
-      if (result.ok && result.data.tab === 'shop') {
+      if (result.ok) {
         setNearby({ status: 'success', shops: result.data.shops });
         return;
       }
@@ -235,7 +243,7 @@ export function PublishStoreSearchStep({
     return () => {
       active = false;
     };
-  }, [isSchoolReady, schoolId, scope, showResultsSection]);
+  }, [isSchoolReady, schoolId, showResultsSection]);
 
   const results = search.status === 'success' ? search.shops : [];
   const nearbyShops = nearby.status === 'success' ? nearby.shops : [];
