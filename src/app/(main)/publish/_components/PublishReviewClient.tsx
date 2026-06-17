@@ -44,6 +44,9 @@ import {
   PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES,
   PUBLISH_REVIEW_TAG_MAX,
   PUBLISH_TAGS_SHOP_TYPE_FALLBACK,
+  resolvePublishBackToStoreHref,
+  resolvePublishReviewBackAction,
+  resolvePublishReviewBackTargetAfterStoreSelection,
   storeKindToInternalShopType,
   storeKindToScope,
   storeKindToShopScope,
@@ -56,6 +59,8 @@ import {
 } from '../publish-review-state';
 import type {
   PublishRatingDimension,
+  PublishReviewBackAction,
+  PublishReviewBackTarget,
   PublishScopeFilter,
   PublishSelectedStore,
   PublishSheet,
@@ -196,6 +201,8 @@ export function PublishReviewClient({
   const isMountedRef = useRef(true);
   const initialStoreIdAppliedRef = useRef<string | null>(null);
   const voucherUploadTokenRef = useRef(0);
+  const reviewFormBackTargetRef = useRef<PublishReviewBackTarget>('entry');
+  const createdPendingStoreIdRef = useRef<string | null>(null);
   // 跟踪本地预览用的 objectURL，卸载时统一回收，避免内存泄漏。
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
@@ -277,6 +284,8 @@ export function PublishReviewClient({
       if (!active || !result.ok || !result.data) {
         return;
       }
+      reviewFormBackTargetRef.current = 'entry';
+      createdPendingStoreIdRef.current = null;
       setSelectedStore(storeDetailToPublishSelectedStore(result.data));
       setIsPendingStore(false);
       setStep('reviewForm');
@@ -443,6 +452,31 @@ export function PublishReviewClient({
     tagExcludeIdsRef.current = [];
   };
 
+  const applyBackAction = (action: PublishReviewBackAction) => {
+    if (action.type === 'confirmDiscard') {
+      // Dialog.confirm 返回 Promise<boolean>；这里用 onConfirm 回调驱动，主动忽略 Promise。
+      void Dialog.confirm({
+        title: copy.discardConfirm.title,
+        content: copy.discardConfirm.description,
+        confirmText: copy.discardConfirm.confirmAction,
+        cancelText: copy.discardConfirm.cancelAction,
+        onConfirm: () => {
+          clearPendingStoreDraft();
+          resetReviewForm();
+          applyBackAction(action.action);
+        },
+      });
+      return;
+    }
+
+    clearPendingStoreDraft();
+    if (action.type === 'step') {
+      setStep(action.step);
+      return;
+    }
+    router.replace(action.href);
+  };
+
   const handleBackOrDiscard = () => {
     const dirty =
       content.length > 0 ||
@@ -452,38 +486,15 @@ export function PublishReviewClient({
       perCapita.trim().length > 0 ||
       Object.values(ratings).some((v) => typeof v === 'number') ||
       voucherStatus === 'uploaded';
-    if (step === 'reviewForm' && dirty) {
-      // Dialog.confirm 返回 Promise<boolean>；这里用 onConfirm 回调驱动，主动忽略 Promise。
-      void Dialog.confirm({
-        title: copy.discardConfirm.title,
-        content: copy.discardConfirm.description,
-        confirmText: copy.discardConfirm.confirmAction,
-        cancelText: copy.discardConfirm.cancelAction,
-        onConfirm: () => {
-          clearPendingStoreDraft();
-          if (selectedStore && !isPendingStore) {
-            router.replace(`/store/${selectedStore.id}`);
-          } else {
-            router.replace('/');
-          }
-        },
-      });
-      return;
-    }
-    if (step === 'pendingStore') {
-      setStep('storeSearch');
-      return;
-    }
-    if (step === 'storeSearch') {
-      setStep('reviewForm');
-      return;
-    }
-    clearPendingStoreDraft();
-    if (selectedStore && !isPendingStore) {
-      router.replace(`/store/${selectedStore.id}`);
-      return;
-    }
-    router.replace('/');
+    applyBackAction(
+      resolvePublishReviewBackAction({
+        isDirty: dirty,
+        isPendingStore,
+        reviewFormBackTarget: reviewFormBackTargetRef.current,
+        selectedStoreId: selectedStore?.id,
+        step,
+      }),
+    );
   };
 
   const handleSelectStore = (store: SearchShopResult) => {
@@ -492,6 +503,10 @@ export function PublishReviewClient({
       return;
     }
     if (!isPendingStore && selectedStore?.id === store.id) {
+      reviewFormBackTargetRef.current = resolvePublishReviewBackTargetAfterStoreSelection(
+        reviewFormBackTargetRef.current,
+      );
+      createdPendingStoreIdRef.current = null;
       setStep('reviewForm');
       return;
     }
@@ -510,6 +525,10 @@ export function PublishReviewClient({
       isPending: false,
     });
     setIsPendingStore(false);
+    createdPendingStoreIdRef.current = null;
+    reviewFormBackTargetRef.current = resolvePublishReviewBackTargetAfterStoreSelection(
+      reviewFormBackTargetRef.current,
+    );
 
     if (typeof window !== 'undefined') {
       const draft = readPublishReviewDraft(window.sessionStorage);
@@ -565,6 +584,7 @@ export function PublishReviewClient({
   const handlePendingSubmit = (draft: PublishPendingStoreDraft) => {
     const hadSelectedStore = Boolean(selectedStore);
     setPendingDraft(draft);
+    createdPendingStoreIdRef.current = null;
     // 走「创建待确认店铺」分支：把刚提交的草稿当作即将创建的店铺关联到主表单。
     const { storeKind } = draft;
     const kindOption = copy.pendingStore.storeKindOptions.find(
@@ -920,23 +940,30 @@ export function PublishReviewClient({
 
     let shopId = Number(selectedStore.id);
     if (isPendingStore) {
-      const payload = buildPendingShopPayload(pendingDraft);
-      if (!payload) {
-        setSubmitStatus('error');
-        return;
-      }
-      const created = await createPendingShop(payload);
-      if (!created.ok) {
-        if (matchesAny(created.error.message, LIMIT_ERROR_KEYWORDS)) {
-          setSubmitStatus('idle');
-          setSheet('limit');
-        } else {
+      const createdPendingStoreId = createdPendingStoreIdRef.current;
+      if (createdPendingStoreId) {
+        shopId = Number(createdPendingStoreId);
+      } else {
+        const payload = buildPendingShopPayload(pendingDraft);
+        if (!payload) {
           setSubmitStatus('error');
-          Toast.show({ icon: 'fail', content: created.error.message });
+          return;
         }
-        return;
+        const created = await createPendingShop(payload);
+        if (!created.ok) {
+          if (matchesAny(created.error.message, LIMIT_ERROR_KEYWORDS)) {
+            setSubmitStatus('idle');
+            setSheet('limit');
+          } else {
+            setSubmitStatus('error');
+            Toast.show({ icon: 'fail', content: created.error.message });
+          }
+          return;
+        }
+        shopId = created.data;
+        createdPendingStoreIdRef.current = String(created.data);
+        setSelectedStore((prev) => (prev ? { ...prev, id: String(created.data) } : prev));
       }
-      shopId = created.data;
     }
 
     const tasteScore = ratings.taste;
@@ -1017,11 +1044,13 @@ export function PublishReviewClient({
 
   const handleBackToStore = () => {
     clearPendingStoreDraft();
-    if (!selectedStore || isPendingStore) {
-      router.replace('/');
-      return;
-    }
-    router.replace(`/store/${selectedStore.id}`);
+    router.replace(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: createdPendingStoreIdRef.current,
+        isPendingStore,
+        selectedStoreId: selectedStore?.id,
+      }),
+    );
   };
 
   const handleGuestLoginConfirm = () => {

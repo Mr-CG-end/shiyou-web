@@ -59,6 +59,13 @@ export type PublishSheet =
   | 'discard';
 
 export type PublishScopeFilter = 'all' | PublishStoreScope;
+export type PublishReviewBackTarget = 'entry' | 'storeSearch';
+export type PublishReviewCleanBackAction =
+  | { type: 'step'; step: 'reviewForm' | 'storeSearch' }
+  | { type: 'route'; href: string };
+export type PublishReviewBackAction =
+  | PublishReviewCleanBackAction
+  | { type: 'confirmDiscard'; action: PublishReviewCleanBackAction };
 
 // 评分维度固定 4 项，与后端 taste_score / price_score / environment_score / service_score 一一对应。
 export type PublishRatingDimension = 'taste' | 'value' | 'env' | 'service';
@@ -269,6 +276,65 @@ export function buildPublishLoginReturnTo(search: string): string {
   }
   const query = params.toString();
   return query ? `/publish?${query}` : '/publish';
+}
+
+type PublishReviewBackActionContext = {
+  step: PublishStep;
+  isDirty: boolean;
+  selectedStoreId: string | undefined;
+  isPendingStore: boolean;
+  reviewFormBackTarget: PublishReviewBackTarget;
+};
+
+type PublishReviewCleanBackActionContext = Omit<PublishReviewBackActionContext, 'isDirty'>;
+
+function resolvePublishReviewCleanBackAction(
+  context: PublishReviewCleanBackActionContext,
+): PublishReviewCleanBackAction {
+  if (context.step === 'pendingStore') {
+    return { step: 'storeSearch', type: 'step' };
+  }
+
+  if (context.step === 'storeSearch') {
+    return { step: 'reviewForm', type: 'step' };
+  }
+
+  if (context.step === 'reviewForm' && context.reviewFormBackTarget === 'storeSearch') {
+    return { step: 'storeSearch', type: 'step' };
+  }
+
+  if (context.selectedStoreId && !context.isPendingStore) {
+    return { href: `/store/${context.selectedStoreId}`, type: 'route' };
+  }
+
+  return { href: '/', type: 'route' };
+}
+
+export function resolvePublishReviewBackAction(
+  context: PublishReviewBackActionContext,
+): PublishReviewBackAction {
+  const cleanAction = resolvePublishReviewCleanBackAction(context);
+  if (context.step === 'reviewForm' && context.isDirty) {
+    return { action: cleanAction, type: 'confirmDiscard' };
+  }
+  return cleanAction;
+}
+
+export function resolvePublishReviewBackTargetAfterStoreSelection(
+  _currentTarget: PublishReviewBackTarget,
+): PublishReviewBackTarget {
+  return 'storeSearch';
+}
+
+export function resolvePublishBackToStoreHref(context: {
+  selectedStoreId: string | undefined;
+  isPendingStore: boolean;
+  createdPendingStoreId: string | null | undefined;
+}): string {
+  if (context.isPendingStore) {
+    return context.createdPendingStoreId ? `/store/${context.createdPendingStoreId}` : '/';
+  }
+  return context.selectedStoreId ? `/store/${context.selectedStoreId}` : '/';
 }
 
 type PublishContentValidation =

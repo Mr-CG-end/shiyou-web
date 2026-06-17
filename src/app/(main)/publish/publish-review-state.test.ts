@@ -8,6 +8,9 @@ import {
   parsePublishStep,
   parsePublishSubmitStatus,
   parsePublishViewerRole,
+  resolvePublishBackToStoreHref,
+  resolvePublishReviewBackTargetAfterStoreSelection,
+  resolvePublishReviewBackAction,
   PUBLISH_REVIEW_CONTENT_MAX,
   PUBLISH_REVIEW_CONTENT_MIN,
   PUBLISH_REVIEW_IMAGE_MAX_BYTES,
@@ -97,6 +100,70 @@ describe('buildPublishLoginReturnTo', () => {
   it('falls back to /publish when only preview-only values are present', () => {
     expect(buildPublishLoginReturnTo('?viewer=guest&status=error')).toBe('/publish');
     expect(buildPublishLoginReturnTo('')).toBe('/publish');
+  });
+});
+
+describe('resolvePublishReviewBackAction', () => {
+  it('returns to store search after selecting a store inside publish flow', () => {
+    expect(
+      resolvePublishReviewBackAction({
+        isDirty: false,
+        isPendingStore: false,
+        reviewFormBackTarget: 'storeSearch',
+        selectedStoreId: '47',
+        step: 'reviewForm',
+      }),
+    ).toEqual({ step: 'storeSearch', type: 'step' });
+  });
+
+  it('keeps store detail as the direct publish entry fallback', () => {
+    expect(
+      resolvePublishReviewBackAction({
+        isDirty: false,
+        isPendingStore: false,
+        reviewFormBackTarget: 'entry',
+        selectedStoreId: '47',
+        step: 'reviewForm',
+      }),
+    ).toEqual({ href: '/store/47', type: 'route' });
+  });
+});
+
+describe('resolvePublishReviewBackTargetAfterStoreSelection', () => {
+  it('marks review form as returning to store search even when reselecting the current store', () => {
+    expect(resolvePublishReviewBackTargetAfterStoreSelection('entry')).toBe('storeSearch');
+  });
+});
+
+describe('resolvePublishBackToStoreHref', () => {
+  it('routes to the selected store for existing stores', () => {
+    expect(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: undefined,
+        isPendingStore: false,
+        selectedStoreId: '47',
+      }),
+    ).toBe('/store/47');
+  });
+
+  it('routes to the created pending store after the backend returns its shop id', () => {
+    expect(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: '88',
+        isPendingStore: true,
+        selectedStoreId: 'pending-1',
+      }),
+    ).toBe('/store/88');
+  });
+
+  it('falls back to home before a pending store has a backend shop id', () => {
+    expect(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: undefined,
+        isPendingStore: true,
+        selectedStoreId: 'pending-1',
+      }),
+    ).toBe('/');
   });
 });
 
