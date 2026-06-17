@@ -1,12 +1,14 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Toast } from 'antd-mobile';
 import { HeartOff, ImageOff, Star } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
-import { voteReview } from '@/libs/api/review-detail';
+import { toggleReviewLikeAccepted } from '@/libs/api/review-detail';
+import { removeReviewFromProfileLikesCache } from '@/libs/query/review-cache';
 import type { ReviewFeedItem } from '@/types/home';
 
 type MyLikeItemProps = {
@@ -16,6 +18,7 @@ type MyLikeItemProps = {
 
 export function MyLikeItem({ item, onRemove }: MyLikeItemProps) {
   const copy = appCopy.profilePage.likesPage;
+  const queryClient = useQueryClient();
   const [unliking, setUnliking] = useState(false);
   const unlikingRef = useRef(false);
   const [storeThumbFailed, setStoreThumbFailed] = useState(false);
@@ -28,9 +31,12 @@ export function MyLikeItem({ item, onRemove }: MyLikeItemProps) {
     try {
       unlikingRef.current = true;
       setUnliking(true);
-      const result = await voteReview(item.id, 'like');
+      const result = await toggleReviewLikeAccepted(item.id);
       if (result.ok) {
+        removeReviewFromProfileLikesCache(queryClient, item.id);
+        void queryClient.invalidateQueries({ queryKey: ['profile-likes'] });
         onRemove?.(item.id);
+        Toast.show({ icon: 'success', content: copy.unlikedToast });
       } else {
         Toast.show({ icon: 'fail', content: result.error.message });
       }

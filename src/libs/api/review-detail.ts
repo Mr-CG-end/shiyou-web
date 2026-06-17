@@ -493,6 +493,20 @@ export async function voteReview(
   };
 }
 
+export async function toggleReviewLikeAccepted(id: string): Promise<AuthApiResult<true>> {
+  const endpoint = `${REVIEW_COMMENTS_ENDPOINT}/${encodeURIComponent(id)}/like`;
+  const result = await postBackendJson<unknown>(endpoint, {});
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+
+  return { ok: true, data: true };
+}
+
 export async function publishComment(
   reviewId: string,
   content: string,

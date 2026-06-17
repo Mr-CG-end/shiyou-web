@@ -5,6 +5,7 @@ import {
   getReviewDetail,
   publishComment,
   publishReply,
+  toggleReviewLikeAccepted,
   voteReview,
   updateReview,
 } from './review-detail';
@@ -471,6 +472,21 @@ describe('voteReview', () => {
       data: { interactionState: 'liked', likeCount: 2 },
     });
     expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/5/like', {});
+  });
+});
+
+describe('toggleReviewLikeAccepted', () => {
+  it('treats a backend code 200 response as accepted even when vote counters are absent', async () => {
+    postBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: null },
+    });
+
+    await expect(toggleReviewLikeAccepted('9050')).resolves.toEqual({
+      ok: true,
+      data: true,
+    });
+    expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/9050/like', {});
   });
 });
 
