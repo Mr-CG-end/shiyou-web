@@ -248,6 +248,45 @@ describe('getReviewDetail', () => {
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({ ok: false });
   });
+
+  it('returns a format error when user_reaction is missing', async () => {
+    const { user_reaction: _userReaction, ...payload } = makeDetailPayload();
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: payload },
+    });
+
+    await expect(getReviewDetail('1')).resolves.toEqual({
+      ok: false,
+      error: { code: 'network_error', message: '服务返回格式异常，请稍后重试' },
+    });
+  });
+
+  it('accepts null, like, and dislike user_reaction values', async () => {
+    for (const userReaction of [null, 1, 2] as const) {
+      getBackendJsonMock.mockResolvedValueOnce({
+        ok: true,
+        data: {
+          code: 200,
+          message: '成功',
+          data: makeDetailPayload({ user_reaction: userReaction }),
+        },
+      });
+    }
+
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { interactionState: 'none' },
+    });
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { interactionState: 'liked' },
+    });
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { interactionState: 'none' },
+    });
+  });
 });
 
 describe('getReviewComments', () => {
@@ -472,6 +511,24 @@ describe('voteReview', () => {
       data: { interactionState: 'liked', likeCount: 2 },
     });
     expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/5/like', {});
+  });
+
+  it('returns a format error when the vote response omits user_reaction', async () => {
+    postBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          like_count: 2,
+        },
+      },
+    });
+
+    await expect(voteReview('5', 'like')).resolves.toEqual({
+      ok: false,
+      error: { code: 'network_error', message: '服务返回格式异常，请稍后重试' },
+    });
   });
 });
 

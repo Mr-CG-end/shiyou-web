@@ -60,7 +60,7 @@ export type PublishSheet =
 
 export type PublishScopeFilter = 'all' | PublishStoreScope;
 export type PublishReviewBackTarget = 'entry' | 'storeSearch';
-export type PublishReviewCleanBackAction =
+type PublishReviewCleanBackAction =
   | { type: 'step'; step: 'reviewForm' | 'storeSearch' }
   | { type: 'route'; href: string };
 export type PublishReviewBackAction =
@@ -380,12 +380,30 @@ type PublishMainFormSnapshot = {
   contentLength: number;
   ratingsCount: number;
   perCapitaValid: boolean;
-  // 是否仍有图片处于上传中；上传未完成时禁止提交。
-  hasUploadingImage: boolean;
+  hasUnresolvedImageUpload: boolean;
+  hasUnresolvedVoucherUpload: boolean;
 };
 
+type PublishUploadBlockersSnapshot = {
+  imageStatuses: readonly ('uploading' | 'uploaded' | 'failed')[];
+  voucherStatus: PublishVoucherStatus;
+  hasVoucherAsset: boolean;
+};
+
+export function resolvePublishUploadBlockers(
+  snapshot: PublishUploadBlockersSnapshot,
+): Pick<PublishMainFormSnapshot, 'hasUnresolvedImageUpload' | 'hasUnresolvedVoucherUpload'> {
+  return {
+    hasUnresolvedImageUpload: snapshot.imageStatuses.some((status) => status !== 'uploaded'),
+    hasUnresolvedVoucherUpload:
+      snapshot.voucherStatus === 'uploading' ||
+      snapshot.voucherStatus === 'failed' ||
+      (snapshot.voucherStatus === 'uploaded' && !snapshot.hasVoucherAsset),
+  };
+}
+
 /**
- * 主表单是否满足提交前置条件：选了店铺、正文非空、四项评分完整、可选人均合法、无图片上传中。
+ * 主表单是否满足提交前置条件：必填项合法，且配图与凭证上传均已处理完成。
  * @param snapshot 主表单当前关键字段的快照。
  * @returns 是否可以触发发布前确认。
  */
@@ -396,7 +414,8 @@ export function isPublishMainFormReady(snapshot: PublishMainFormSnapshot): boole
     snapshot.contentLength <= PUBLISH_REVIEW_CONTENT_MAX &&
     snapshot.ratingsCount === PUBLISH_RATING_DIMENSIONS.length &&
     snapshot.perCapitaValid &&
-    !snapshot.hasUploadingImage
+    !snapshot.hasUnresolvedImageUpload &&
+    !snapshot.hasUnresolvedVoucherUpload
   );
 }
 

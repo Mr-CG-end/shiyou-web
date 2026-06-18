@@ -96,6 +96,28 @@ describe('publish-review upload adapter', () => {
     });
   });
 
+  it('accepts backend image upload responses with urls[]', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          urls: ['http://192.168.10.7:9000/review-images/a.webp'],
+        },
+      }),
+    );
+
+    const result = await uploadReviewImage(sampleImage());
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        original_url: 'http://192.168.10.7:9000/review-images/a.webp',
+        display_url: 'http://192.168.10.7:9000/review-images/a.webp',
+      },
+    });
+  });
+
   it('maps code !== 200 to an unknown error', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({ code: 5000, message: '上传失败', data: null }),
@@ -159,6 +181,28 @@ describe('uploadVoucher', () => {
       data: {
         original_url: 'http://192.168.10.7:9000/voucher/original/a.png',
         display_url: 'http://192.168.10.7:9000/voucher/display/a.jpg',
+      },
+    });
+  });
+
+  it('accepts backend voucher upload responses with url', async () => {
+    fetchMock.mockResolvedValueOnce(
+      backendResponse({
+        code: 200,
+        message: '成功',
+        data: {
+          url: 'http://192.168.10.7:9000/voucher/a.webp',
+        },
+      }),
+    );
+
+    const result = await uploadVoucher(sampleImage());
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        original_url: 'http://192.168.10.7:9000/voucher/a.webp',
+        display_url: 'http://192.168.10.7:9000/voucher/a.webp',
       },
     });
   });

@@ -24,6 +24,7 @@ const VERIFIED_STATUS_DONE = 2;
 
 // user_reaction → 互动态映射。枚举待后端确认（见阶段计划）。
 const REACTION_LIKED = 1;
+const REACTION_DISLIKED = 2;
 
 type BackendReviewUser = {
   id: number;
@@ -134,6 +135,10 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function isBackendReviewReaction(value: unknown): value is number | null {
+  return value === null || value === 0 || value === REACTION_LIKED || value === REACTION_DISLIKED;
+}
+
 function isBackendReviewUserOrNull(value: unknown): value is BackendReviewUser | null {
   return (
     value === null ||
@@ -173,7 +178,8 @@ function isBackendReviewDetail(value: unknown): value is BackendReviewDetail {
     typeof value.verified_status === 'number' &&
     typeof value.like_count === 'number' &&
     typeof value.comment_count === 'number' &&
-    typeof value.created_at === 'string'
+    typeof value.created_at === 'string' &&
+    isBackendReviewReaction(value.user_reaction)
   );
 }
 
@@ -455,7 +461,7 @@ export async function getReviewComments(
   };
 }
 
-export type BackendReviewVoteResult = {
+type BackendReviewVoteResult = {
   like_count: number;
   user_reaction: number | null;
 };
@@ -480,7 +486,11 @@ export async function voteReview(
   }
 
   const payload = result.data.data;
-  if (!payload || typeof payload.like_count !== 'number') {
+  if (
+    !isRecord(payload) ||
+    typeof payload.like_count !== 'number' ||
+    !isBackendReviewReaction(payload.user_reaction)
+  ) {
     return makeUnknownError();
   }
 
@@ -619,7 +629,7 @@ export async function deleteReview(reviewId: string): Promise<AuthApiResult<void
   return { ok: true, data: undefined };
 }
 
-export type ReviewUpdatePayload = {
+type ReviewUpdatePayload = {
   content?: string;
   voucherUrl?: string;
   images?: string[];

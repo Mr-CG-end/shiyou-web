@@ -47,6 +47,7 @@ import {
   resolvePublishBackToStoreHref,
   resolvePublishReviewBackAction,
   resolvePublishReviewBackTargetAfterStoreSelection,
+  resolvePublishUploadBlockers,
   storeKindToInternalShopType,
   storeKindToScope,
   storeKindToShopScope,
@@ -211,6 +212,7 @@ export function PublishReviewClient({
   }
 
   useEffect(() => {
+    isMountedRef.current = true;
     const objectUrls = objectUrlsRef.current;
     const imageFiles = imageFilesRef.current;
     return () => {
@@ -450,7 +452,7 @@ export function PublishReviewClient({
       dishCategoryIds.length > 0 ||
       perCapita.trim().length > 0 ||
       Object.values(ratings).some((v) => typeof v === 'number') ||
-      voucherStatus === 'uploaded';
+      voucherStatus !== 'none';
     applyBackAction(
       resolvePublishReviewBackAction({
         isDirty: dirty,
@@ -838,6 +840,28 @@ export function PublishReviewClient({
     setPerCapita(value);
   };
 
+  const ensureUploadsResolved = () => {
+    const blockers = resolvePublishUploadBlockers({
+      imageStatuses: images.map((image) => image.status),
+      voucherStatus,
+      hasVoucherAsset: voucherAsset !== undefined,
+    });
+    if (!blockers.hasUnresolvedImageUpload && !blockers.hasUnresolvedVoucherUpload) {
+      return true;
+    }
+
+    let message = copy.submitBar.resolveVoucherUpload;
+    if (images.some((image) => image.status === 'uploading')) {
+      message = copy.submitBar.waitForImages;
+    } else if (images.some((image) => image.status === 'failed')) {
+      message = copy.submitBar.resolveFailedImages;
+    } else if (voucherStatus === 'uploading') {
+      message = copy.submitBar.waitForVoucher;
+    }
+    Toast.show({ icon: 'fail', content: message });
+    return false;
+  };
+
   const handleOpenConfirm = () => {
     if (!selectedStore) {
       Toast.show({ icon: 'fail', content: copy.errors.noStoreSelected });
@@ -854,6 +878,9 @@ export function PublishReviewClient({
     }
     if (!validatePublishPerCapita(perCapita).ok) {
       Toast.show({ icon: 'fail', content: copy.mainForm.perCapitaInvalid });
+      return;
+    }
+    if (!ensureUploadsResolved()) {
       return;
     }
     setSubmitStatus('confirming');
@@ -900,6 +927,10 @@ export function PublishReviewClient({
 
   const performSubmit = async () => {
     if (!selectedStore) {
+      return;
+    }
+    if (!ensureUploadsResolved()) {
+      setSubmitStatus('idle');
       return;
     }
 
@@ -1111,6 +1142,7 @@ export function PublishReviewClient({
           dishCategoriesStatus={dishCategoriesStatus}
           dishCategoryOptions={dishCategoryOptions}
           images={images}
+          hasVoucherAsset={voucherAsset !== undefined}
           isPendingStore={isPendingStore}
           onAddImage={handleAddImage}
           onBack={handleBackOrDiscard}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { ActionSheet, Toast } from 'antd-mobile';
 import { useRouter } from 'next/navigation';
@@ -20,15 +20,16 @@ import type { ReviewCommentsPagination } from '@/libs/api/review-detail';
 import { getCachedCurrentUser, getCurrentUser } from '@/libs/auth/current-user';
 import { getSession, restoreSession } from '@/libs/auth/session';
 import { queryKeys } from '@/libs/query/keys';
+import type { ReviewViewerScope } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
+import type { AuthApiResult, AuthSession } from '@/types/auth';
 import type {
   ReviewComment,
   ReviewDetailData,
   ReviewInteractionState,
 } from '@/types/review-detail';
 import {
-  hasReviewDetailUserScopedSession,
-  isReviewViewerReady,
+  getReviewDetailCurrentUserId,
   resolveReviewDetailViewerContext,
 } from '../review-detail-auth';
 import type { ReplyTarget } from './CommentsSection';
@@ -56,14 +57,21 @@ type ComposerMode =
       type: 'reply';
     };
 
-type LoadedReviewState =
+type ReviewDetailQueryState = 'error' | 'pending' | 'success';
+
+type ReviewVoteResult = {
+  interactionState: ReviewInteractionState;
+  likeCount: number;
+};
+
+type ViewerState =
   | {
-      data: ReviewDetailData;
-      pagination: ReviewCommentsPagination;
-      status: 'normal';
+      resolved: false;
     }
   | {
-      status: 'empty' | 'error';
+      resolved: true;
+      scope: ReviewViewerScope;
+      session: AuthSession | null;
     };
 
 function appendReply(
@@ -83,72 +91,192 @@ function appendReply(
   });
 }
 
-async function loadReviewState(
-  reviewId: string,
-  queryClient?: QueryClient,
-): Promise<LoadedReviewState> {
-  const getDetail = async () => {
-    const result = await getReviewDetail(reviewId);
-    return result;
-  };
-  const getComments = async () => {
-    const result = await getReviewComments(reviewId);
-    return result;
-  };
-  let commentsResult, detailResult;
-  try {
-    [detailResult, commentsResult] = await Promise.all([
-      queryClient
-        ? queryClient.fetchQuery({
-            queryFn: getDetail,
-            queryKey: queryKeys.reviewDetail(reviewId),
-            staleTime: QUERY_STALE_TIME.reviewDetail,
-          })
-        : getDetail(),
-      queryClient
-        ? queryClient.fetchQuery({
-            queryFn: getComments,
-            queryKey: queryKeys.comments(reviewId, 1, DEFAULT_COMMENT_PAGINATION.pageSize),
-            staleTime: QUERY_STALE_TIME.comments,
-          })
-        : getComments(),
-    ]);
-  } catch {
-    return { status: 'error' };
-  }
-
-  if (!detailResult.ok) {
-    return { status: 'error' };
-  }
-  if (detailResult.data === null) {
-    return { status: 'empty' };
-  }
-
-  const comments = commentsResult.ok ? commentsResult.data.comments : [];
-  const commentsCount = commentsResult.ok
-    ? commentsResult.data.total
-    : detailResult.data.metrics.commentsCount;
-
-  return {
-    status: 'normal',
-    data: {
-      ...detailResult.data,
-      comments,
-      metrics: {
-        ...detailResult.data.metrics,
-        commentsCount,
-      },
-    },
-    pagination: commentsResult.ok ? commentsResult.data.pagination : DEFAULT_COMMENT_PAGINATION,
-  };
+function resolveViewerScope(session: AuthSession): ReviewViewerScope {
+  const currentUserId = getReviewDetailCurrentUserId(session);
+  return currentUserId ? `user:${currentUserId}` : `session:${session.issuedAt}`;
 }
 
-function invalidateReviewRelatedCaches(queryClient: QueryClient, reviewId: string): void {
-  void queryClient.invalidateQueries({ queryKey: queryKeys.reviewDetail(reviewId) });
-  void queryClient.invalidateQueries({ queryKey: ['review-comments', reviewId] });
+function toQueryError(result: AuthApiResult<unknown>): Error {
+  return new Error(result.ok ? '服务返回格式异常，请稍后重试' : result.error.message);
+}
+
+export function resolveReviewDetailPresentation(options: {
+  comments?: ReviewComment[];
+  commentsTotal?: number;
+  detail?: ReviewDetailData | null;
+  detailState: ReviewDetailQueryState;
+  fallbackStatus: ReviewDetailStatus;
+  initialData?: ReviewDetailData;
+  viewerResolved: boolean;
+  viewerScope?: string;
+}): {
+  data?: ReviewDetailData;
+  status: ReviewDetailStatus;
+} {
+  if (!options.viewerResolved) {
+    return { status: 'loading' };
+  }
+
+  const detail =
+    options.detail ??
+    (options.viewerScope === 'guest' && options.detailState === 'pending'
+      ? options.initialData
+      : undefined);
+
+  if (detail) {
+    if (!options.comments) {
+      return { status: 'normal', data: detail };
+    }
+    return {
+      status: 'normal',
+      data: {
+        ...detail,
+        comments: options.comments,
+        metrics: {
+          ...detail.metrics,
+          commentsCount: options.commentsTotal ?? detail.metrics.commentsCount,
+        },
+      },
+    };
+  }
+
+  if (options.detailState === 'error') {
+    return { status: 'error' };
+  }
+  if (options.detailState === 'success' && options.detail === null) {
+    return { status: 'empty' };
+  }
+  if (options.fallbackStatus !== 'normal') {
+    return { status: options.fallbackStatus };
+  }
+  return { status: 'loading' };
+}
+
+export async function runReviewVoteCacheMutation(options: {
+  mutate: () => Promise<AuthApiResult<ReviewVoteResult>>;
+  queryClient: QueryClient;
+  queryKey: ReturnType<typeof queryKeys.reviewDetail>;
+}): Promise<AuthApiResult<ReviewVoteResult>> {
+  await options.queryClient.cancelQueries({ exact: true, queryKey: options.queryKey });
+  const previous = options.queryClient.getQueryData<ReviewDetailData>(options.queryKey);
+
+  if (previous) {
+    const nextState: ReviewInteractionState =
+      previous.interactionState === 'liked' ? 'none' : 'liked';
+    const likeDelta = nextState === 'liked' ? 1 : -1;
+    options.queryClient.setQueryData<ReviewDetailData>(options.queryKey, {
+      ...previous,
+      interactionState: nextState,
+      metrics: {
+        ...previous.metrics,
+        likes: Math.max(0, previous.metrics.likes + likeDelta),
+      },
+    });
+  }
+
+  const result = await options.mutate();
+  if (!result.ok) {
+    if (previous) {
+      options.queryClient.setQueryData(options.queryKey, previous);
+    }
+    return result;
+  }
+
+  options.queryClient.setQueryData<ReviewDetailData>(options.queryKey, (current) => {
+    const base = current ?? previous;
+    if (!base) {
+      return base;
+    }
+    return {
+      ...base,
+      interactionState: result.data.interactionState,
+      metrics: {
+        ...base.metrics,
+        likes: result.data.likeCount,
+      },
+    };
+  });
+  return result;
+}
+
+function invalidateReviewRelatedCaches(
+  queryClient: QueryClient,
+  reviewId: string,
+  viewerScope: ReviewViewerScope,
+  options: { comments?: boolean; detail?: boolean } = {},
+): void {
+  if (options.detail !== false) {
+    void queryClient.invalidateQueries({
+      exact: true,
+      queryKey: queryKeys.reviewDetail(reviewId, viewerScope),
+    });
+  }
+  if (options.comments !== false) {
+    void queryClient.invalidateQueries({
+      queryKey: ['review-comments', viewerScope, reviewId],
+    });
+  }
   void queryClient.invalidateQueries({ queryKey: ['home-snapshot'] });
   void queryClient.invalidateQueries({ queryKey: ['search-results'] });
   void queryClient.invalidateQueries({ queryKey: ['profile-likes'] });
+}
+
+function useReviewDetailQueries(options: {
+  initialData?: ReviewDetailData;
+  reviewId: string;
+  viewerState: ViewerState;
+}) {
+  const isValidReviewId = /^\d+$/.test(options.reviewId);
+  const activeDetailQueryKey = options.viewerState.resolved
+    ? queryKeys.reviewDetail(options.reviewId, options.viewerState.scope)
+    : undefined;
+  const detailQueryKey =
+    activeDetailQueryKey ?? (['review-detail-pending', options.reviewId] as const);
+  const activeCommentsQueryKey = options.viewerState.resolved
+    ? queryKeys.comments(
+        options.reviewId,
+        options.viewerState.scope,
+        1,
+        DEFAULT_COMMENT_PAGINATION.pageSize,
+      )
+    : undefined;
+  const commentsQueryKey =
+    activeCommentsQueryKey ?? (['review-comments-pending', options.reviewId] as const);
+  const detailQuery = useQuery({
+    enabled: options.viewerState.resolved && isValidReviewId,
+    initialData:
+      options.viewerState.resolved && options.viewerState.scope === 'guest'
+        ? options.initialData
+        : undefined,
+    queryFn: async () => {
+      const result = await getReviewDetail(options.reviewId);
+      if (!result.ok) {
+        throw toQueryError(result);
+      }
+      return result.data;
+    },
+    queryKey: detailQueryKey,
+    staleTime: QUERY_STALE_TIME.reviewDetail,
+  });
+  const commentsQuery = useQuery({
+    enabled: options.viewerState.resolved && isValidReviewId,
+    queryFn: async () => {
+      const result = await getReviewComments(options.reviewId);
+      if (!result.ok) {
+        throw toQueryError(result);
+      }
+      return result.data;
+    },
+    queryKey: commentsQueryKey,
+    staleTime: QUERY_STALE_TIME.comments,
+  });
+
+  return {
+    activeDetailQueryKey,
+    commentsQuery,
+    detailQuery,
+    isValidReviewId,
+  };
 }
 
 export function useReviewDetail({
@@ -168,19 +296,14 @@ export function useReviewDetail({
   const queryClient = useQueryClient();
   const copy = appCopy.reviewDetailPage;
   const reviewReturnTo = `/review/${reviewId}`;
-  const [data, setData] = useState<ReviewDetailData | undefined>(initialData);
-  const [pageStatus, setPageStatus] = useState<ReviewDetailStatus>(status);
   const [activeSheet, setActiveSheet] = useState<ReviewDetailSheet | undefined>(initialSheet);
   const [composerMode, setComposerMode] = useState<ComposerMode | undefined>();
   const [composerText, setComposerText] = useState('');
   const [composerError, setComposerError] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
-  const [commentPagination, setCommentPagination] = useState<ReviewCommentsPagination>(
-    initialCommentPagination ?? {
-      ...DEFAULT_COMMENT_PAGINATION,
-      total: initialData?.metrics.commentsCount ?? 0,
-    },
-  );
+  const [commentPaginationOverride, setCommentPagination] = useState<ReviewCommentsPagination>();
+  const [localComments, setLocalComments] = useState<ReviewComment[]>();
+  const [localCommentsTotal, setLocalCommentsTotal] = useState<number>();
   const [isLoadingMoreComments, setIsLoadingMoreComments] = useState(false);
   const [commentLoadMoreError, setCommentLoadMoreError] = useState(false);
   const [isSubmittingReviewVote, setIsSubmittingReviewVote] = useState(false);
@@ -190,21 +313,55 @@ export function useReviewDetail({
   );
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
   const [activeCommentDeleteVisible, setActiveCommentDeleteVisible] = useState(false);
-  const localCommentVersionRef = useRef(0);
-  const [viewerContext, setViewerContext] = useState(() =>
-    resolveReviewDetailViewerContext(getSession(), initialData?.author.id, getCachedCurrentUser()),
-  );
-  const [isViewerContextReady, setIsViewerContextReady] = useState(() =>
-    isReviewViewerReady(getSession(), getCachedCurrentUser()),
-  );
+  const [currentUser, setCurrentUser] = useState(() => getCachedCurrentUser());
+  const [viewerState, setViewerState] = useState<ViewerState>(() => {
+    const session = getSession();
+    return session
+      ? { resolved: true, scope: resolveViewerScope(session), session }
+      : { resolved: false };
+  });
   const isMountedRef = useRef(true);
-
   const [isEditPopupVisible, setIsEditPopupVisible] = useState(false);
+  const { activeDetailQueryKey, commentsQuery, detailQuery, isValidReviewId } =
+    useReviewDetailQueries({
+      initialData,
+      reviewId,
+      viewerState,
+    });
+
+  const presentation = resolveReviewDetailPresentation({
+    comments: localComments ?? commentsQuery.data?.comments,
+    commentsTotal: localCommentsTotal ?? commentsQuery.data?.total,
+    detail: detailQuery.data,
+    detailState: detailQuery.status,
+    fallbackStatus: isValidReviewId ? 'normal' : status,
+    initialData,
+    viewerResolved: viewerState.resolved,
+    viewerScope: viewerState.resolved ? viewerState.scope : undefined,
+  });
+  const { data } = presentation;
+  const pageStatus = presentation.status;
+  const commentPagination = commentPaginationOverride ??
+    commentsQuery.data?.pagination ??
+    (viewerState.resolved && viewerState.scope === 'guest'
+      ? initialCommentPagination
+      : undefined) ?? {
+      ...DEFAULT_COMMENT_PAGINATION,
+      total: data?.metrics.commentsCount ?? 0,
+    };
+  const viewerContext = resolveReviewDetailViewerContext(
+    viewerState.resolved ? viewerState.session : undefined,
+    data?.author.id,
+    currentUser,
+  );
+  const isViewerContextReady = viewerState.resolved;
 
   const { voucherInputRef, handleTriggerReupload, handleFileChange } = useVoucherUpload({
     reviewId,
     onSuccess: () => {
-      invalidateReviewRelatedCaches(queryClient, reviewId);
+      if (viewerState.resolved) {
+        invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope);
+      }
     },
   });
 
@@ -218,66 +375,45 @@ export function useReviewDetail({
   useEffect(() => {
     let isActive = true;
 
-    async function syncViewerContext() {
-      const currentUser = await getCurrentUser();
-      if (isActive) {
-        setViewerContext(
-          resolveReviewDetailViewerContext(getSession(), data?.author.id, currentUser),
-        );
-        setIsViewerContextReady(true);
-      }
-    }
-
-    void syncViewerContext();
-    return () => {
-      isActive = false;
-    };
-  }, [data?.author.id]);
-
-  useEffect(() => {
-    let isActive = true;
-    const startedCommentVersion = localCommentVersionRef.current;
-
-    async function fetchReviewData() {
-      const hasUserScopedSession = await hasReviewDetailUserScopedSession(
-        getSession,
-        restoreSession,
-      );
-      if (!hasUserScopedSession || !isActive) {
-        return;
-      }
-      const loaded = await loadReviewState(reviewId, queryClient);
+    async function resolveViewer() {
+      const session = getSession() ?? (await restoreSession());
       if (!isActive) {
         return;
       }
-      setPageStatus(loaded.status);
-      if (loaded.status === 'normal') {
-        const shouldPreserveLocalComments =
-          localCommentVersionRef.current !== startedCommentVersion;
-        setData((current) => {
-          if (!shouldPreserveLocalComments || !current) {
-            return loaded.data;
-          }
-          return {
-            ...loaded.data,
-            comments: current.comments,
-            metrics: {
-              ...loaded.data.metrics,
-              commentsCount: current.metrics.commentsCount,
-            },
-          };
-        });
-        if (!shouldPreserveLocalComments) {
-          setCommentPagination(loaded.pagination);
-        }
-      }
+      setViewerState(
+        session
+          ? { resolved: true, scope: resolveViewerScope(session), session }
+          : { resolved: true, scope: 'guest', session: null },
+      );
     }
 
-    void fetchReviewData();
+    if (!viewerState.resolved) {
+      void resolveViewer();
+    }
     return () => {
       isActive = false;
     };
-  }, [queryClient, reviewId]);
+  }, [viewerState.resolved]);
+
+  useEffect(() => {
+    let isActive = true;
+
+    async function syncCurrentUser() {
+      const nextCurrentUser = await getCurrentUser();
+      if (isActive) {
+        setCurrentUser(nextCurrentUser);
+      }
+    }
+
+    if (viewerState.resolved && viewerState.session) {
+      void syncCurrentUser();
+    } else if (viewerState.resolved) {
+      setCurrentUser(null);
+    }
+    return () => {
+      isActive = false;
+    };
+  }, [viewerState]);
 
   const closeSheet = () => {
     setActiveSheet(undefined);
@@ -328,84 +464,50 @@ export function useReviewDetail({
     setIsSubmittingComment(false);
   };
 
+  const updateLocalComments = (updater: (comments: ReviewComment[]) => ReviewComment[]): void => {
+    setLocalComments((current) => updater(current ?? data?.comments ?? []));
+  };
+
   const handleReviewVote = async () => {
-    if (!ensureAuthenticated() || !data || isSubmittingReviewVoteRef.current) {
+    if (
+      !ensureAuthenticated() ||
+      !data ||
+      !activeDetailQueryKey ||
+      isSubmittingReviewVoteRef.current
+    ) {
       return;
     }
 
     isSubmittingReviewVoteRef.current = true;
     setIsSubmittingReviewVote(true);
-    const currentState = data.interactionState ?? 'none';
-    const willCancel = currentState === 'liked';
-    const updatedState: ReviewInteractionState = willCancel ? 'none' : 'liked';
-
-    setData((current) => {
-      if (!current) {
-        return current;
-      }
-
-      const likes =
-        current.metrics.likes +
-        (currentState === 'liked' ? -1 : 0) +
-        (updatedState === 'liked' ? 1 : 0);
-
-      return {
-        ...current,
-        interactionState: updatedState,
-        metrics: {
-          ...current.metrics,
-          likes: Math.max(0, likes),
-        },
-      };
-    });
+    const willCancel = data.interactionState === 'liked';
 
     try {
-      const result = await voteReview(reviewId, 'like');
+      const result = await runReviewVoteCacheMutation({
+        mutate: async () => {
+          const voteResult = await voteReview(reviewId, 'like');
+          return voteResult;
+        },
+        queryClient,
+        queryKey: activeDetailQueryKey,
+      });
 
       if (!result.ok) {
-        setData((current) => {
-          if (!current) {
-            return current;
-          }
-
-          const likes =
-            current.metrics.likes +
-            (updatedState === 'liked' ? -1 : 0) +
-            (currentState === 'liked' ? 1 : 0);
-
-          return {
-            ...current,
-            interactionState: currentState,
-            metrics: {
-              ...current.metrics,
-              likes: Math.max(0, likes),
-            },
-          };
-        });
         Toast.show({ content: result.error?.message || copy.actionPendingToast });
         return;
       }
 
-      const updatedData = result.data;
-      invalidateReviewRelatedCaches(queryClient, reviewId);
-      setData((current) => {
-        if (!current) {
-          return current;
-        }
-        return {
-          ...current,
-          interactionState: updatedData.interactionState,
-          metrics: {
-            ...current.metrics,
-            likes: updatedData.likeCount,
-          },
-        };
-      });
+      if (viewerState.resolved) {
+        invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope, {
+          comments: false,
+          detail: false,
+        });
+      }
+      Toast.show({ content: willCancel ? copy.reviewUnlikedToast : copy.reviewLikedToast });
     } finally {
       isSubmittingReviewVoteRef.current = false;
       setIsSubmittingReviewVote(false);
     }
-    Toast.show({ content: willCancel ? copy.reviewUnlikedToast : copy.reviewLikedToast });
   };
 
   const handleToggleCommentLike = async (commentId: string) => {
@@ -415,42 +517,21 @@ export function useReviewDetail({
 
     setPendingCommentLikeIds((current) => new Set(current).add(commentId));
 
-    setData((current) => {
-      if (!current) {
-        return current;
-      }
-
-      return {
-        ...current,
-        comments: updateCommentLike(current.comments, commentId),
-      };
-    });
+    updateLocalComments((comments) => updateCommentLike(comments, commentId));
 
     const result = await toggleCommentLike(commentId);
 
     if (result.ok) {
-      setData((current) => {
-        if (!current) {
-          return current;
-        }
-        return {
-          ...current,
-          comments: updateCommentLike(current.comments, commentId, result.data),
-        };
-      });
+      updateLocalComments((comments) => updateCommentLike(comments, commentId, result.data));
     } else {
-      setData((current) => {
-        if (!current) {
-          return current;
-        }
-        return {
-          ...current,
-          comments: updateCommentLike(current.comments, commentId),
-        };
-      });
+      updateLocalComments((comments) => updateCommentLike(comments, commentId));
       Toast.show({ content: result.error?.message || copy.actionPendingToast });
     }
-    void queryClient.invalidateQueries({ queryKey: ['review-comments', reviewId] });
+    if (viewerState.resolved) {
+      void queryClient.invalidateQueries({
+        queryKey: ['review-comments', viewerState.scope, reviewId],
+      });
+    }
     setPendingCommentLikeIds((current) => {
       const next = new Set(current);
       next.delete(commentId);
@@ -477,7 +558,12 @@ export function useReviewDetail({
           });
           return commentsResult;
         },
-        queryKey: queryKeys.comments(reviewId, nextCommentPage, commentPagination.pageSize),
+        queryKey: queryKeys.comments(
+          reviewId,
+          viewerState.resolved ? viewerState.scope : 'guest',
+          nextCommentPage,
+          commentPagination.pageSize,
+        ),
         staleTime: QUERY_STALE_TIME.comments,
       });
     } catch {
@@ -495,19 +581,8 @@ export function useReviewDetail({
     }
 
     setCommentPagination(result.data.pagination);
-    setData((current) => {
-      if (!current) {
-        return current;
-      }
-      return {
-        ...current,
-        comments: [...current.comments, ...result.data.comments],
-        metrics: {
-          ...current.metrics,
-          commentsCount: result.data.total,
-        },
-      };
-    });
+    updateLocalComments((comments) => [...comments, ...result.data.comments]);
+    setLocalCommentsTotal(result.data.total);
   };
 
   const handleSubmitComment = async () => {
@@ -526,7 +601,6 @@ export function useReviewDetail({
     }
 
     setIsSubmittingComment(true);
-    localCommentVersionRef.current += 1;
 
     const tempId = `local-${Date.now()}`;
     const newComment: ReviewComment = {
@@ -541,30 +615,19 @@ export function useReviewDetail({
       timeAgo: copy.comments.justNow,
     };
 
-    setData((current) => {
-      if (!current) {
-        return current;
-      }
-
+    updateLocalComments((comments) => {
       if (composerMode.type === 'reply') {
-        return {
-          ...current,
-          comments: appendReply(current.comments, composerMode.parentCommentId, {
-            ...newComment,
-            replyTo: composerMode.replyToName,
-          }),
-        };
+        return appendReply(comments, composerMode.parentCommentId, {
+          ...newComment,
+          replyTo: composerMode.replyToName,
+        });
       }
 
-      return {
-        ...current,
-        comments: [newComment, ...current.comments],
-        metrics: {
-          ...current.metrics,
-          commentsCount: current.metrics.commentsCount + 1,
-        },
-      };
+      return [newComment, ...comments];
     });
+    if (composerMode.type === 'comment') {
+      setLocalCommentsTotal((current) => (current ?? data.metrics.commentsCount) + 1);
+    }
 
     const apiResult =
       composerMode.type === 'reply'
@@ -574,66 +637,50 @@ export function useReviewDetail({
     setIsSubmittingComment(false);
 
     if (!apiResult.ok) {
-      setData((current) => {
-        if (!current) {
-          return current;
-        }
-        const filterTempComment = (commentsList: ReviewComment[]): ReviewComment[] =>
-          commentsList
-            .filter((c) => c.id !== tempId)
-            .map((c) => {
-              if (c.replies) {
-                return {
-                  ...c,
-                  replies: filterTempComment(c.replies),
-                };
-              }
-              return c;
-            });
-        return {
-          ...current,
-          comments: filterTempComment(current.comments),
-          ...(composerMode.type === 'comment'
-            ? {
-                metrics: {
-                  ...current.metrics,
-                  commentsCount: Math.max(0, current.metrics.commentsCount - 1),
-                },
-              }
-            : {}),
-        };
-      });
+      const filterTempComment = (commentsList: ReviewComment[]): ReviewComment[] =>
+        commentsList
+          .filter((comment) => comment.id !== tempId)
+          .map((comment) =>
+            comment.replies
+              ? {
+                  ...comment,
+                  replies: filterTempComment(comment.replies),
+                }
+              : comment,
+          );
+      updateLocalComments(filterTempComment);
+      if (composerMode.type === 'comment') {
+        setLocalCommentsTotal((current) =>
+          Math.max(0, (current ?? data.metrics.commentsCount) - 1),
+        );
+      }
       Toast.show({ content: apiResult.error?.message || copy.actionPendingToast });
       return;
     }
-    invalidateReviewRelatedCaches(queryClient, reviewId);
+    if (viewerState.resolved) {
+      invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope, {
+        detail: false,
+      });
+    }
 
     const realComment =
       composerMode.type === 'reply' && !apiResult.data.replyTo
         ? { ...apiResult.data, replyTo: composerMode.replyToName }
         : apiResult.data;
-    setData((current) => {
-      if (!current) {
-        return current;
-      }
-      const replaceTempComment = (commentsList: ReviewComment[]): ReviewComment[] =>
-        commentsList.map((c) => {
-          if (c.id === tempId) {
-            return realComment;
-          }
-          if (c.replies) {
-            return {
-              ...c,
-              replies: replaceTempComment(c.replies),
-            };
-          }
-          return c;
-        });
-      return {
-        ...current,
-        comments: replaceTempComment(current.comments),
-      };
-    });
+    const replaceTempComment = (commentsList: ReviewComment[]): ReviewComment[] =>
+      commentsList.map((comment) => {
+        if (comment.id === tempId) {
+          return realComment;
+        }
+        if (comment.replies) {
+          return {
+            ...comment,
+            replies: replaceTempComment(comment.replies),
+          };
+        }
+        return comment;
+      });
+    updateLocalComments(replaceTempComment);
 
     Toast.show({
       icon: 'success',
@@ -683,7 +730,9 @@ export function useReviewDetail({
       Toast.show({ content: result.error?.message || copy.actionPendingToast });
       return;
     }
-    invalidateReviewRelatedCaches(queryClient, reviewId);
+    if (viewerState.resolved) {
+      invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope);
+    }
     Toast.show({ icon: 'success', content: copy.deletedToast });
     router.back();
   };
@@ -708,45 +757,28 @@ export function useReviewDetail({
         .map((c) => (c.replies ? { ...c, replies: filterComment(c.replies) } : c));
 
     let originalComments: ReviewComment[] = [];
-    setData((current) => {
-      if (!current) {
-        return current;
-      }
-      originalComments = current.comments;
-      const removesFirstLevelComment = current.comments.some((c) => c.id === commentId);
-      return {
-        ...current,
-        comments: filterComment(current.comments),
-        metrics: {
-          ...current.metrics,
-          commentsCount: Math.max(
-            0,
-            current.metrics.commentsCount - (removesFirstLevelComment ? 1 : 0),
-          ),
-        },
-      };
+    const removesFirstLevelComment = data.comments.some((comment) => comment.id === commentId);
+    updateLocalComments((comments) => {
+      originalComments = comments;
+      return filterComment(comments);
     });
+    if (removesFirstLevelComment) {
+      setLocalCommentsTotal((current) => Math.max(0, (current ?? data.metrics.commentsCount) - 1));
+    }
 
     const result = await deleteComment(commentId);
 
     if (!result.ok) {
-      setData((current) => {
-        if (!current) {
-          return current;
-        }
-        return {
-          ...current,
-          comments: originalComments,
-          metrics: {
-            ...current.metrics,
-            commentsCount: data.metrics.commentsCount,
-          },
-        };
-      });
+      setLocalComments(originalComments);
+      setLocalCommentsTotal(data.metrics.commentsCount);
       Toast.show({ content: result.error?.message || copy.actionPendingToast });
       return;
     }
-    invalidateReviewRelatedCaches(queryClient, reviewId);
+    if (viewerState.resolved) {
+      invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope, {
+        detail: false,
+      });
+    }
 
     Toast.show({ icon: 'success', content: copy.comments.commentDeletedToast });
   };
@@ -756,16 +788,23 @@ export function useReviewDetail({
   };
 
   const handleEditSuccess = (newContent: string) => {
-    setData((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      return {
-        ...prev,
-        content: newContent,
-      };
-    });
-    invalidateReviewRelatedCaches(queryClient, reviewId);
+    if (!activeDetailQueryKey) {
+      return;
+    }
+    queryClient.setQueryData<ReviewDetailData>(activeDetailQueryKey, (current) =>
+      current
+        ? {
+            ...current,
+            content: newContent,
+          }
+        : current,
+    );
+    if (viewerState.resolved) {
+      invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope, {
+        comments: false,
+        detail: false,
+      });
+    }
   };
 
   const handleLoginConfirm = () => {
@@ -773,13 +812,10 @@ export function useReviewDetail({
   };
 
   const handleRetryLoad = async () => {
-    setPageStatus('loading');
-    const loaded = await loadReviewState(reviewId, queryClient);
-    setPageStatus(loaded.status);
-    if (loaded.status === 'normal') {
-      setData(loaded.data);
-      setCommentPagination(loaded.pagination);
-    }
+    setLocalComments(undefined);
+    setLocalCommentsTotal(undefined);
+    setCommentPagination(undefined);
+    await Promise.allSettled([detailQuery.refetch(), commentsQuery.refetch()]);
   };
 
   const showContent = pageStatus === 'normal' && data;

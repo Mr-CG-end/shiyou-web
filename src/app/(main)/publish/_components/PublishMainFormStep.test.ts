@@ -29,6 +29,7 @@ function renderMainForm(overrides: Partial<PublishMainFormStepProps> = {}) {
     dishCategoriesStatus: 'loading',
     dishCategoryOptions: [],
     images: [],
+    hasVoucherAsset: false,
     isPendingStore: false,
     onAddImage: vi.fn(),
     onBack: vi.fn(),
@@ -90,5 +91,45 @@ describe('PublishMainFormStep', () => {
         appCopy.publishReviewPage.submitBar.missingRating,
       ]),
     );
+  });
+
+  it('blocks publishing until a failed review image is retried or removed', () => {
+    const html = renderMainForm({
+      content: '这家店整体体验不错',
+      images: [{ id: 'image-1', status: 'failed', url: 'blob:failed-image' }],
+      ratings: { env: 4, service: 4, taste: 4, value: 4 },
+      store: {
+        address: '东区食堂二楼',
+        id: '1',
+        isPending: false,
+        name: '热涛食堂二楼',
+        rating: 4.6,
+        reviewCount: 12,
+        tagsShopType: 1,
+      },
+    });
+
+    expect(html).toContain(appCopy.publishReviewPage.submitBar.resolveFailedImages);
+    expect(html).toContain('disabled=""');
+  });
+
+  it('blocks publishing when an uploaded voucher has no backend asset', () => {
+    const html = renderMainForm({
+      content: '这家店整体体验不错',
+      ratings: { env: 4, service: 4, taste: 4, value: 4 },
+      store: {
+        address: '东区食堂二楼',
+        id: '1',
+        isPending: false,
+        name: '热涛食堂二楼',
+        rating: 4.6,
+        reviewCount: 12,
+        tagsShopType: 1,
+      },
+      voucherStatus: 'uploaded',
+    });
+
+    expect(html).toContain(appCopy.publishReviewPage.submitBar.resolveVoucherUpload);
+    expect(html).toContain('disabled=""');
   });
 });

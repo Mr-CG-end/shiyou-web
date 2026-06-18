@@ -74,4 +74,22 @@ describe('queryKeys', () => {
       queryKeys.homeShopRankings(5, '30d', 3),
     );
   });
+
+  it('separates review detail and comment caches by viewer scope', () => {
+    expect(queryKeys.reviewDetail('12', 'guest')).toEqual(['review-detail', 'guest', '12']);
+    expect(queryKeys.comments('12', 'guest', 1, 20)).toEqual([
+      'review-comments',
+      'guest',
+      '12',
+      1,
+      20,
+    ]);
+
+    expect(queryKeys.reviewDetail('12', 'guest')).not.toEqual(
+      queryKeys.reviewDetail('12', 'user:7'),
+    );
+    expect(queryKeys.comments('12', 'user:7', 1, 20)).not.toEqual(
+      queryKeys.comments('12', 'user:8', 1, 20),
+    );
+  });
 });

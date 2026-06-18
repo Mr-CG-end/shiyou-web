@@ -127,7 +127,7 @@ export function ReviewDetailClient({
 
       {showContent && data ? (
         <div className="pb-[calc(72px+env(safe-area-inset-bottom))]">
-          {viewerContext.viewerRole === 'owner' && data.verifiedStatus !== 2 ? (
+          {viewerContext.viewerRole === 'owner' && data.verifiedStatus === 3 ? (
             <div className="mx-4 mt-3 flex flex-col gap-3 rounded-sy-lg border border-sy-warning/20 bg-sy-warning/10 p-4 text-sy-warning">
               <div className="flex items-center gap-2">
                 <AlertCircle className="size-5 shrink-0" />

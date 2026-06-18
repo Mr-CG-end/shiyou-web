@@ -11,6 +11,7 @@ import {
   PUBLISH_REVIEW_CONTENT_MAX,
   PUBLISH_REVIEW_CONTENT_MIN,
   PUBLISH_REVIEW_TAG_MAX,
+  resolvePublishUploadBlockers,
   validatePublishContent,
   validatePublishPerCapita,
 } from '../publish-review-state';
@@ -271,6 +272,7 @@ export type PublishMainFormStepProps = {
   ratings: PublishRatingsState;
   images: PublishReviewImageItem[];
   voucherStatus: PublishVoucherStatus;
+  hasVoucherAsset: boolean;
   voucherThumbUrl?: string;
   tagOptions: PublishNamedOption[];
   tagsStatus: PublishOptionsStatus;
@@ -306,6 +308,7 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
     ratings,
     images,
     voucherStatus,
+    hasVoucherAsset,
     voucherThumbUrl,
     tagOptions,
     tagsStatus,
@@ -338,14 +341,18 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
   const ratingsCount = Object.values(ratings).filter(
     (v): v is number => typeof v === 'number',
   ).length;
-  const hasUploadingImage = images.some((image) => image.status === 'uploading');
+  const uploadBlockers = resolvePublishUploadBlockers({
+    imageStatuses: images.map((image) => image.status),
+    voucherStatus,
+    hasVoucherAsset,
+  });
 
   const ready = isPublishMainFormReady({
     storeId: store?.id,
     contentLength: contentValidation.length,
     ratingsCount,
     perCapitaValid: perCapitaValidation.ok,
-    hasUploadingImage,
+    ...uploadBlockers,
   });
 
   const titleId = useId();
@@ -368,11 +375,32 @@ export function PublishMainFormStep(props: PublishMainFormStepProps) {
     if (!perCapitaValidation.ok) {
       missingItems.push(copy.submitBar.missingPerCapita);
     }
+    if (images.some((image) => image.status === 'uploading')) {
+      missingItems.push(copy.submitBar.waitForImages);
+    }
+    if (images.some((image) => image.status === 'failed')) {
+      missingItems.push(copy.submitBar.resolveFailedImages);
+    }
+    if (voucherStatus === 'uploading') {
+      missingItems.push(copy.submitBar.waitForVoucher);
+    }
+    if (voucherStatus === 'failed' || (voucherStatus === 'uploaded' && !hasVoucherAsset)) {
+      missingItems.push(copy.submitBar.resolveVoucherUpload);
+    }
     if (missingItems.length > 0) {
       return copy.submitBar.disabledHintTemplate(missingItems);
     }
     return copy.submitBar.disabledHint;
-  }, [ready, store, contentValidation.length, ratingsCount, perCapitaValidation.ok]);
+  }, [
+    ready,
+    store,
+    contentValidation.length,
+    ratingsCount,
+    perCapitaValidation.ok,
+    images,
+    voucherStatus,
+    hasVoucherAsset,
+  ]);
 
   // 根据提交状态计算按钮文案，避免嵌套三元组导致 Lint 报错
   const submitButtonText = useMemo(() => {

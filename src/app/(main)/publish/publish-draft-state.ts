@@ -2,7 +2,7 @@ import type { PublishUploadedAsset } from '@/libs/api/publish-review';
 import type { PublishRatingsState } from './_components/PublishMainFormStep';
 import { PUBLISH_RATING_DIMENSIONS, PUBLISH_REVIEW_IMAGE_MAX } from './publish-review-state';
 
-export type PublishReviewDraft = {
+type PublishReviewDraft = {
   storeId: string;
   content: string;
   ratings: PublishRatingsState;

@@ -13,7 +13,7 @@ const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
 export type StoreDetailStatus = 'loading' | 'normal' | 'empty_reviews' | 'unavailable' | 'error';
 export type StoreDetailViewerRole = 'guest' | 'user';
 export type StoreDetailSheet = 'login';
-export type StoreReviewPaginationFooterState = 'idle' | 'loading' | 'error' | 'end';
+type StoreReviewPaginationFooterState = 'idle' | 'loading' | 'error' | 'end';
 
 export function isBackendShopId(value: string): boolean {
   if (!/^\d+$/.test(value)) {

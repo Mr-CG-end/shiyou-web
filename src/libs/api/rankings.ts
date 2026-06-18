@@ -35,14 +35,14 @@ const MAX_PAGE_SIZE = 10;
 // 查询参数
 // ---------------------------------------------------------------------------
 
-export type ShopRankingQuery = {
+type ShopRankingQuery = {
   page?: number;
   periodType: ShopRankingPeriodType;
   schoolId: number;
   size?: number;
 };
 
-export type ReviewRankingQuery = {
+type ReviewRankingQuery = {
   page?: number;
   periodType: ReviewRankingPeriodType;
   schoolId: number;
@@ -53,14 +53,14 @@ export type ReviewRankingQuery = {
 // adapter 返回的聚合结果
 // ---------------------------------------------------------------------------
 
-export type ShopRankingResult = {
+type ShopRankingResult = {
   filterInfo: BackendShopFilterInfo;
   items: ShopRankingItem[];
   pagination: ShopRankingPagination;
   rankingInfo: BackendShopRankingInfo;
 };
 
-export type ReviewRankingResult = {
+type ReviewRankingResult = {
   filterInfo: BackendReviewFilterInfo;
   items: ReviewRankingItem[];
   pagination: ReviewRankingPagination;

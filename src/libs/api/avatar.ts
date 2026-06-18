@@ -1,4 +1,4 @@
-export const DEFAULT_AUTHOR_AVATAR = '/assets/defaults/default-avatar.webp';
+const DEFAULT_AUTHOR_AVATAR = '/assets/defaults/default-avatar.webp';
 
 type BackendAvatarUser =
   | {

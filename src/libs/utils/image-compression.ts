@@ -1,4 +1,4 @@
-export type ImageCompressionOptions = {
+type ImageCompressionOptions = {
   /** 图片最大尺寸（长或宽的上限），默认 1920 */
   maxDimension?: number;
   /** 触发压缩的阈值（字节），低于此值且尺寸未超限时直接返回原文件，默认 1MB (1024 * 1024) */

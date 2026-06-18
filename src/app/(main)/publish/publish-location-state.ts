@@ -1,6 +1,6 @@
 import type { PublishStoreKind } from './publish-review-state';
 
-export const PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY = 'publishPendingStoreDraft';
+const PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY = 'publishPendingStoreDraft';
 
 export type PublishPendingStoreDraft = {
   name: string;
@@ -24,7 +24,7 @@ export type PublishLocationSelection = {
   longitude: number;
 };
 
-export type PublishLocationSummary = {
+type PublishLocationSummary = {
   title: string;
   description: string;
 };

@@ -9,7 +9,7 @@ const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
 const SHOP_REVIEWS_ENDPOINT = '/api/v1/reviews/shops';
 const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
 
-export type BackendShopDetail = {
+type BackendShopDetail = {
   id: number;
   name: string;
   shopScope: number; // 1-校内，2-校外
@@ -28,25 +28,25 @@ export type BackendShopDetail = {
   businessHours: string | null;
 };
 
-export type BackendShopReviewItemUser = {
+type BackendShopReviewItemUser = {
   id: number;
   nickname: string;
   avatar?: string;
 };
 
-export type BackendShopReviewItemImage = {
+type BackendShopReviewItemImage = {
   id: number;
   display_url?: string;
   sort_order: number;
   url?: string;
 };
 
-export type BackendShopReviewItemTag = {
+type BackendShopReviewItemTag = {
   id: number;
   name: string;
 };
 
-export type BackendShopReviewItem = {
+type BackendShopReviewItem = {
   id: number;
   user: BackendShopReviewItemUser | null;
   shop: { id: number; name: string } | null;
@@ -62,7 +62,7 @@ export type BackendShopReviewItem = {
   created_at: string;
 };
 
-export type BackendShopReviewResponse = {
+type BackendShopReviewResponse = {
   list: BackendShopReviewItem[];
   total: number;
   page: number;

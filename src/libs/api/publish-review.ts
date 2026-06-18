@@ -34,7 +34,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // 免登录字典接口统一形状：data = [{id, name}]。
 export type PublishNamedOption = { id: number; name: string };
 
-export type NearbyShopsQuery = {
+type NearbyShopsQuery = {
   latitude: number;
   longitude: number;
   schoolId: number;
@@ -43,7 +43,7 @@ export type NearbyShopsQuery = {
   pageSize?: number;
 };
 
-export type NearbyShopsResult = {
+type NearbyShopsResult = {
   shops: SearchShopResult[];
   pagination: HomePagination;
 };
@@ -167,6 +167,7 @@ export async function getNearbyShops(
 
 type BackendReviewImageUploadData = {
   image_assets?: unknown;
+  urls?: unknown;
 };
 
 export type PublishUploadedAsset = {
@@ -187,10 +188,20 @@ function isPublishUploadedAsset(value: unknown): value is PublishUploadedAsset {
 function extractFirstImageAsset(
   data: BackendReviewImageUploadData | null,
 ): PublishUploadedAsset | undefined {
-  if (!data || !Array.isArray(data.image_assets)) {
+  if (!data) {
     return undefined;
   }
-  return data.image_assets.find(isPublishUploadedAsset);
+  if (Array.isArray(data.image_assets)) {
+    const asset = data.image_assets.find(isPublishUploadedAsset);
+    if (asset) {
+      return asset;
+    }
+  }
+  if (!Array.isArray(data.urls)) {
+    return undefined;
+  }
+  const url = data.urls.find((item): item is string => typeof item === 'string' && item.length > 0);
+  return url ? { original_url: url, display_url: url } : undefined;
 }
 
 /**
@@ -223,6 +234,7 @@ export async function uploadReviewImage(file: File): Promise<AuthApiResult<Publi
 
 type BackendVoucherUploadData = {
   voucher_asset?: unknown;
+  url?: unknown;
 };
 
 /**
@@ -246,11 +258,15 @@ export async function uploadVoucher(file: File): Promise<AuthApiResult<PublishUp
     return { ok: false, error: makeBackendError(result.data.message) };
   }
 
-  const asset = result.data.data?.voucher_asset;
-  if (!isPublishUploadedAsset(asset)) {
+  const { data } = result.data;
+  const asset = data?.voucher_asset;
+  if (isPublishUploadedAsset(asset)) {
+    return { ok: true, data: asset };
+  }
+  if (!data || typeof data.url !== 'string' || data.url.length === 0) {
     return makeUnknownError();
   }
-  return { ok: true, data: asset };
+  return { ok: true, data: { original_url: data.url, display_url: data.url } };
 }
 
 type SubmitReviewPayload = {

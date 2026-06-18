@@ -1,4 +1,4 @@
-export type AuthDeviceChannel = 'wechat_h5' | 'mobile_h5' | 'desktop_web';
+type AuthDeviceChannel = 'wechat_h5' | 'mobile_h5' | 'desktop_web';
 
 export const AUTH_DEVICE_STORAGE_KEY = 'shiyou.auth.device_id';
 

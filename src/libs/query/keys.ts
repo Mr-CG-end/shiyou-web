@@ -1,7 +1,7 @@
 import type { HomeSnapshotQuery } from '@/types/home';
 import type { SearchReviewSort } from '@/types/search';
 
-export type SearchResultsQueryKeyInput = {
+type SearchResultsQueryKeyInput = {
   keyword: string;
   page: number;
   pageSize: number;
@@ -10,10 +10,12 @@ export type SearchResultsQueryKeyInput = {
   tab: 'review' | 'shop';
 };
 
-export type StoreReviewsQueryKeyInput = {
+type StoreReviewsQueryKeyInput = {
   page: number;
   size: number;
 };
+
+export type ReviewViewerScope = 'guest' | `session:${string}` | `user:${string}`;
 
 function normalizeValue(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -31,15 +33,16 @@ function normalizeValue(value: unknown): unknown {
 }
 
 export const queryKeys = {
-  comments: (reviewId: string, page: number, size: number) =>
-    ['review-comments', reviewId, page, size] as const,
+  comments: (reviewId: string, viewerScope: ReviewViewerScope, page: number, size: number) =>
+    ['review-comments', viewerScope, reviewId, page, size] as const,
   homeReviewRankings: (schoolId: number | null, periodType: string, size: number) =>
     ['home-review-rankings', schoolId, periodType, size] as const,
   homeShopRankings: (schoolId: number | null, periodType: string, size: number) =>
     ['home-shop-rankings', schoolId, periodType, size] as const,
   homeSnapshot: (query: HomeSnapshotQuery) => ['home-snapshot', normalizeValue(query)] as const,
   profileLikes: (page: number, size: number) => ['profile-likes', page, size] as const,
-  reviewDetail: (reviewId: string) => ['review-detail', reviewId] as const,
+  reviewDetail: (reviewId: string, viewerScope: ReviewViewerScope) =>
+    ['review-detail', viewerScope, reviewId] as const,
   searchResults: (query: SearchResultsQueryKeyInput) =>
     ['search-results', normalizeValue(query)] as const,
   storeReviews: (storeId: string, query: StoreReviewsQueryKeyInput) =>

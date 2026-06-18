@@ -1208,6 +1208,10 @@ export const appCopy = {
       missingContent: '填写评价正文',
       missingRating: '填写全部评分项',
       missingPerCapita: '填写合法的人均消费',
+      waitForImages: '等待评价配图上传完成',
+      resolveFailedImages: '重试或删除上传失败的配图',
+      waitForVoucher: '等待消费凭证上传完成',
+      resolveVoucherUpload: '重新上传或移除消费凭证',
       disabledHintTemplate: (items: readonly string[]) => `请先${items.join('、')}`,
     },
     confirmSubmit: {

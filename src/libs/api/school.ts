@@ -10,7 +10,7 @@ export type SchoolOption = {
   name: string;
 };
 
-export type NearestSchool = {
+type NearestSchool = {
   schoolId: number;
   name: string;
   campusName: string;

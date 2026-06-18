@@ -8,6 +8,7 @@ import {
   parsePublishStep,
   parsePublishSubmitStatus,
   parsePublishViewerRole,
+  resolvePublishUploadBlockers,
   resolvePublishBackToStoreHref,
   resolvePublishReviewBackTargetAfterStoreSelection,
   resolvePublishReviewBackAction,
@@ -227,25 +228,27 @@ describe('validatePublishPerCapita', () => {
 });
 
 describe('isPublishMainFormReady', () => {
-  it('requires a store id, non-empty content, all ratings, valid per-capita, and no uploading image', () => {
+  it('requires a store id, non-empty content, all ratings, valid per-capita, and resolved uploads', () => {
     expect(
       isPublishMainFormReady({
         storeId: 'shop-1',
         contentLength: 1,
         ratingsCount: 4,
         perCapitaValid: true,
-        hasUploadingImage: false,
+        hasUnresolvedImageUpload: false,
+        hasUnresolvedVoucherUpload: false,
       }),
     ).toBe(true);
   });
 
-  it('blocks when missing store, content too short, no rating, per-capita invalid, or an image is uploading', () => {
+  it('blocks when required fields are invalid or an upload remains unresolved', () => {
     const base = {
       storeId: 'shop-1',
       contentLength: 1,
       ratingsCount: 4,
       perCapitaValid: true,
-      hasUploadingImage: false,
+      hasUnresolvedImageUpload: false,
+      hasUnresolvedVoucherUpload: false,
     };
     expect(isPublishMainFormReady({ ...base, storeId: undefined })).toBe(false);
     expect(isPublishMainFormReady({ ...base, contentLength: 0 })).toBe(false);
@@ -255,7 +258,60 @@ describe('isPublishMainFormReady', () => {
     expect(isPublishMainFormReady({ ...base, ratingsCount: 0 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, ratingsCount: 1 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, perCapitaValid: false })).toBe(false);
-    expect(isPublishMainFormReady({ ...base, hasUploadingImage: true })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, hasUnresolvedImageUpload: true })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, hasUnresolvedVoucherUpload: true })).toBe(false);
+  });
+});
+
+describe('resolvePublishUploadBlockers', () => {
+  it('blocks uploading and failed review images until they are uploaded or removed', () => {
+    expect(
+      resolvePublishUploadBlockers({
+        imageStatuses: ['uploaded', 'uploading'],
+        voucherStatus: 'none',
+        hasVoucherAsset: false,
+      }).hasUnresolvedImageUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({
+        imageStatuses: ['failed'],
+        voucherStatus: 'none',
+        hasVoucherAsset: false,
+      }).hasUnresolvedImageUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({
+        imageStatuses: ['uploaded'],
+        voucherStatus: 'none',
+        hasVoucherAsset: false,
+      }).hasUnresolvedImageUpload,
+    ).toBe(false);
+  });
+
+  it('blocks unresolved vouchers and allows an omitted or fully uploaded voucher', () => {
+    const base = { imageStatuses: [] as const, hasVoucherAsset: false };
+
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'uploading' })
+        .hasUnresolvedVoucherUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'failed' }).hasUnresolvedVoucherUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'uploaded' })
+        .hasUnresolvedVoucherUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'none' }).hasUnresolvedVoucherUpload,
+    ).toBe(false);
+    expect(
+      resolvePublishUploadBlockers({
+        ...base,
+        voucherStatus: 'uploaded',
+        hasVoucherAsset: true,
+      }).hasUnresolvedVoucherUpload,
+    ).toBe(false);
   });
 });
 

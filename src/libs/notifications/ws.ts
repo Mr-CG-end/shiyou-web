@@ -2,7 +2,7 @@ import { Env } from '@/libs/Env';
 
 const WS_PATH = '/api/v1/ws';
 
-export type NotificationWsEvent =
+type NotificationWsEvent =
   | { type: 'unread_count'; count: number }
   | { type: 'ban_alert'; message?: string; reason?: string; until?: string | null }
   | { type: 'account_changed'; message?: string; changeType?: string };

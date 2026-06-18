@@ -1,12 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ReviewInteractionState } from '@/types/review-detail';
 
-export type ReviewInteractionPatch = {
+type ReviewInteractionPatch = {
   likeCount: number;
   state: ReviewInteractionState;
 };
 
-export type ReviewInteractionTarget = {
+type ReviewInteractionTarget = {
   interactionState: ReviewInteractionState;
   likes: number;
 };

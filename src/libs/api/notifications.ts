@@ -45,7 +45,7 @@ type BackendNotificationItem = {
   created_at: string;
 };
 
-export type NotificationsQuery = {
+type NotificationsQuery = {
   page?: number;
   pageSize?: number;
   tab?: NotificationTab;

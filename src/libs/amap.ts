@@ -9,7 +9,7 @@ type AmapConfigInput = {
   securityJsCode: string | undefined;
 };
 
-export type AmapConfig =
+type AmapConfig =
   | { ok: true; key: string; securityJsCode?: string }
   | { ok: false; reason: 'missing_key' };
 
@@ -20,7 +20,7 @@ type AmapLngLatObject = {
   getLat: () => number;
 };
 
-export type AmapMapClickEvent = {
+type AmapMapClickEvent = {
   lnglat: AmapLngLatObject;
 };
 
@@ -59,7 +59,7 @@ export type AmapPlaceSearchInstance = {
   ) => void;
 };
 
-export type AmapNamespace = {
+type AmapNamespace = {
   Map: new (
     container: HTMLElement,
     options: { center: AmapLngLat; resizeEnable: boolean; zoom: number },
