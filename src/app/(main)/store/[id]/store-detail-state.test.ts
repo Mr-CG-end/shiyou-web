@@ -38,11 +38,12 @@ describe('parseStoreDetailViewerRole', () => {
 });
 
 describe('parseStoreDetailSheet', () => {
-  it('keeps login sheet', () => {
+  it('keeps supported detail sheet keys', () => {
     expect(parseStoreDetailSheet('login')).toBe('login');
   });
 
   it('rejects unknown sheet keys', () => {
+    expect(parseStoreDetailSheet('supplement')).toBeUndefined();
     expect(parseStoreDetailSheet('report')).toBeUndefined();
     expect(parseStoreDetailSheet()).toBeUndefined();
   });

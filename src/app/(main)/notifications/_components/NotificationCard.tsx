@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react';
 import { appCopy } from '@/content/copy';
-import { getNotificationHref } from '@/content/mock/notifications';
+import { resolveNotificationClickAction } from '@/content/mock/notifications';
 import type { Notification } from '@/content/mock/notifications';
 import { NotificationTypeIcon } from './NotificationTypeIcon';
 
@@ -11,11 +11,23 @@ type Props = {
   onClick: (n: Notification) => void;
 };
 
+function getCardAriaLabel(
+  notification: Notification,
+  action: ReturnType<typeof resolveNotificationClickAction>,
+): string {
+  if (action.href !== null) {
+    return appCopy.notificationsPage.cardEnterAriaLabel(notification.title);
+  }
+  if (action.shouldMarkAsRead) {
+    return appCopy.notificationsPage.cardMarkReadAriaLabel(notification.title);
+  }
+  return notification.title;
+}
+
 export function NotificationCard({ notification, onClick }: Props) {
-  const clickable = getNotificationHref(notification.type, notification.related_id) !== null;
-  const ariaLabel = clickable
-    ? appCopy.notificationsPage.cardEnterAriaLabel(notification.title)
-    : notification.title;
+  const action = resolveNotificationClickAction(notification);
+  const interactive = action.href !== null || action.shouldMarkAsRead;
+  const ariaLabel = getCardAriaLabel(notification, action);
 
   const content = (
     <>
@@ -32,19 +44,16 @@ export function NotificationCard({ notification, onClick }: Props) {
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <span className="text-xs text-sy-text-placeholder">{notification.time_display}</span>
-        {clickable && (
+        {action.href !== null && (
           <ChevronRight aria-hidden="true" className="size-4 text-sy-text-placeholder" />
         )}
       </div>
     </>
   );
 
-  if (!clickable) {
+  if (!interactive) {
     return (
-      <div
-        aria-label={ariaLabel}
-        className="relative flex items-center gap-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm"
-      >
+      <div className="relative flex items-center gap-3 rounded-sy-lg bg-sy-bg-card p-4 shadow-sy-sm">
         {content}
       </div>
     );
@@ -52,7 +61,6 @@ export function NotificationCard({ notification, onClick }: Props) {
 
   return (
     <button
-      aria-label={ariaLabel}
       className="relative flex w-full items-center gap-3 rounded-sy-lg bg-sy-bg-card p-4 text-left shadow-sy-sm transition-colors hover:bg-sy-bg focus-visible:ring-2 focus-visible:ring-sy-primary focus-visible:outline-none"
       onClick={() => {
         onClick(notification);
@@ -60,6 +68,7 @@ export function NotificationCard({ notification, onClick }: Props) {
       type="button"
     >
       {content}
+      <span className="sr-only">{ariaLabel}</span>
     </button>
   );
 }

@@ -2,13 +2,14 @@ import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
 import type { AuthApiResult, AuthError } from '@/types/auth';
 import { normalizeBackendAvatarUrl } from './avatar';
-import { getBackendJson } from './client';
+import { getBackendJson, putBackendJson } from './client';
 
 const SHOP_DETAIL_ENDPOINT = '/api/v1/shop/detail';
 // ⚠️ 评价列表必须以无斜杠结尾以防 301 重定向
 const SHOP_REVIEWS_ENDPOINT = '/api/v1/reviews/shops';
+const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
 
-export type BackendShopDetail = {
+type BackendShopDetail = {
   id: number;
   name: string;
   shopScope: number; // 1-校内，2-校外
@@ -27,24 +28,25 @@ export type BackendShopDetail = {
   businessHours: string | null;
 };
 
-export type BackendShopReviewItemUser = {
+type BackendShopReviewItemUser = {
   id: number;
   nickname: string;
   avatar?: string;
 };
 
-export type BackendShopReviewItemImage = {
+type BackendShopReviewItemImage = {
   id: number;
-  url: string;
+  display_url?: string;
   sort_order: number;
+  url?: string;
 };
 
-export type BackendShopReviewItemTag = {
+type BackendShopReviewItemTag = {
   id: number;
   name: string;
 };
 
-export type BackendShopReviewItem = {
+type BackendShopReviewItem = {
   id: number;
   user: BackendShopReviewItemUser | null;
   shop: { id: number; name: string } | null;
@@ -60,7 +62,7 @@ export type BackendShopReviewItem = {
   created_at: string;
 };
 
-export type BackendShopReviewResponse = {
+type BackendShopReviewResponse = {
   list: BackendShopReviewItem[];
   total: number;
   page: number;
@@ -132,7 +134,7 @@ function mapBackendShopDetail(detail: BackendShopDetail): StoreDetailData {
     : '';
 
   const imageUrls = Array.isArray(detail.images) ? detail.images.filter(Boolean) : [];
-  const primaryImageUrl = imageUrls[0] ?? '';
+  const primaryImageUrl = imageUrls[0] ?? DEFAULT_STORE_COVER_URL;
   const thumbnailUrls = imageUrls.length > 1 ? imageUrls.slice(1) : [];
 
   return {
@@ -161,6 +163,9 @@ function mapBackendShopDetail(detail: BackendShopDetail): StoreDetailData {
       category: categoryStr,
       locationDescription: detail.locationNote ?? '',
     },
+    confirmStatus: detail.confirmStatus,
+    shopScope: detail.shopScope,
+    internalShopType: detail.internalShopType,
   };
 }
 
@@ -169,7 +174,7 @@ function mapBackendShopReviewItem(item: BackendShopReviewItem): StoreDetailRevie
   if (Array.isArray(item.images)) {
     imageUrls = [...item.images]
       .toSorted((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      .map((img) => img.url)
+      .map((img) => img.display_url ?? img.url ?? '')
       .filter(Boolean);
   } else if (item.cover_image) {
     imageUrls = [item.cover_image];
@@ -222,8 +227,8 @@ export async function getStoreDetail(id: string): Promise<AuthApiResult<StoreDet
     return makeUnknownError();
   }
 
-  // 状态校验：status === 0（下线），或 confirmStatus 不是已确认（1）
-  if (detailData.status === 0 || detailData.confirmStatus !== 1) {
+  // 状态校验：status === 0（下线），或 confirmStatus 为 4（已合并）
+  if (detailData.status === 0 || detailData.confirmStatus === 4) {
     return { ok: true, data: null };
   }
 
@@ -272,4 +277,47 @@ export async function getStoreReviews(
       total: listData.total,
     },
   };
+}
+
+export type StoreSupplementPayload = {
+  address: string;
+  longitude: number;
+  latitude: number;
+  locationNote: string;
+  internalShopType: number;
+  schoolName?: string;
+  categories: string[];
+};
+
+export async function supplementStoreInfo(
+  id: string,
+  payload: StoreSupplementPayload,
+): Promise<AuthApiResult<void>> {
+  const body: Record<string, unknown> = {
+    address: payload.address,
+    longitude: payload.longitude,
+    latitude: payload.latitude,
+    locationNote: payload.locationNote,
+    internalShopType: payload.internalShopType,
+    categories: payload.categories,
+  };
+  if (payload.schoolName !== undefined) {
+    body.schoolName = payload.schoolName;
+  }
+
+  const result = await putBackendJson<unknown>(
+    `/api/v1/web/shop/pending/${encodeURIComponent(id)}/supplement`,
+    body,
+  );
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  const payloadData = result.data;
+  if (payloadData.code !== 200) {
+    return { ok: false, error: makeBackendError(payloadData.message) };
+  }
+
+  return { ok: true, data: undefined };
 }

@@ -1,14 +1,18 @@
 import { Edit3, MessageSquare, ThumbsUp } from 'lucide-react';
 import { appCopy } from '@/content/copy';
-import type { ReviewInteractionState } from '@/content/mock/review-detail';
+import type { ReviewInteractionState } from '@/types/review-detail';
 
 export function BottomActionBar({
   interactionState,
+  likeDisabled = false,
+  hidden = false,
   metrics,
   onComment,
   onLike,
 }: {
   interactionState: ReviewInteractionState;
+  likeDisabled?: boolean;
+  hidden?: boolean;
   metrics: { likes: number; commentsCount: number };
   onComment: () => void;
   onLike: () => void;
@@ -17,8 +21,16 @@ export function BottomActionBar({
   const liked = interactionState === 'liked';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md">
-      <div className="pointer-events-auto border-t border-sy-border bg-sy-bg-card pb-[env(safe-area-inset-bottom)]">
+    <div
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md transition-opacity duration-200 ${
+        hidden ? 'opacity-0' : 'opacity-100'
+      }`}
+    >
+      <div
+        className={`${
+          hidden ? 'pointer-events-none' : 'pointer-events-auto'
+        } border-t border-sy-border bg-sy-bg-card pb-[env(safe-area-inset-bottom)]`}
+      >
         <div className="flex h-16 items-center justify-between gap-3 px-4">
           <button
             aria-label={copy.bottomBar.inputAriaLabel}
@@ -34,6 +46,7 @@ export function BottomActionBar({
             <button
               aria-label={copy.bottomBar.likeAriaLabel}
               aria-pressed={liked}
+              disabled={likeDisabled}
               className={`flex min-w-8 items-center gap-1.5 font-medium ${
                 liked ? 'text-sy-primary' : ''
               }`}

@@ -1,7 +1,7 @@
 'use client';
 
-import { createContext, useContext, useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import { createContext, useCallback, useContext, useState } from 'react';
+import type { SetStateAction } from 'react';
 import { markAsRead as markAsReadPure } from '@/content/mock/notifications';
 import type { Notification } from '@/content/mock/notifications';
 
@@ -10,30 +10,57 @@ type NotificationsContextValue = {
   unreadCount: number;
   hasAuthChecked: boolean;
   isAuthenticated: boolean;
-  setHasAuthChecked: Dispatch<SetStateAction<boolean>>;
-  setItems: Dispatch<SetStateAction<readonly Notification[]>>;
-  setIsAuthenticated: Dispatch<SetStateAction<boolean>>;
-  setUnreadCount: Dispatch<SetStateAction<number>>;
+  setHasAuthChecked: (value: SetStateAction<boolean>) => void;
+  setItems: (value: SetStateAction<readonly Notification[]>) => void;
+  setIsAuthenticated: (value: SetStateAction<boolean>) => void;
+  setUnreadCount: (value: SetStateAction<number>) => void;
   markAsRead: (id: string) => void;
   reset: () => void;
 };
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
+type NotificationsState = {
+  items: readonly Notification[];
+  unreadCount: number;
+};
+
 export function NotificationsProvider(props: { children: React.ReactNode }) {
-  const [items, setItems] = useState<readonly Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsState, setNotificationsState] = useState<NotificationsState>({
+    items: [],
+    unreadCount: 0,
+  });
   const [hasAuthChecked, setHasAuthChecked] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const { items, unreadCount } = notificationsState;
+
+  const setItems = useCallback((value: SetStateAction<readonly Notification[]>) => {
+    setNotificationsState((prev) => ({
+      ...prev,
+      items: typeof value === 'function' ? value(prev.items) : value,
+    }));
+  }, []);
+
+  const setUnreadCount = useCallback((value: SetStateAction<number>) => {
+    setNotificationsState((prev) => ({
+      ...prev,
+      unreadCount: typeof value === 'function' ? value(prev.unreadCount) : value,
+    }));
+  }, []);
 
   function markAsRead(id: string) {
-    setItems((prev) => markAsReadPure(prev, id));
-    setUnreadCount((prev) => Math.max(0, prev - 1));
+    setNotificationsState((prev) => {
+      const target = prev.items.find((n) => n.id === id);
+      return {
+        items: markAsReadPure(prev.items, id),
+        unreadCount:
+          target && !target.read_status ? Math.max(0, prev.unreadCount - 1) : prev.unreadCount,
+      };
+    });
   }
 
   function reset() {
-    setItems([]);
-    setUnreadCount(0);
+    setNotificationsState({ items: [], unreadCount: 0 });
     setHasAuthChecked(true);
     setIsAuthenticated(false);
   }

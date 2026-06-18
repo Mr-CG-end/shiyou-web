@@ -1,23 +1,30 @@
 import { appCopy } from '@/content/copy';
+import type { AuthApiResult, AuthError } from '@/types/auth';
 import type {
   ReviewComment,
   ReviewDetailData,
+  ReviewDetailImage,
   ReviewInteractionState,
-} from '@/content/mock/review-detail';
-import type { AuthApiResult, AuthError } from '@/types/auth';
+} from '@/types/review-detail';
 import { normalizeBackendAvatarUrl } from './avatar';
-import { getBackendJson, postBackendJson, deleteBackendJson } from './client';
+import { getBackendJson, postBackendJson, deleteBackendJson, putBackendJson } from './client';
 
 const REVIEW_DETAIL_ENDPOINT = '/api/v1/reviews';
-const REVIEW_COMMENTS_ENDPOINT = '/api/v1/review';
 
-// 详情接口未返回店铺封面，统一走占位图（与 home.ts 保持一致）。
+/**
+ * Note: Interaction endpoints (like voteReview, toggleCommentLike) use the singular
+ * form `/api/v1/review` as their prefix, while general info endpoints use the plural `/api/v1/reviews`.
+ * This is an intentional backend design.
+ */
+const REVIEW_COMMENTS_ENDPOINT = '/api/v1/review';
+const DEFAULT_STORE_COVER_URL = '/assets/defaults/default-store-cover.webp';
 
 // 已验证消费阈值：verified_status === 2。后端枚举语义待确认（见阶段计划待确认清单）。
 const VERIFIED_STATUS_DONE = 2;
 
 // user_reaction → 互动态映射。枚举待后端确认（见阶段计划）。
 const REACTION_LIKED = 1;
+const REACTION_DISLIKED = 2;
 
 type BackendReviewUser = {
   id: number;
@@ -28,13 +35,15 @@ type BackendReviewUser = {
 type BackendReviewShop = {
   id: number;
   name: string;
-  category?: string;
   address?: string;
+  cover_image?: string;
 };
 
 type BackendReviewImage = {
-  url: string;
+  display_url?: string;
+  original_url?: string;
   sort_order?: number;
+  url?: string;
 };
 
 type BackendReviewTag = {
@@ -126,6 +135,10 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function isBackendReviewReaction(value: unknown): value is number | null {
+  return value === null || value === 0 || value === REACTION_LIKED || value === REACTION_DISLIKED;
+}
+
 function isBackendReviewUserOrNull(value: unknown): value is BackendReviewUser | null {
   return (
     value === null ||
@@ -141,8 +154,8 @@ function isBackendReviewShop(value: unknown): value is BackendReviewShop {
     isRecord(value) &&
     typeof value.id === 'number' &&
     typeof value.name === 'string' &&
-    (value.category === undefined || typeof value.category === 'string') &&
-    (value.address === undefined || typeof value.address === 'string')
+    (value.address === undefined || typeof value.address === 'string') &&
+    (value.cover_image === undefined || typeof value.cover_image === 'string')
   );
 }
 
@@ -165,7 +178,8 @@ function isBackendReviewDetail(value: unknown): value is BackendReviewDetail {
     typeof value.verified_status === 'number' &&
     typeof value.like_count === 'number' &&
     typeof value.comment_count === 'number' &&
-    typeof value.created_at === 'string'
+    typeof value.created_at === 'string' &&
+    isBackendReviewReaction(value.user_reaction)
   );
 }
 
@@ -255,21 +269,27 @@ function resolvePublishedReplyTo(comment: BackendReviewCommentWritePayload): str
   return normalizedReplyUser?.nickname;
 }
 
-function mapImages(detail: BackendReviewDetail): string[] {
+function mapImages(detail: BackendReviewDetail): ReviewDetailImage[] {
   if (Array.isArray(detail.images) && detail.images.length > 0) {
     return [...detail.images]
       .toSorted((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      .map((image) => image.url)
-      .filter((url) => url.length > 0);
+      .map((image) => {
+        const displayUrl = image.display_url ?? image.url ?? image.original_url ?? '';
+        const originalUrl = image.original_url ?? displayUrl;
+        return { displayUrl, originalUrl };
+      })
+      .filter((image) => image.displayUrl.length > 0);
   }
-  return detail.cover_image && detail.cover_image.length > 0 ? [detail.cover_image] : [];
+  return detail.cover_image && detail.cover_image.length > 0
+    ? [{ displayUrl: detail.cover_image, originalUrl: detail.cover_image }]
+    : [];
 }
 
-function resolveStoreCoverUrl(detail: BackendReviewDetail, images: string[]): string {
-  if (detail.cover_image && detail.cover_image.length > 0) {
-    return detail.cover_image;
+function resolveStoreCoverUrl(detail: BackendReviewDetail): string {
+  if (detail.shop.cover_image && detail.shop.cover_image.length > 0) {
+    return detail.shop.cover_image;
   }
-  return images[0] ?? '';
+  return DEFAULT_STORE_COVER_URL;
 }
 
 function mapInteractionState(reaction: number | null): ReviewInteractionState {
@@ -284,11 +304,11 @@ function mapBackendReviewDetail(detail: BackendReviewDetail): ReviewDetailData {
   return {
     id: String(detail.id),
     interactionState: mapInteractionState(detail.user_reaction),
+    verifiedStatus: detail.verified_status,
     store: {
       id: String(detail.shop.id),
       name: detail.shop.name,
-      coverUrl: resolveStoreCoverUrl(detail, images),
-      category: detail.shop.category ?? '',
+      coverUrl: resolveStoreCoverUrl(detail),
       verifiedInfo: '',
       // 详情接口无店铺级评分 / 人均，复用评价级 overall_score / avg_price（语义近似，见阶段计划决策 1）。
       rating: detail.overall_score,
@@ -441,7 +461,7 @@ export async function getReviewComments(
   };
 }
 
-export type BackendReviewVoteResult = {
+type BackendReviewVoteResult = {
   like_count: number;
   user_reaction: number | null;
 };
@@ -466,7 +486,11 @@ export async function voteReview(
   }
 
   const payload = result.data.data;
-  if (!payload || typeof payload.like_count !== 'number') {
+  if (
+    !isRecord(payload) ||
+    typeof payload.like_count !== 'number' ||
+    !isBackendReviewReaction(payload.user_reaction)
+  ) {
     return makeUnknownError();
   }
 
@@ -477,6 +501,20 @@ export async function voteReview(
       likeCount: payload.like_count,
     },
   };
+}
+
+export async function toggleReviewLikeAccepted(id: string): Promise<AuthApiResult<true>> {
+  const endpoint = `${REVIEW_COMMENTS_ENDPOINT}/${encodeURIComponent(id)}/like`;
+  const result = await postBackendJson<unknown>(endpoint, {});
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+
+  return { ok: true, data: true };
 }
 
 export async function publishComment(
@@ -581,6 +619,39 @@ export async function deleteReview(reviewId: string): Promise<AuthApiResult<void
   const endpoint = `${REVIEW_DETAIL_ENDPOINT}/${encodeURIComponent(reviewId)}`;
   const result = await deleteBackendJson<never>(endpoint);
 
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  if (result.data.code !== 200) {
+    return { ok: false, error: makeBackendError(result.data.message) };
+  }
+
+  return { ok: true, data: undefined };
+}
+
+type ReviewUpdatePayload = {
+  content?: string;
+  voucherUrl?: string;
+  images?: string[];
+};
+
+export async function updateReview(
+  id: string,
+  payload: ReviewUpdatePayload,
+): Promise<AuthApiResult<void>> {
+  const endpoint = `${REVIEW_DETAIL_ENDPOINT}/${encodeURIComponent(id)}`;
+  const body: Record<string, unknown> = {};
+  if (payload.content !== undefined) {
+    body.content = payload.content;
+  }
+  if (payload.voucherUrl !== undefined) {
+    body.voucher_url = payload.voucherUrl;
+  }
+  if (payload.images !== undefined) {
+    body.images = payload.images;
+  }
+
+  const result = await putBackendJson<never>(endpoint, body);
   if (!result.ok) {
     return { ok: false, error: result.error };
   }

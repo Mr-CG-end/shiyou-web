@@ -14,6 +14,7 @@ type SearchTab = 'review' | 'shop';
 
 type SearchQuery = {
   keyword: string;
+  schoolId: number;
   tab: SearchTab;
   page?: number;
   pageSize?: number;
@@ -112,7 +113,7 @@ function normalizePageSize(value: unknown): number {
     : SEARCH_DEFAULT_PAGE_SIZE;
 }
 
-function normalizeReviewSort(value: SearchReviewSort | undefined): 'latest' | 'hot' | null {
+function normalizeSearchSort(value: SearchReviewSort | undefined): 'latest' | 'hot' | null {
   if (value === 'latest' || value === 'hot') {
     return value;
   }
@@ -122,18 +123,19 @@ function normalizeReviewSort(value: SearchReviewSort | undefined): 'latest' | 'h
 function buildSearchEndpoint(query: SearchQuery): string {
   const params = new URLSearchParams({
     keyword: query.keyword,
+    schoolId: String(query.schoolId),
     tab: query.tab,
     page: String(normalizePage(query.page)),
     size: String(normalizePageSize(query.pageSize)),
   });
 
-  const reviewSort = query.tab === 'review' ? normalizeReviewSort(query.sort) : null;
-  if (reviewSort) {
-    params.set('sort', reviewSort);
+  const searchSort = normalizeSearchSort(query.sort);
+  if (searchSort) {
+    params.set('sort', searchSort);
   }
 
   if (query.tab === 'shop' && (query.shopScope === 1 || query.shopScope === 2)) {
-    params.set('shop_scope', String(query.shopScope));
+    params.set('shopScope', String(query.shopScope));
   }
 
   return `${SEARCH_ENDPOINT}?${params.toString()}`;

@@ -43,8 +43,8 @@ function requestJsonBodyAt(callIndex = 0): Record<string, unknown> {
 
 const clearSessionMock = vi.fn();
 vi.mock('@/libs/auth/session', () => ({
-  clearSession: () => {
-    clearSessionMock();
+  clearSession: (options?: unknown) => {
+    clearSessionMock(options);
   },
   getSession: () => null,
   restoreSession: async () => {
@@ -101,7 +101,7 @@ describe('account adapter', () => {
     const result = await logout();
 
     expect(requestUrlAt().pathname).toBe('/api/v1/auth/logout');
-    expect(clearSessionMock).toHaveBeenCalledTimes(1);
+    expect(clearSessionMock).toHaveBeenCalledWith({ preventRestore: true });
     expect(result).toEqual({ ok: true, data: true });
   });
 
@@ -110,7 +110,7 @@ describe('account adapter', () => {
 
     const result = await logout();
 
-    expect(clearSessionMock).toHaveBeenCalledTimes(1);
+    expect(clearSessionMock).toHaveBeenCalledWith({ preventRestore: true });
     expect(result.ok).toBe(false);
   });
 

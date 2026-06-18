@@ -1,4 +1,4 @@
-export const DEFAULT_AUTHOR_AVATAR = '/assets/mock/mobile-home/avatars/avatar-author-girl.webp';
+const DEFAULT_AUTHOR_AVATAR = '/assets/defaults/default-avatar.webp';
 
 type BackendAvatarUser =
   | {

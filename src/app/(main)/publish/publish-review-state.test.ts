@@ -8,6 +8,10 @@ import {
   parsePublishStep,
   parsePublishSubmitStatus,
   parsePublishViewerRole,
+  resolvePublishUploadBlockers,
+  resolvePublishBackToStoreHref,
+  resolvePublishReviewBackTargetAfterStoreSelection,
+  resolvePublishReviewBackAction,
   PUBLISH_REVIEW_CONTENT_MAX,
   PUBLISH_REVIEW_CONTENT_MIN,
   PUBLISH_REVIEW_IMAGE_MAX_BYTES,
@@ -15,6 +19,7 @@ import {
   storeKindToScope,
   storeKindToShopScope,
   storeKindToTagsShopType,
+  storeDetailToPublishSelectedStore,
   validatePublishContent,
   validatePublishImage,
   validatePublishPerCapita,
@@ -99,14 +104,82 @@ describe('buildPublishLoginReturnTo', () => {
   });
 });
 
+describe('resolvePublishReviewBackAction', () => {
+  it('returns to store search after selecting a store inside publish flow', () => {
+    expect(
+      resolvePublishReviewBackAction({
+        isDirty: false,
+        isPendingStore: false,
+        reviewFormBackTarget: 'storeSearch',
+        selectedStoreId: '47',
+        step: 'reviewForm',
+      }),
+    ).toEqual({ step: 'storeSearch', type: 'step' });
+  });
+
+  it('keeps store detail as the direct publish entry fallback', () => {
+    expect(
+      resolvePublishReviewBackAction({
+        isDirty: false,
+        isPendingStore: false,
+        reviewFormBackTarget: 'entry',
+        selectedStoreId: '47',
+        step: 'reviewForm',
+      }),
+    ).toEqual({ href: '/store/47', type: 'route' });
+  });
+});
+
+describe('resolvePublishReviewBackTargetAfterStoreSelection', () => {
+  it('marks review form as returning to store search even when reselecting the current store', () => {
+    expect(resolvePublishReviewBackTargetAfterStoreSelection('entry')).toBe('storeSearch');
+  });
+});
+
+describe('resolvePublishBackToStoreHref', () => {
+  it('routes to the selected store for existing stores', () => {
+    expect(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: undefined,
+        isPendingStore: false,
+        selectedStoreId: '47',
+      }),
+    ).toBe('/store/47');
+  });
+
+  it('routes to the created pending store after the backend returns its shop id', () => {
+    expect(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: '88',
+        isPendingStore: true,
+        selectedStoreId: 'pending-1',
+      }),
+    ).toBe('/store/88');
+  });
+
+  it('falls back to home before a pending store has a backend shop id', () => {
+    expect(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: undefined,
+        isPendingStore: true,
+        selectedStoreId: 'pending-1',
+      }),
+    ).toBe('/');
+  });
+});
+
 describe('validatePublishContent', () => {
-  it('flags content that is too short', () => {
-    expect(validatePublishContent('短').ok).toBe(false);
-    const result = validatePublishContent('1234');
+  it('flags empty content as too short', () => {
+    const result = validatePublishContent('');
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.reason).toBe('too_short');
     }
+  });
+
+  it('accepts short non-empty content', () => {
+    expect(validatePublishContent('短').ok).toBe(true);
+    expect(validatePublishContent('1234').ok).toBe(true);
   });
 
   it('accepts content within the allowed range', () => {
@@ -155,34 +228,90 @@ describe('validatePublishPerCapita', () => {
 });
 
 describe('isPublishMainFormReady', () => {
-  it('requires a store id, sufficient content, at least one rating, valid per-capita, and no uploading image', () => {
+  it('requires a store id, non-empty content, all ratings, valid per-capita, and resolved uploads', () => {
     expect(
       isPublishMainFormReady({
         storeId: 'shop-1',
-        contentLength: 20,
-        ratingsCount: 1,
+        contentLength: 1,
+        ratingsCount: 4,
         perCapitaValid: true,
-        hasUploadingImage: false,
+        hasUnresolvedImageUpload: false,
+        hasUnresolvedVoucherUpload: false,
       }),
     ).toBe(true);
   });
 
-  it('blocks when missing store, content too short, no rating, per-capita invalid, or an image is uploading', () => {
+  it('blocks when required fields are invalid or an upload remains unresolved', () => {
     const base = {
       storeId: 'shop-1',
-      contentLength: 20,
-      ratingsCount: 1,
+      contentLength: 1,
+      ratingsCount: 4,
       perCapitaValid: true,
-      hasUploadingImage: false,
+      hasUnresolvedImageUpload: false,
+      hasUnresolvedVoucherUpload: false,
     };
     expect(isPublishMainFormReady({ ...base, storeId: undefined })).toBe(false);
-    expect(isPublishMainFormReady({ ...base, contentLength: 5 })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, contentLength: 0 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, contentLength: PUBLISH_REVIEW_CONTENT_MAX + 1 })).toBe(
       false,
     );
     expect(isPublishMainFormReady({ ...base, ratingsCount: 0 })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, ratingsCount: 1 })).toBe(false);
     expect(isPublishMainFormReady({ ...base, perCapitaValid: false })).toBe(false);
-    expect(isPublishMainFormReady({ ...base, hasUploadingImage: true })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, hasUnresolvedImageUpload: true })).toBe(false);
+    expect(isPublishMainFormReady({ ...base, hasUnresolvedVoucherUpload: true })).toBe(false);
+  });
+});
+
+describe('resolvePublishUploadBlockers', () => {
+  it('blocks uploading and failed review images until they are uploaded or removed', () => {
+    expect(
+      resolvePublishUploadBlockers({
+        imageStatuses: ['uploaded', 'uploading'],
+        voucherStatus: 'none',
+        hasVoucherAsset: false,
+      }).hasUnresolvedImageUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({
+        imageStatuses: ['failed'],
+        voucherStatus: 'none',
+        hasVoucherAsset: false,
+      }).hasUnresolvedImageUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({
+        imageStatuses: ['uploaded'],
+        voucherStatus: 'none',
+        hasVoucherAsset: false,
+      }).hasUnresolvedImageUpload,
+    ).toBe(false);
+  });
+
+  it('blocks unresolved vouchers and allows an omitted or fully uploaded voucher', () => {
+    const base = { imageStatuses: [] as const, hasVoucherAsset: false };
+
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'uploading' })
+        .hasUnresolvedVoucherUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'failed' }).hasUnresolvedVoucherUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'uploaded' })
+        .hasUnresolvedVoucherUpload,
+    ).toBe(true);
+    expect(
+      resolvePublishUploadBlockers({ ...base, voucherStatus: 'none' }).hasUnresolvedVoucherUpload,
+    ).toBe(false);
+    expect(
+      resolvePublishUploadBlockers({
+        ...base,
+        voucherStatus: 'uploaded',
+        hasVoucherAsset: true,
+      }).hasUnresolvedVoucherUpload,
+    ).toBe(false);
   });
 });
 
@@ -251,5 +380,35 @@ describe('detailToTagsShopType', () => {
     expect(detailToTagsShopType(1, 3)).toBe(3);
     expect(detailToTagsShopType(1, 4)).toBe(2);
     expect(detailToTagsShopType(1, null)).toBe(2);
+  });
+});
+
+describe('storeDetailToPublishSelectedStore', () => {
+  it('turns store detail into a selected review target', () => {
+    expect(
+      storeDetailToPublishSelectedStore({
+        id: '47',
+        name: '阿强炸鸡汉堡',
+        address: '平原路 100 号',
+        rating: 4.6,
+        reviewsCount: 12,
+        scopeLabel: '校内 · 商业店铺',
+        category: '炸鸡 · 汉堡',
+        locationDescription: '图书馆东侧',
+        shopScope: 1,
+        internalShopType: 2,
+      }),
+    ).toEqual({
+      id: '47',
+      name: '阿强炸鸡汉堡',
+      address: '平原路 100 号',
+      rating: 4.6,
+      reviewCount: 12,
+      scopeLabel: '校内 · 商业店铺',
+      category: '炸鸡 · 汉堡',
+      locationNote: '图书馆东侧',
+      tagsShopType: 2,
+      isPending: false,
+    });
   });
 });

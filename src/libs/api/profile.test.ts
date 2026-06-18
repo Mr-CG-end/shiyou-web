@@ -41,11 +41,16 @@ const backendProfile = {
 const backendReview = {
   id: 6,
   user: { id: 3, nickname: '用户小明', avatar: 'https://img/u.png' },
-  shop: { id: 4, name: '星湖园食堂', address: '武汉大学星湖园食堂' },
+  shop: {
+    id: 4,
+    name: '星湖园食堂',
+    address: '武汉大学星湖园食堂',
+    cover_image: 'http://img/shop.webp',
+  },
   content: '评价内容',
   overall_score: 1.5,
   avg_price: 22,
-  images: [{ id: 8, url: 'http://img/r.webp', sort_order: 1 }],
+  images: [{ id: 8, display_url: 'http://img/r.webp', sort_order: 1 }],
   cover_image: 'http://img/r.webp',
   tags: [{ id: 7, name: '超值划算' }],
   verified_status: 2,
@@ -156,7 +161,12 @@ describe('profile adapter', () => {
       return;
     }
     expect(result.data.items).toHaveLength(1);
-    expect(result.data.items[0]).toMatchObject({ id: '6', storeName: '星湖园食堂' });
+    expect(result.data.items[0]).toMatchObject({
+      id: '6',
+      images: [{ src: 'http://img/r.webp' }],
+      storeName: '星湖园食堂',
+      storeThumb: 'http://img/shop.webp',
+    });
     expect(result.data.pagination).toEqual({ page: 1, pageSize: 20, total: 1, hasMore: false });
   });
 

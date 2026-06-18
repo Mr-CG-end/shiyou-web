@@ -1,25 +1,13 @@
 import Image from 'next/image';
 import { appCopy } from '@/content/copy';
+import { BrandHeaderBg } from '../../_components/BrandHeaderBg';
 
 export function ProfileBrandHeader() {
   const { header } = appCopy.profilePage;
 
   return (
     <header className="relative overflow-hidden bg-sy-brand-bg pt-[env(safe-area-inset-top)] pb-20">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 z-10 h-24 bg-linear-to-t from-sy-bg to-transparent"
-      />
-      <div className="pointer-events-none absolute inset-0">
-        <Image
-          alt={header.headerImageAlt}
-          className="object-cover object-right"
-          fill
-          priority
-          sizes="(max-width: 448px) 100vw, 448px"
-          src="/assets/illustrations/mobile-home/header-banner.webp"
-        />
-      </div>
+      <BrandHeaderBg alt={header.headerImageAlt} gradientClassName="h-24" />
       <div className="relative z-20 flex flex-col gap-1 px-6 pt-6">
         <h1 className="leading-none">
           <Image

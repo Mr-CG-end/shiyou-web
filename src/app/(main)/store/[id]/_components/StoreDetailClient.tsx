@@ -5,6 +5,7 @@ import { Toast, DotLoading } from 'antd-mobile';
 import { Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef, useCallback } from 'react';
+import type { RefObject } from 'react';
 import { MobilePageHeader } from '@/components/ui/MobilePageHeader';
 import { appCopy } from '@/content/copy';
 import type { StoreDetailData, StoreDetailReviewItem } from '@/content/mock/store-detail';
@@ -39,6 +40,50 @@ function noopCleanup(): void {
   /* no-op cleanup used when review pagination observer is inactive */
 }
 
+function canLoadInitialReviews(
+  data: StoreDetailData | undefined,
+  initialStatus: StoreDetailStatus,
+): boolean {
+  return (
+    !!data &&
+    initialStatus !== 'unavailable' &&
+    initialStatus !== 'loading' &&
+    initialStatus !== 'error'
+  );
+}
+
+function isStoreContentVisible(pageStatus: StoreDetailStatus): boolean {
+  return pageStatus === 'normal' || pageStatus === 'empty_reviews';
+}
+
+function getTotalReviewsCount(params: {
+  detail: StoreDetailData | undefined;
+  pageStatus: StoreDetailStatus;
+  reviewsTotal: number;
+}): number {
+  if (params.pageStatus === 'empty_reviews') {
+    return 0;
+  }
+  return params.reviewsTotal || (params.detail?.reviewsCount ?? 0);
+}
+
+function resolveHeroStore(
+  detail: StoreDetailData | undefined,
+  reviews: StoreDetailReviewItem[],
+): StoreDetailData | undefined {
+  if (!detail) {
+    return undefined;
+  }
+  return {
+    ...detail,
+    primaryImageUrl: resolveStoreHeroImageUrl({
+      hasPrimaryImage: detail.hasPrimaryImage,
+      primaryImageUrl: detail.primaryImageUrl,
+      reviewImageUrls: reviews.flatMap((review) => review.images),
+    }),
+  };
+}
+
 type StoreDetailClientProps = {
   storeId: string;
   data: StoreDetailData | undefined;
@@ -46,6 +91,79 @@ type StoreDetailClientProps = {
   initialSheet: StoreDetailSheet | undefined;
   viewerRole: StoreDetailViewerRole;
 };
+
+type StoreReviewsContentProps = {
+  detail: StoreDetailData;
+  hasMore: boolean;
+  hasPaginationError: boolean;
+  isInitialReviewsLoading: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
+  pageStatus: StoreDetailStatus;
+  reviews: StoreDetailReviewItem[];
+  sentinelRef: RefObject<HTMLDivElement | null>;
+};
+
+function StoreReviewsContent({
+  detail,
+  hasMore,
+  hasPaginationError,
+  isInitialReviewsLoading,
+  isLoadingMore,
+  onLoadMore,
+  pageStatus,
+  reviews,
+  sentinelRef,
+}: StoreReviewsContentProps) {
+  const reviewSectionCopy = copy.reviewSection;
+  if (isInitialReviewsLoading) {
+    return <StoreDetailReviewListSkeleton />;
+  }
+  if (pageStatus === 'empty_reviews' || (pageStatus !== 'loading' && reviews.length === 0)) {
+    return <StoreDetailEmptyReviews />;
+  }
+
+  const paginationFooterState = resolveStoreReviewPaginationFooterState({
+    hasMore,
+    hasPaginationError,
+    isLoadingMore,
+    reviewsCount: reviews.length,
+  });
+
+  return (
+    <>
+      <ul className="mt-2 divide-y divide-sy-border">
+        {reviews.map((review) => (
+          <StoreReviewCard key={review.id} review={review} storeName={detail.name} />
+        ))}
+      </ul>
+
+      <div
+        className="mt-4 flex justify-center py-2 text-[12px] text-sy-text-placeholder"
+        ref={sentinelRef}
+      >
+        {paginationFooterState === 'loading' ? (
+          <div className="flex items-center gap-1.5" aria-live="polite">
+            <DotLoading color="primary" />
+            <span>{reviewSectionCopy.loadingMore}</span>
+          </div>
+        ) : null}
+
+        {paginationFooterState === 'error' ? (
+          <button
+            className="font-medium text-sy-primary transition-opacity active:opacity-70"
+            onClick={onLoadMore}
+            type="button"
+          >
+            {reviewSectionCopy.loadMoreFailed}
+          </button>
+        ) : null}
+
+        {paginationFooterState === 'end' ? <span>{reviewSectionCopy.endOfList}</span> : null}
+      </div>
+    </>
+  );
+}
 
 export function StoreDetailClient({
   storeId,
@@ -56,15 +174,21 @@ export function StoreDetailClient({
 }: StoreDetailClientProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const shouldLoadInitialReviews =
-    !!data &&
-    initialStatus !== 'unavailable' &&
-    initialStatus !== 'loading' &&
-    initialStatus !== 'error';
+  const shouldLoadInitialReviews = canLoadInitialReviews(data, initialStatus);
   const [pageStatus, setPageStatus] = useState<StoreDetailStatus>(initialStatus);
   const [sheet, setSheet] = useState<StoreDetailSheet | undefined>(initialSheet);
   // 店铺详情主体。初始来自 SSR；SSR 直连后端失败时由客户端兜底重新拉取并就地覆盖。
   const [detail, setDetail] = useState<StoreDetailData | undefined>(data);
+
+  const handleOpenSupplement = () => {
+    router.push(`/store/${storeId}/supplement`);
+  };
+
+  useEffect(() => {
+    if (initialSheet === 'login') {
+      setSheet('login');
+    }
+  }, [initialSheet]);
 
   // 评价列表与分页相关状态
   const [reviews, setReviews] = useState<StoreDetailReviewItem[]>([]);
@@ -201,18 +325,8 @@ export function StoreDetailClient({
 
   const showShareAction = pageStatus !== 'unavailable';
   // 「共 N 条」用评价列表接口的 total（与列表项、触底翻页同源）；列表加载前先用店铺详情的有效评价数兜底。
-  const totalReviewsCount =
-    pageStatus === 'empty_reviews' ? 0 : reviewsTotal || (detail?.reviewsCount ?? 0);
-  const heroStore = detail
-    ? {
-        ...detail,
-        primaryImageUrl: resolveStoreHeroImageUrl({
-          hasPrimaryImage: detail.hasPrimaryImage,
-          primaryImageUrl: detail.primaryImageUrl,
-          reviewImageUrls: reviews.flatMap((review) => review.images),
-        }),
-      }
-    : undefined;
+  const totalReviewsCount = getTotalReviewsCount({ detail, pageStatus, reviewsTotal });
+  const heroStore = resolveHeroStore(detail, reviews);
 
   const closeSheet = () => {
     setSheet(undefined);
@@ -241,60 +355,7 @@ export function StoreDetailClient({
     void loadReviews(1, true);
   };
 
-  const renderReviews = () => {
-    if (!detail) {
-      return null;
-    }
-    const reviewSectionCopy = copy.reviewSection;
-    if (isInitialReviewsLoading) {
-      return <StoreDetailReviewListSkeleton />;
-    }
-    if (pageStatus === 'empty_reviews' || (pageStatus !== 'loading' && reviews.length === 0)) {
-      return <StoreDetailEmptyReviews />;
-    }
-    const paginationFooterState = resolveStoreReviewPaginationFooterState({
-      hasMore,
-      hasPaginationError,
-      isLoadingMore,
-      reviewsCount: reviews.length,
-    });
-    return (
-      <>
-        <ul className="mt-2 divide-y divide-sy-border">
-          {reviews.map((review) => (
-            <StoreReviewCard key={review.id} review={review} storeName={detail.name} />
-          ))}
-        </ul>
-
-        {/* 分页加载指示器 */}
-        <div
-          className="mt-4 flex justify-center py-2 text-[12px] text-sy-text-placeholder"
-          ref={sentinelRef}
-        >
-          {paginationFooterState === 'loading' ? (
-            <div className="flex items-center gap-1.5" aria-live="polite">
-              <DotLoading color="primary" />
-              <span>{reviewSectionCopy.loadingMore}</span>
-            </div>
-          ) : null}
-
-          {paginationFooterState === 'error' ? (
-            <button
-              className="font-medium text-sy-primary transition-opacity active:opacity-70"
-              onClick={() => void loadReviews(page + 1, false)}
-              type="button"
-            >
-              {reviewSectionCopy.loadMoreFailed}
-            </button>
-          ) : null}
-
-          {paginationFooterState === 'end' ? <span>{reviewSectionCopy.endOfList}</span> : null}
-        </div>
-      </>
-    );
-  };
-
-  const showStoreContent = pageStatus === 'normal' || pageStatus === 'empty_reviews';
+  const showStoreContent = isStoreContentVisible(pageStatus);
 
   return (
     <div className="flex min-h-dvh flex-col bg-sy-bg">
@@ -320,6 +381,28 @@ export function StoreDetailClient({
         title={copy.navTitle}
       />
 
+      {detail && (detail.confirmStatus === 3 || detail.confirmStatus === 0) ? (
+        <div className="mx-3 mt-3 flex items-center justify-between rounded-sy-lg border border-sy-warning/20 bg-sy-warning/10 px-4 py-3 shadow-sy-sm">
+          <div className="flex items-center gap-2">
+            <span className="size-2 animate-pulse rounded-full bg-sy-warning" />
+            <span className="text-[13px] font-medium text-sy-warning">
+              {detail.confirmStatus === 3
+                ? copy.supplementBanner.needSupplement
+                : copy.supplementBanner.auditing}
+            </span>
+          </div>
+          {detail.confirmStatus === 3 ? (
+            <button
+              className="cursor-pointer rounded-sy-full bg-sy-warning px-3 py-1 text-[12px] font-medium text-white transition-opacity active:opacity-80"
+              onClick={handleOpenSupplement}
+              type="button"
+            >
+              {copy.supplementBanner.goSupplement}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {pageStatus === 'loading' ? <StoreDetailSkeleton /> : null}
 
       {pageStatus === 'error' ? <StoreDetailErrorState onRetry={handleRetry} /> : null}
@@ -333,7 +416,17 @@ export function StoreDetailClient({
           <StoreInfoList info={detail.info} />
           <section className="mx-3 mt-3 rounded-sy-lg bg-sy-bg-card px-4 py-3 shadow-sy-sm">
             <StoreReviewToolbar totalReviewsCount={totalReviewsCount} />
-            {renderReviews()}
+            <StoreReviewsContent
+              detail={detail}
+              hasMore={hasMore}
+              hasPaginationError={hasPaginationError}
+              isInitialReviewsLoading={isInitialReviewsLoading}
+              isLoadingMore={isLoadingMore}
+              onLoadMore={() => void loadReviews(page + 1, false)}
+              pageStatus={pageStatus}
+              reviews={reviews}
+              sentinelRef={sentinelRef}
+            />
           </section>
         </div>
       ) : null}

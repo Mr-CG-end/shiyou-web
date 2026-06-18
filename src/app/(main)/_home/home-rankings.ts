@@ -1,12 +1,13 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { appCopy } from '@/content/copy';
 import { getReviewRankings, getShopRankings } from '@/libs/api/rankings';
 import { queryKeys } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
 import type { RankedReview, RankedStore } from '@/types/home';
 import type { ReviewRankingItem, ShopRankingItem } from '@/types/ranking';
+import { useCurrentSchool } from '../_school/CurrentSchoolContext';
 
 // 首页榜单仅预览 top-3。
 const HOME_RANKING_PREVIEW_SIZE = 3;
@@ -63,26 +64,37 @@ type HomeRankingsView = {
  * @returns 首页榜单视图模型。
  */
 export function useHomeRankings(): HomeRankingsView {
+  const { currentSchool, isSchoolReady } = useCurrentSchool();
+  const schoolId = currentSchool?.schoolId;
   const storesQuery = useQuery({
-    queryFn: async () => {
-      const rankings = await getShopRankings({
-        periodType: '30d',
-        size: HOME_RANKING_PREVIEW_SIZE,
-      });
-      return rankings;
-    },
-    queryKey: queryKeys.homeShopRankings(HOME_RANKING_PREVIEW_SIZE),
+    queryFn:
+      schoolId === undefined
+        ? skipToken
+        : async () => {
+            const rankings = await getShopRankings({
+              periodType: '30d',
+              schoolId,
+              size: HOME_RANKING_PREVIEW_SIZE,
+            });
+            return rankings;
+          },
+    queryKey: queryKeys.homeShopRankings(schoolId ?? null, '30d', HOME_RANKING_PREVIEW_SIZE),
     staleTime: QUERY_STALE_TIME.homeRankings,
   });
   const reviewsQuery = useQuery({
-    queryFn: async () => {
-      const rankings = await getReviewRankings({
-        periodType: HOME_REVIEW_RANKING_PERIOD_TYPE,
-        size: HOME_RANKING_PREVIEW_SIZE,
-      });
-      return rankings;
-    },
+    queryFn:
+      schoolId === undefined
+        ? skipToken
+        : async () => {
+            const rankings = await getReviewRankings({
+              periodType: HOME_REVIEW_RANKING_PERIOD_TYPE,
+              schoolId,
+              size: HOME_RANKING_PREVIEW_SIZE,
+            });
+            return rankings;
+          },
     queryKey: queryKeys.homeReviewRankings(
+      schoolId ?? null,
       HOME_REVIEW_RANKING_PERIOD_TYPE,
       HOME_RANKING_PREVIEW_SIZE,
     ),
@@ -99,8 +111,8 @@ export function useHomeRankings(): HomeRankingsView {
       reviewsResult?.ok === true
         ? reviewsResult.data.items.map(mapReviewRankingToRankedReview)
         : [],
-    isStoresLoading: storesQuery.isPending,
-    isReviewsLoading: reviewsQuery.isPending,
+    isStoresLoading: !isSchoolReady || storesQuery.isLoading,
+    isReviewsLoading: !isSchoolReady || reviewsQuery.isLoading,
     storesError: storesResult && !storesResult.ok ? storesResult.error.message : null,
     reviewsError: reviewsResult && !reviewsResult.ok ? reviewsResult.error.message : null,
   };

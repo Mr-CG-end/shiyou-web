@@ -42,6 +42,9 @@ export type StoreDetailData = {
     locationDescription?: string;
   };
   reviews?: StoreDetailReviewItem[];
+  confirmStatus?: number;
+  shopScope?: number;
+  internalShopType?: number | null;
 };
 
 const RETAO_STORE_DETAIL: StoreDetailData = {
@@ -122,13 +125,4 @@ const RETAO_STORE_DETAIL: StoreDetailData = {
   ],
 };
 
-const STORE_DETAIL_BY_ID: Record<string, StoreDetailData> = {
-  'shop-1': RETAO_STORE_DETAIL,
-  'store-retao': RETAO_STORE_DETAIL,
-};
-
 export const MOCK_STORE_DETAIL = RETAO_STORE_DETAIL;
-
-export function getMockStoreDetailById(id: string): StoreDetailData | undefined {
-  return STORE_DETAIL_BY_ID[id];
-}

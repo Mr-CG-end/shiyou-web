@@ -1,11 +1,14 @@
-import type { ReviewViewerRole } from '@/content/mock/review-detail';
 import type { AuthSession } from '@/types/auth';
 import type { ProfileUser } from '@/types/profile';
+import type { ReviewViewerRole } from '@/types/review-detail';
 
 type ReviewDetailViewerContext = {
   currentUserId: string;
   viewerRole: ReviewViewerRole;
 };
+
+type ReviewDetailSessionReader = () => Pick<AuthSession, 'token'> | null | undefined;
+type ReviewDetailSessionRestorer = () => Promise<Pick<AuthSession, 'token'> | null | undefined>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -88,4 +91,15 @@ export function isReviewViewerReady(
   cachedUser?: Pick<ProfileUser, 'id'> | null,
 ): boolean {
   return !session || (cachedUser !== null && cachedUser !== undefined);
+}
+
+export async function hasReviewDetailUserScopedSession(
+  readSession: ReviewDetailSessionReader,
+  restoreSession: ReviewDetailSessionRestorer,
+): Promise<boolean> {
+  if (readSession()) {
+    return true;
+  }
+
+  return Boolean(await restoreSession());
 }

@@ -18,20 +18,10 @@ function requestUrlAt(callIndex = 0): URL {
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal('localStorage', {
-    getItem: vi.fn(() =>
-      JSON.stringify({
-        mode: 'manual',
-        schoolId: 4,
-        schoolName: '河南师范大学',
-        updatedAt: 1_717_000_000_000,
-      }),
-    ),
-  });
 });
 
 describe('getShopRankings', () => {
-  it('sends the current school id stored in localStorage', async () => {
+  it('sends the explicit school id', async () => {
     fetchMock.mockResolvedValueOnce(
       backendResponse({
         code: 200,
@@ -76,7 +66,7 @@ describe('getShopRankings', () => {
       }),
     );
 
-    const result = await getShopRankings({ periodType: '30d' });
+    const result = await getShopRankings({ periodType: '30d', schoolId: 4 });
 
     expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
       page: '1',
@@ -109,7 +99,7 @@ describe('getShopRankings', () => {
         data: {
           rankingInfo: {
             rankingKey: 'shop_score',
-            rankingName: '全站店铺评分榜',
+            rankingName: '学校店铺评分榜',
             rankingType: 2,
             schoolId: 4,
             periodType: 'all',
@@ -118,7 +108,7 @@ describe('getShopRankings', () => {
           filterInfo: {
             schoolId: 4,
             periodType: 'all',
-            periodTypeName: '全站',
+            periodTypeName: '全量累计',
           },
           pageInfo: {
             offset: 0,
@@ -133,7 +123,7 @@ describe('getShopRankings', () => {
       }),
     );
 
-    const result = await getShopRankings({ periodType: 'all' });
+    const result = await getShopRankings({ periodType: 'all', schoolId: 4 });
 
     expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
       page: '1',
@@ -150,6 +140,16 @@ describe('getShopRankings', () => {
         },
       },
     });
+  });
+
+  it('does not send a request without a valid school id', async () => {
+    const result = await getShopRankings({
+      periodType: '30d',
+      schoolId: 0,
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: false });
   });
 });
 
@@ -199,7 +199,7 @@ describe('getReviewRankings', () => {
       }),
     );
 
-    const result = await getReviewRankings({ periodType: '7d', size: 3 });
+    const result = await getReviewRankings({ periodType: '7d', schoolId: 4, size: 3 });
 
     expect(Object.fromEntries(requestUrlAt().searchParams)).toEqual({
       page: '1',
@@ -221,5 +221,15 @@ describe('getReviewRankings', () => {
         ],
       },
     });
+  });
+
+  it('does not send a request without a valid school id', async () => {
+    const result = await getReviewRankings({
+      periodType: '30d',
+      schoolId: 0,
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: false });
   });
 });

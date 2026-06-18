@@ -34,7 +34,7 @@ describe('MainBottomNav', () => {
     expect(html).toContain('8 条未读通知');
   });
 
-  it('hides the notification badge while the notifications tab is active', () => {
+  it('keeps the notification badge visible while the notifications tab is active', () => {
     mockPathname = '/notifications';
 
     const html = renderToStaticMarkup(
@@ -42,6 +42,6 @@ describe('MainBottomNav', () => {
     );
 
     expect(html).toContain('aria-current="page"');
-    expect(html).not.toContain('8 条未读通知');
+    expect(html).toContain('8 条未读通知');
   });
 });

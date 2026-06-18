@@ -59,6 +59,13 @@ export type PublishSheet =
   | 'discard';
 
 export type PublishScopeFilter = 'all' | PublishStoreScope;
+export type PublishReviewBackTarget = 'entry' | 'storeSearch';
+type PublishReviewCleanBackAction =
+  | { type: 'step'; step: 'reviewForm' | 'storeSearch' }
+  | { type: 'route'; href: string };
+export type PublishReviewBackAction =
+  | PublishReviewCleanBackAction
+  | { type: 'confirmDiscard'; action: PublishReviewCleanBackAction };
 
 // 评分维度固定 4 项，与后端 taste_score / price_score / environment_score / service_score 一一对应。
 export type PublishRatingDimension = 'taste' | 'value' | 'env' | 'service';
@@ -151,8 +158,47 @@ export function detailToTagsShopType(
   return 2;
 }
 
-// 后端实测正文下限为 20 字（少于 20 会 400 'Content min'）；前端与之对齐。
-export const PUBLISH_REVIEW_CONTENT_MIN = 20;
+type PublishStoreDetailForSelection = {
+  id: string;
+  name: string;
+  address: string;
+  rating: number | null;
+  reviewsCount: number;
+  scopeLabel?: string;
+  category?: string;
+  locationDescription?: string;
+  shopScope?: number;
+  internalShopType?: number | null;
+};
+
+export function storeDetailToPublishSelectedStore(
+  detail: PublishStoreDetailForSelection,
+): PublishSelectedStore {
+  const selectedStore: PublishSelectedStore = {
+    id: detail.id,
+    name: detail.name,
+    address: detail.address,
+    rating: detail.rating,
+    reviewCount: detail.reviewsCount,
+    tagsShopType: detailToTagsShopType(detail.shopScope ?? 2, detail.internalShopType ?? null),
+    isPending: false,
+  };
+
+  if (detail.scopeLabel) {
+    selectedStore.scopeLabel = detail.scopeLabel;
+  }
+  if (detail.category) {
+    selectedStore.category = detail.category;
+  }
+  if (detail.locationDescription) {
+    selectedStore.locationNote = detail.locationDescription;
+  }
+
+  return selectedStore;
+}
+
+// 正文仍需填写，但不再要求达到固定字数。
+export const PUBLISH_REVIEW_CONTENT_MIN = 1;
 export const PUBLISH_REVIEW_CONTENT_MAX = 500;
 export const PUBLISH_REVIEW_IMAGE_MAX = 9;
 export const PUBLISH_REVIEW_TAG_MAX = 5;
@@ -171,6 +217,14 @@ export function parsePublishStep(value?: string): PublishStep | undefined {
     return value;
   }
   return undefined;
+}
+
+export function resolveInitialPublishStep(value?: string): PublishStep {
+  return parsePublishStep(value) ?? 'reviewForm';
+}
+
+export function shouldResetPendingStoreDraftOnEntry(initialStep: PublishStep): boolean {
+  return initialStep === 'reviewForm';
 }
 
 export function parsePublishViewerRole(value?: string): PublishViewerRole | undefined {
@@ -224,6 +278,61 @@ export function buildPublishLoginReturnTo(search: string): string {
   return query ? `/publish?${query}` : '/publish';
 }
 
+type PublishReviewBackActionContext = {
+  step: PublishStep;
+  isDirty: boolean;
+  selectedStoreId: string | undefined;
+  isPendingStore: boolean;
+  reviewFormBackTarget: PublishReviewBackTarget;
+};
+
+type PublishReviewCleanBackActionContext = Omit<PublishReviewBackActionContext, 'isDirty'>;
+
+function resolvePublishReviewCleanBackAction(
+  context: PublishReviewCleanBackActionContext,
+): PublishReviewCleanBackAction {
+  if (context.step === 'pendingStore') {
+    return { step: 'storeSearch', type: 'step' };
+  }
+
+  if (context.step === 'storeSearch') {
+    return { step: 'reviewForm', type: 'step' };
+  }
+
+  if (context.step === 'reviewForm' && context.reviewFormBackTarget === 'storeSearch') {
+    return { step: 'storeSearch', type: 'step' };
+  }
+
+  if (context.selectedStoreId && !context.isPendingStore) {
+    return { href: `/store/${context.selectedStoreId}`, type: 'route' };
+  }
+
+  return { href: '/', type: 'route' };
+}
+
+export function resolvePublishReviewBackAction(
+  context: PublishReviewBackActionContext,
+): PublishReviewBackAction {
+  return resolvePublishReviewCleanBackAction(context);
+}
+
+export function resolvePublishReviewBackTargetAfterStoreSelection(
+  _currentTarget: PublishReviewBackTarget,
+): PublishReviewBackTarget {
+  return 'storeSearch';
+}
+
+export function resolvePublishBackToStoreHref(context: {
+  selectedStoreId: string | undefined;
+  isPendingStore: boolean;
+  createdPendingStoreId: string | null | undefined;
+}): string {
+  if (context.isPendingStore) {
+    return context.createdPendingStoreId ? `/store/${context.createdPendingStoreId}` : '/';
+  }
+  return context.selectedStoreId ? `/store/${context.selectedStoreId}` : '/';
+}
+
 type PublishContentValidation =
   | { ok: true; length: number }
   | { ok: false; reason: 'too_short' | 'too_long'; length: number }; /**
@@ -271,12 +380,30 @@ type PublishMainFormSnapshot = {
   contentLength: number;
   ratingsCount: number;
   perCapitaValid: boolean;
-  // 是否仍有图片处于上传中；上传未完成时禁止提交。
-  hasUploadingImage: boolean;
+  hasUnresolvedImageUpload: boolean;
+  hasUnresolvedVoucherUpload: boolean;
 };
 
+type PublishUploadBlockersSnapshot = {
+  imageStatuses: readonly ('uploading' | 'uploaded' | 'failed')[];
+  voucherStatus: PublishVoucherStatus;
+  hasVoucherAsset: boolean;
+};
+
+export function resolvePublishUploadBlockers(
+  snapshot: PublishUploadBlockersSnapshot,
+): Pick<PublishMainFormSnapshot, 'hasUnresolvedImageUpload' | 'hasUnresolvedVoucherUpload'> {
+  return {
+    hasUnresolvedImageUpload: snapshot.imageStatuses.some((status) => status !== 'uploaded'),
+    hasUnresolvedVoucherUpload:
+      snapshot.voucherStatus === 'uploading' ||
+      snapshot.voucherStatus === 'failed' ||
+      (snapshot.voucherStatus === 'uploaded' && !snapshot.hasVoucherAsset),
+  };
+}
+
 /**
- * 主表单是否满足提交前置条件：选了店铺、正文足够长、至少一个评分项、可选人均合法、无图片上传中。
+ * 主表单是否满足提交前置条件：必填项合法，且配图与凭证上传均已处理完成。
  * @param snapshot 主表单当前关键字段的快照。
  * @returns 是否可以触发发布前确认。
  */
@@ -285,13 +412,15 @@ export function isPublishMainFormReady(snapshot: PublishMainFormSnapshot): boole
     Boolean(snapshot.storeId) &&
     snapshot.contentLength >= PUBLISH_REVIEW_CONTENT_MIN &&
     snapshot.contentLength <= PUBLISH_REVIEW_CONTENT_MAX &&
-    snapshot.ratingsCount > 0 &&
+    snapshot.ratingsCount === PUBLISH_RATING_DIMENSIONS.length &&
     snapshot.perCapitaValid &&
-    !snapshot.hasUploadingImage
+    !snapshot.hasUnresolvedImageUpload &&
+    !snapshot.hasUnresolvedVoucherUpload
   );
 }
 
 export const PUBLISH_REVIEW_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
 const PUBLISH_REVIEW_IMAGE_ACCEPT = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 /**

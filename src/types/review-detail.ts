@@ -2,6 +2,11 @@ export type ReviewViewerRole = 'guest' | 'user' | 'owner';
 
 export type ReviewInteractionState = 'none' | 'liked';
 
+export type ReviewDetailImage = {
+  displayUrl: string;
+  originalUrl: string;
+};
+
 export type ReviewComment = {
   id: string;
   author: {
@@ -23,11 +28,11 @@ export type ReviewDetailData = {
   id: string;
   viewerRole?: ReviewViewerRole;
   interactionState?: ReviewInteractionState;
+  verifiedStatus: number;
   store: {
     id: string;
     name: string;
     coverUrl: string;
-    category: string;
     verifiedInfo: string;
     rating: number;
     pricePerPerson: number;
@@ -43,7 +48,7 @@ export type ReviewDetailData = {
   timeAgo: string;
   isPublished: boolean;
   content: string;
-  images: string[];
+  images: ReviewDetailImage[];
   tags: string[];
   subRatings: {
     taste: number;

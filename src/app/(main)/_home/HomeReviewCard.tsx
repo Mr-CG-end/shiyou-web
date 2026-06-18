@@ -1,39 +1,70 @@
 'use client';
 
-import { ImageViewer } from 'antd-mobile';
+import { Toast } from 'antd-mobile';
 import { BadgeCheck, ImageOff, MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import type { ReviewFeedItem } from '@/content/mock/mobile-home';
+import { voteReview } from '@/libs/api/review-detail';
+import {
+  canStartHomeReviewLikeRequest,
+  resolveHomeReviewLikeStateFromVoteResult,
+} from './home-review-card-interaction';
 import { useReviewInteractionGuard } from './useReviewInteractionGuard';
 
-export function HomeReviewCard(props: { item: ReviewFeedItem }) {
+export function HomeReviewCard(props: {
+  item: ReviewFeedItem;
+  footerExtraAction?: React.ReactNode;
+}) {
   const copy = appCopy.homePage.feed;
-  const { item } = props;
+  const { item, footerExtraAction } = props;
   const { notifyLoginRequired, dialogElement, router } = useReviewInteractionGuard();
   const [isLiked, setIsLiked] = useState(item.interactionState === 'liked');
   const [localLikeCount, setLocalLikeCount] = useState(item.likeCount);
+  const [isLiking, setIsLiking] = useState(false);
+  const isLikingRef = useRef(false);
   const [authorAvatarFailed, setAuthorAvatarFailed] = useState(false);
   const [storeThumbFailed, setStoreThumbFailed] = useState(false);
 
   const handleLike = () => {
-    notifyLoginRequired(() => {
-      if (isLiked) {
-        setIsLiked(false);
-        setLocalLikeCount((prev) => prev - 1);
-      } else {
-        setIsLiked(true);
-        setLocalLikeCount((prev) => prev + 1);
+    if (!canStartHomeReviewLikeRequest(isLikingRef.current)) {
+      return;
+    }
+
+    notifyLoginRequired(async () => {
+      const prevLiked = isLiked;
+      const newLiked = !prevLiked;
+
+      isLikingRef.current = true;
+      setIsLiking(true);
+      setIsLiked(newLiked);
+      setLocalLikeCount((prev) => (newLiked ? prev + 1 : prev - 1));
+
+      try {
+        const result = await voteReview(item.id, 'like');
+        if (!result.ok) {
+          setIsLiked(prevLiked);
+          setLocalLikeCount((prev) => (prevLiked ? prev + 1 : prev - 1));
+          Toast.show({ icon: 'fail', content: result.error.message });
+          return;
+        }
+        const nextState = resolveHomeReviewLikeStateFromVoteResult(result.data);
+        setIsLiked(nextState.isLiked);
+        setLocalLikeCount(nextState.likeCount);
+      } catch {
+        setIsLiked(prevLiked);
+        setLocalLikeCount((prev) => (prevLiked ? prev + 1 : prev - 1));
+      } finally {
+        isLikingRef.current = false;
+        setIsLiking(false);
       }
     });
   };
 
   const handleComment = () => {
-    notifyLoginRequired(() => {
-      router.push(`/review/${item.id}#comments`);
-    });
+    router.push(`/review/${item.id}#comments`);
   };
 
   return (
@@ -49,7 +80,7 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
                 />
               ) : (
                 <Image
-                  alt={`${item.storeName} 店铺缩略图`}
+                  alt={copy.storeThumbAltTemplate(item.storeName)}
                   className="object-cover"
                   fill
                   onError={() => {
@@ -80,8 +111,6 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
                     {copy.verifiedLabel}
                   </span>
                 ) : null}
-                <span>{item.storeType}</span>
-                <span aria-hidden="true">·</span>
                 <span>{copy.pricePerPersonTemplate(item.pricePerPerson)}</span>
               </p>
               {item.keyTags.length > 0 ? (
@@ -110,20 +139,12 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
             {item.images.map((image, index) => (
               <li
                 className="relative aspect-[4/3] overflow-hidden rounded-sy-md bg-sy-primary-light"
-                key={image.src}
+                key={`${image.src}-${index}`}
               >
-                <button
+                <Link
                   aria-label={copy.imageAltTemplate(item.storeName, index + 1)}
-                  className="absolute inset-0 block h-full w-full text-left active:opacity-90"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    ImageViewer.Multi.show({
-                      images: item.images.map((img) => img.src),
-                      defaultIndex: index,
-                    });
-                  }}
-                  type="button"
+                  className="absolute inset-0 block h-full w-full active:opacity-90"
+                  href={`/review/${item.id}`}
                 >
                   <Image
                     alt={copy.imageAltTemplate(item.storeName, index + 1)}
@@ -132,7 +153,7 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
                     sizes="(max-width: 448px) 30vw, 130px"
                     src={image.src}
                   />
-                </button>
+                </Link>
                 {image.badge ? (
                   <span className="pointer-events-none absolute bottom-1 left-1 inline-flex items-center rounded-sy-full bg-sy-primary px-1.5 py-0.5 text-[10px] font-medium text-sy-primary-foreground">
                     {image.badge}
@@ -172,6 +193,7 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
             <button
               aria-label={copy.interactions.likeAriaLabel(localLikeCount)}
               aria-pressed={isLiked}
+              disabled={isLiking}
               className={`inline-flex items-center gap-1 transition-colors ${
                 isLiked ? 'text-sy-primary' : 'hover:text-sy-primary'
               }`}
@@ -194,6 +216,7 @@ export function HomeReviewCard(props: { item: ReviewFeedItem }) {
               <MessageCircle aria-hidden="true" className="size-4" strokeWidth={1.8} />
               {item.commentCount}
             </button>
+            {footerExtraAction}
           </div>
         </footer>
       </article>

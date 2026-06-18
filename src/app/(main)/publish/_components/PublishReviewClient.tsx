@@ -1,8 +1,8 @@
 'use client';
 
-import { Dialog, Toast } from 'antd-mobile';
+import { Toast } from 'antd-mobile';
 import { useRouter } from 'next/navigation';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, SetStateAction } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import {
@@ -14,10 +14,23 @@ import {
   uploadReviewImage,
   uploadVoucher,
 } from '@/libs/api/publish-review';
-import type { CreatePendingShopPayload, PublishNamedOption } from '@/libs/api/publish-review';
+import type {
+  CreatePendingShopPayload,
+  PublishNamedOption,
+  PublishUploadedAsset,
+} from '@/libs/api/publish-review';
+import { getStoreDetail } from '@/libs/api/store-detail';
+import { autoCompressImage } from '@/libs/utils/image-compression';
 import type { SearchShopResult } from '@/types/search';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
+import { useCurrentSchool } from '../../_school/CurrentSchoolContext';
 import {
+  clearPublishReviewDraft,
+  readPublishReviewDraft,
+  savePublishReviewDraft,
+} from '../publish-draft-state';
+import {
+  clearPublishPendingStoreDraft,
   isPendingStoreLocationNoteReady,
   readPublishPendingStoreDraft,
   savePublishPendingStoreDraft,
@@ -25,18 +38,30 @@ import {
 import type { PublishPendingStoreDraft } from '../publish-location-state';
 import {
   buildPublishLoginReturnTo,
+  PUBLISH_RATING_DIMENSIONS,
   PUBLISH_REVIEW_IMAGE_MAX,
+  PUBLISH_REVIEW_IMAGE_MAX_BYTES,
+  PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES,
   PUBLISH_REVIEW_TAG_MAX,
   PUBLISH_TAGS_SHOP_TYPE_FALLBACK,
+  resolvePublishBackToStoreHref,
+  resolvePublishReviewBackAction,
+  resolvePublishReviewBackTargetAfterStoreSelection,
+  resolvePublishUploadBlockers,
   storeKindToInternalShopType,
   storeKindToScope,
   storeKindToShopScope,
   storeKindToTagsShopType,
+  storeDetailToPublishSelectedStore,
+  shouldResetPendingStoreDraftOnEntry,
   validatePublishContent,
+  validatePublishImage,
   validatePublishPerCapita,
 } from '../publish-review-state';
 import type {
   PublishRatingDimension,
+  PublishReviewBackAction,
+  PublishReviewBackTarget,
   PublishScopeFilter,
   PublishSelectedStore,
   PublishSheet,
@@ -64,6 +89,7 @@ type PublishReviewClientProps = {
   initialSheet: PublishSheet | undefined;
   initialScope: PublishScopeFilter;
   initialSubmitStatus: PublishSubmitStatus;
+  initialStoreId?: string;
   previewVoucherUploaded: boolean;
   viewerRole: PublishViewerRole;
 };
@@ -77,6 +103,12 @@ const EMPTY_PENDING_DRAFT: PublishPendingStoreDraft = {
 
 const STORE_SEARCH_DEBOUNCE_MS = 300;
 const TAGS_LIMIT = 10;
+
+type PendingImageCompressionTask = {
+  id: string;
+  previewUrl: string;
+  rawFile: File;
+};
 
 function noopCleanup(): void {
   /* no-op cleanup used when optional effects are inactive */
@@ -105,10 +137,12 @@ export function PublishReviewClient({
   initialSheet,
   initialScope,
   initialSubmitStatus,
+  initialStoreId,
   previewVoucherUploaded,
   viewerRole,
 }: PublishReviewClientProps) {
   const router = useRouter();
+  const { currentSchool, isSchoolReady } = useCurrentSchool();
 
   // 步骤与表单状态都集中在这里，便于在「更换店铺」「返回修改」等动作上正确回退到之前的草稿。
   const [step, setStep] = useState<PublishStep>(initialStep);
@@ -135,7 +169,7 @@ export function PublishReviewClient({
       ? '/assets/illustrations/publish-review/receipt-redacted-sample.webp'
       : undefined,
   );
-  const [voucherUrl, setVoucherUrl] = useState<string | undefined>();
+  const [voucherAsset, setVoucherAsset] = useState<PublishUploadedAsset | undefined>();
 
   const [tagOptions, setTagOptions] = useState<PublishNamedOption[]>([]);
   const [tagsStatus, setTagsStatus] = useState<PublishOptionsStatus>('loading');
@@ -162,6 +196,14 @@ export function PublishReviewClient({
   const voucherInputRef = useRef<HTMLInputElement>(null);
   // 保存每张图片对应的 File，供上传失败后重试复用。
   const imageFilesRef = useRef<Map<string, File>>(new Map());
+  const imagesRef = useRef<PublishReviewImageItem[]>([]);
+  const imageCompressionQueueRef = useRef<PendingImageCompressionTask[]>([]);
+  const imageCompressionRunningRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const initialStoreIdAppliedRef = useRef<string | null>(null);
+  const voucherUploadTokenRef = useRef(0);
+  const reviewFormBackTargetRef = useRef<PublishReviewBackTarget>('entry');
+  const createdPendingStoreIdRef = useRef<string | null>(null);
   // 跟踪本地预览用的 objectURL，卸载时统一回收，避免内存泄漏。
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
@@ -170,8 +212,15 @@ export function PublishReviewClient({
   }
 
   useEffect(() => {
+    isMountedRef.current = true;
     const objectUrls = objectUrlsRef.current;
+    const imageFiles = imageFilesRef.current;
     return () => {
+      isMountedRef.current = false;
+      imagesRef.current = [];
+      imageCompressionQueueRef.current = [];
+      imageFiles.clear();
+      voucherUploadTokenRef.current += 1;
       for (const url of objectUrls) {
         URL.revokeObjectURL(url);
       }
@@ -186,10 +235,57 @@ export function PublishReviewClient({
     }
   };
 
+  const updateImages = (action: SetStateAction<PublishReviewImageItem[]>) => {
+    if (!isMountedRef.current) {
+      return;
+    }
+    const next = typeof action === 'function' ? action(imagesRef.current) : action;
+    imagesRef.current = next;
+    setImages(next);
+  };
+
+  const isImageActive = (id: string) =>
+    isMountedRef.current && imagesRef.current.some((item) => item.id === id);
+
+  const nextVoucherUploadToken = () => {
+    voucherUploadTokenRef.current += 1;
+    return voucherUploadTokenRef.current;
+  };
+
   // 服务端意图变化时，对齐当前步骤；客户端推进过的步骤只在 URL 显式回退时被覆盖。
   useEffect(() => {
     setStep(initialStep);
   }, [initialStep]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && shouldResetPendingStoreDraftOnEntry(initialStep)) {
+      clearPublishPendingStoreDraft(window.sessionStorage);
+    }
+  }, [initialStep]);
+
+  useEffect(() => {
+    if (!initialStoreId || initialStoreIdAppliedRef.current === initialStoreId) {
+      return noopCleanup;
+    }
+
+    initialStoreIdAppliedRef.current = initialStoreId;
+    let active = true;
+    void (async () => {
+      const result = await getStoreDetail(initialStoreId);
+      if (!active || !result.ok || !result.data) {
+        return;
+      }
+      reviewFormBackTargetRef.current = 'entry';
+      createdPendingStoreIdRef.current = null;
+      setSelectedStore(storeDetailToPublishSelectedStore(result.data));
+      setIsPendingStore(false);
+      setStep('reviewForm');
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [initialStoreId]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || step !== 'pendingStore') {
@@ -257,7 +353,7 @@ export function PublishReviewClient({
 
   // 进入主表单时拉菜品类别（一次性，重试用 token 触发）。
   useEffect(() => {
-    if (step !== 'reviewForm') {
+    if (step !== 'reviewForm' || !selectedStore) {
       return noopCleanup;
     }
     let active = true;
@@ -277,18 +373,75 @@ export function PublishReviewClient({
     return () => {
       active = false;
     };
-  }, [step, dishCategoriesRetryToken]);
+  }, [step, selectedStore, dishCategoriesRetryToken]);
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      step !== 'reviewForm' ||
+      !selectedStore ||
+      isPendingStore
+    ) {
+      return noopCleanup;
+    }
+    const timer = window.setTimeout(() => {
+      savePublishReviewDraft(window.sessionStorage, {
+        storeId: selectedStore.id,
+        content,
+        ratings,
+        tagIds,
+        dishCategoryIds,
+        perCapita,
+        uploadedImages: images
+          .filter(
+            (i): i is PublishReviewImageItem & { asset: PublishUploadedAsset } =>
+              i.status === 'uploaded' && i.asset !== undefined,
+          )
+          .map((i) => i.asset),
+        timestamp: Date.now(),
+      });
+    }, 500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    step,
+    selectedStore,
+    isPendingStore,
+    content,
+    ratings,
+    tagIds,
+    dishCategoryIds,
+    perCapita,
+    images,
+  ]);
 
   const closeSheet = () => {
     setSheet(undefined);
   };
 
-  const resetReviewForm = () => {
-    setContent('');
+  const clearPendingStoreDraft = () => {
+    if (typeof window !== 'undefined') {
+      clearPublishPendingStoreDraft(window.sessionStorage);
+    }
+  };
+
+  const resetStoreSpecificReviewFields = () => {
     setRatings({});
     setTagIds([]);
     setDishCategoryIds([]);
+    setPerCapita('');
     tagExcludeIdsRef.current = [];
+  };
+
+  const applyBackAction = (action: PublishReviewBackAction) => {
+    if (action.type === 'step') {
+      setStep(action.step);
+      return;
+    }
+    if (action.type === 'route') {
+      router.replace(action.href);
+    }
   };
 
   const handleBackOrDiscard = () => {
@@ -296,40 +449,37 @@ export function PublishReviewClient({
       content.length > 0 ||
       images.length > 0 ||
       tagIds.length > 0 ||
+      dishCategoryIds.length > 0 ||
+      perCapita.trim().length > 0 ||
       Object.values(ratings).some((v) => typeof v === 'number') ||
-      voucherStatus === 'uploaded';
-    if (step === 'reviewForm' && dirty) {
-      // Dialog.confirm 返回 Promise<boolean>；这里用 onConfirm 回调驱动，主动忽略 Promise。
-      void Dialog.confirm({
-        title: copy.discardConfirm.title,
-        content: copy.discardConfirm.description,
-        confirmText: copy.discardConfirm.confirmAction,
-        cancelText: copy.discardConfirm.cancelAction,
-        onConfirm: () => {
-          if (selectedStore && !isPendingStore) {
-            router.replace(`/store/${selectedStore.id}`);
-          } else {
-            router.replace('/');
-          }
-        },
-      });
-      return;
-    }
-    if (step === 'pendingStore') {
-      setStep('storeSearch');
-      return;
-    }
-    if (step === 'storeSearch') {
-      router.replace('/');
-      return;
-    }
-    router.back();
+      voucherStatus !== 'none';
+    applyBackAction(
+      resolvePublishReviewBackAction({
+        isDirty: dirty,
+        isPendingStore,
+        reviewFormBackTarget: reviewFormBackTargetRef.current,
+        selectedStoreId: selectedStore?.id,
+        step,
+      }),
+    );
   };
 
   const handleSelectStore = (store: SearchShopResult) => {
     if (viewerRole === 'guest') {
       setSheet('login');
       return;
+    }
+    if (!isPendingStore && selectedStore?.id === store.id) {
+      reviewFormBackTargetRef.current = resolvePublishReviewBackTargetAfterStoreSelection(
+        reviewFormBackTargetRef.current,
+      );
+      createdPendingStoreIdRef.current = null;
+      setStep('reviewForm');
+      return;
+    }
+    const hadSelectedStore = Boolean(selectedStore);
+    if (hadSelectedStore) {
+      resetStoreSpecificReviewFields();
     }
     // 先用搜索结果占位进入主表单，标签按兜底 shopType；再异步补全详情。
     setSelectedStore({
@@ -342,7 +492,29 @@ export function PublishReviewClient({
       isPending: false,
     });
     setIsPendingStore(false);
-    resetReviewForm();
+    createdPendingStoreIdRef.current = null;
+    reviewFormBackTargetRef.current = resolvePublishReviewBackTargetAfterStoreSelection(
+      reviewFormBackTargetRef.current,
+    );
+
+    if (typeof window !== 'undefined') {
+      const draft = readPublishReviewDraft(window.sessionStorage);
+      if (draft && draft.storeId === store.id) {
+        setContent(draft.content);
+        setRatings(draft.ratings);
+        setTagIds(draft.tagIds);
+        setDishCategoryIds(draft.dishCategoryIds);
+        setPerCapita(draft.perCapita);
+        const restoredImages = draft.uploadedImages.map((asset, idx) => ({
+          id: `${idSeed}-img-restored-${idx}`,
+          url: asset.display_url,
+          asset,
+          status: 'uploaded' as const,
+        }));
+        updateImages(restoredImages);
+      }
+    }
+
     setStep('reviewForm');
 
     void (async () => {
@@ -377,7 +549,9 @@ export function PublishReviewClient({
   };
 
   const handlePendingSubmit = (draft: PublishPendingStoreDraft) => {
+    const hadSelectedStore = Boolean(selectedStore);
     setPendingDraft(draft);
+    createdPendingStoreIdRef.current = null;
     // 走「创建待确认店铺」分支：把刚提交的草稿当作即将创建的店铺关联到主表单。
     const { storeKind } = draft;
     const kindOption = copy.pendingStore.storeKindOptions.find(
@@ -400,13 +574,13 @@ export function PublishReviewClient({
     };
     setSelectedStore(stub);
     setIsPendingStore(true);
-    resetReviewForm();
+    if (hadSelectedStore) {
+      resetStoreSpecificReviewFields();
+    }
     setStep('reviewForm');
   };
 
   const handleChangeStore = () => {
-    setSelectedStore(undefined);
-    setIsPendingStore(false);
     setStep('storeSearch');
   };
 
@@ -436,41 +610,101 @@ export function PublishReviewClient({
   // 上传单张图片：成功后用后端 URL 替换本地预览并回收 blob，失败则置为可重试态。
   const runImageUpload = async (id: string, file: File, previewUrl: string) => {
     const result = await uploadReviewImage(file);
+    if (!isImageActive(id)) {
+      imageFilesRef.current.delete(id);
+      revokeObjectUrl(previewUrl);
+      return;
+    }
     if (result.ok) {
       revokeObjectUrl(previewUrl);
       imageFilesRef.current.delete(id);
-      setImages((prev) =>
+      updateImages((prev) =>
         prev.map((item) =>
-          item.id === id ? { ...item, url: result.data, status: 'uploaded' } : item,
+          item.id === id
+            ? { ...item, url: result.data.display_url, asset: result.data, status: 'uploaded' }
+            : item,
         ),
       );
       return;
     }
-    setImages((prev) =>
+    updateImages((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: 'failed' } : item)),
     );
     Toast.show({ icon: 'fail', content: copy.errors.imageUploadFailed });
   };
 
-  const startImageUpload = (file: File) => {
+  const processNextImageCompression = () => {
+    if (imageCompressionRunningRef.current) {
+      return;
+    }
+    const task = imageCompressionQueueRef.current.shift();
+    if (!task) {
+      return;
+    }
+
+    imageCompressionRunningRef.current = true;
+    void (async () => {
+      try {
+        if (!isImageActive(task.id)) {
+          return;
+        }
+
+        const compressedFile = await autoCompressImage(task.rawFile);
+
+        if (!isImageActive(task.id)) {
+          return;
+        }
+
+        if (compressedFile.size > PUBLISH_REVIEW_IMAGE_MAX_BYTES) {
+          revokeObjectUrl(task.previewUrl);
+          imageFilesRef.current.delete(task.id);
+          updateImages((prev) => prev.filter((item) => item.id !== task.id));
+          Toast.show({ icon: 'fail', content: copy.errors.imageSizeInvalid });
+          return;
+        }
+
+        imageFilesRef.current.set(task.id, compressedFile);
+        void runImageUpload(task.id, compressedFile, task.previewUrl);
+      } finally {
+        imageCompressionRunningRef.current = false;
+        if (isMountedRef.current) {
+          processNextImageCompression();
+        }
+      }
+    })();
+  };
+
+  const startImageUpload = (rawFile: File) => {
+    if (!isMountedRef.current) {
+      return;
+    }
     idCounter.current += 1;
     const id = `${idSeed}-img-${idCounter.current}`;
-    const previewUrl = URL.createObjectURL(file);
+
+    const previewUrl = URL.createObjectURL(rawFile);
     objectUrlsRef.current.add(previewUrl);
-    imageFilesRef.current.set(id, file);
-    setImages((prev) => [...prev, { id, url: previewUrl, status: 'uploading' }]);
-    void runImageUpload(id, file, previewUrl);
+    updateImages((prev) => [...prev, { id, url: previewUrl, status: 'uploading' }]);
+    imageCompressionQueueRef.current.push({ id, previewUrl, rawFile });
+    processNextImageCompression();
   };
 
   const handleImageFilesSelected = (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;
     if (fileList && fileList.length > 0) {
-      const remaining = Math.max(PUBLISH_REVIEW_IMAGE_MAX - images.length, 0);
+      const remaining = Math.max(PUBLISH_REVIEW_IMAGE_MAX - imagesRef.current.length, 0);
       for (const file of [...fileList].slice(0, remaining)) {
+        const validation = validatePublishImage({ type: file.type, size: 0 });
+        if (!validation.ok) {
+          Toast.show({ icon: 'fail', content: copy.errors.imageFormatInvalid });
+          continue;
+        }
+        if (file.size > PUBLISH_REVIEW_IMAGE_SOURCE_MAX_BYTES) {
+          Toast.show({ icon: 'fail', content: copy.errors.imageSourceTooLarge });
+          continue;
+        }
         startImageUpload(file);
       }
     }
-    // 清空 value，允许再次选择同一文件时仍触发 change。
     event.target.value = '';
   };
 
@@ -483,27 +717,37 @@ export function PublishReviewClient({
     if (!file) {
       return;
     }
-    const previewUrl = images.find((item) => item.id === id)?.url ?? URL.createObjectURL(file);
+    const previewUrl =
+      imagesRef.current.find((item) => item.id === id)?.url ?? URL.createObjectURL(file);
     objectUrlsRef.current.add(previewUrl);
-    setImages((prev) =>
+    updateImages((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: 'uploading' } : item)),
     );
     void runImageUpload(id, file, previewUrl);
   };
 
   const handleRemoveImage = (id: string) => {
-    const target = images.find((item) => item.id === id);
+    const target = imagesRef.current.find((item) => item.id === id);
     if (target?.url.startsWith('blob:')) {
       revokeObjectUrl(target.url);
     }
     imageFilesRef.current.delete(id);
-    setImages((prev) => prev.filter((item) => item.id !== id));
+    imageCompressionQueueRef.current = imageCompressionQueueRef.current.filter(
+      (task) => task.id !== id,
+    );
+    updateImages((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const runVoucherUpload = async (file: File, previewUrl: string) => {
+  const runVoucherUpload = async (file: File, previewUrl: string, token: number) => {
     const result = await uploadVoucher(file);
+    if (!isMountedRef.current || token !== voucherUploadTokenRef.current) {
+      revokeObjectUrl(previewUrl);
+      return;
+    }
     if (result.ok) {
-      setVoucherUrl(result.data);
+      revokeObjectUrl(previewUrl);
+      setVoucherThumbUrl(result.data.display_url);
+      setVoucherAsset(result.data);
       setVoucherStatus('uploaded');
       return;
     }
@@ -524,10 +768,11 @@ export function PublishReviewClient({
     }
     const previewUrl = URL.createObjectURL(file);
     objectUrlsRef.current.add(previewUrl);
+    const token = nextVoucherUploadToken();
     setVoucherThumbUrl(previewUrl);
-    setVoucherUrl(undefined);
+    setVoucherAsset(undefined);
     setVoucherStatus('uploading');
-    void runVoucherUpload(file, previewUrl);
+    void runVoucherUpload(file, previewUrl, token);
   };
 
   const handleVoucherUpload = () => {
@@ -539,12 +784,13 @@ export function PublishReviewClient({
   };
 
   const clearVoucher = () => {
+    nextVoucherUploadToken();
     if (voucherThumbUrl) {
       revokeObjectUrl(voucherThumbUrl);
     }
     setVoucherStatus('none');
     setVoucherThumbUrl(undefined);
-    setVoucherUrl(undefined);
+    setVoucherAsset(undefined);
   };
 
   const handleVoucherRemove = () => {
@@ -594,6 +840,28 @@ export function PublishReviewClient({
     setPerCapita(value);
   };
 
+  const ensureUploadsResolved = () => {
+    const blockers = resolvePublishUploadBlockers({
+      imageStatuses: images.map((image) => image.status),
+      voucherStatus,
+      hasVoucherAsset: voucherAsset !== undefined,
+    });
+    if (!blockers.hasUnresolvedImageUpload && !blockers.hasUnresolvedVoucherUpload) {
+      return true;
+    }
+
+    let message = copy.submitBar.resolveVoucherUpload;
+    if (images.some((image) => image.status === 'uploading')) {
+      message = copy.submitBar.waitForImages;
+    } else if (images.some((image) => image.status === 'failed')) {
+      message = copy.submitBar.resolveFailedImages;
+    } else if (voucherStatus === 'uploading') {
+      message = copy.submitBar.waitForVoucher;
+    }
+    Toast.show({ icon: 'fail', content: message });
+    return false;
+  };
+
   const handleOpenConfirm = () => {
     if (!selectedStore) {
       Toast.show({ icon: 'fail', content: copy.errors.noStoreSelected });
@@ -601,15 +869,18 @@ export function PublishReviewClient({
     }
     const c = validatePublishContent(content);
     if (!c.ok) {
-      Toast.show({ icon: 'fail', content: copy.errors.contentTooShort });
+      Toast.show({ icon: 'fail', content: copy.errors.contentRequired });
       return;
     }
-    if (Object.keys(ratings).length === 0) {
+    if (PUBLISH_RATING_DIMENSIONS.some((dim) => typeof ratings[dim] !== 'number')) {
       Toast.show({ icon: 'fail', content: copy.errors.ratingRequired });
       return;
     }
     if (!validatePublishPerCapita(perCapita).ok) {
       Toast.show({ icon: 'fail', content: copy.mainForm.perCapitaInvalid });
+      return;
+    }
+    if (!ensureUploadsResolved()) {
       return;
     }
     setSubmitStatus('confirming');
@@ -658,44 +929,79 @@ export function PublishReviewClient({
     if (!selectedStore) {
       return;
     }
+    if (!ensureUploadsResolved()) {
+      setSubmitStatus('idle');
+      return;
+    }
 
     let shopId = Number(selectedStore.id);
     if (isPendingStore) {
-      const payload = buildPendingShopPayload(pendingDraft);
-      if (!payload) {
-        setSubmitStatus('error');
-        return;
-      }
-      const created = await createPendingShop(payload);
-      if (!created.ok) {
-        if (matchesAny(created.error.message, LIMIT_ERROR_KEYWORDS)) {
-          setSubmitStatus('idle');
-          setSheet('limit');
-        } else {
+      const createdPendingStoreId = createdPendingStoreIdRef.current;
+      if (createdPendingStoreId) {
+        shopId = Number(createdPendingStoreId);
+      } else {
+        const payload = buildPendingShopPayload(pendingDraft);
+        if (!payload) {
           setSubmitStatus('error');
-          Toast.show({ icon: 'fail', content: created.error.message });
+          return;
         }
-        return;
+        const created = await createPendingShop(payload);
+        if (!created.ok) {
+          if (matchesAny(created.error.message, LIMIT_ERROR_KEYWORDS)) {
+            setSubmitStatus('idle');
+            setSheet('limit');
+          } else {
+            setSubmitStatus('error');
+            Toast.show({ icon: 'fail', content: created.error.message });
+          }
+          return;
+        }
+        shopId = created.data;
+        createdPendingStoreIdRef.current = String(created.data);
+        setSelectedStore((prev) => (prev ? { ...prev, id: String(created.data) } : prev));
       }
-      shopId = created.data;
+    }
+
+    const tasteScore = ratings.taste;
+    const priceScore = ratings.value;
+    const environmentScore = ratings.env;
+    const serviceScore = ratings.service;
+    if (
+      tasteScore === undefined ||
+      priceScore === undefined ||
+      environmentScore === undefined ||
+      serviceScore === undefined
+    ) {
+      setSubmitStatus('idle');
+      Toast.show({ icon: 'fail', content: copy.errors.ratingRequired });
+      return;
     }
 
     // 可选字段直接传 undefined，由 submitReview 决定是否写入 body。
     const result = await submitReview({
       shopId,
       content,
-      tasteScore: ratings.taste,
-      priceScore: ratings.value,
-      environmentScore: ratings.env,
-      serviceScore: ratings.service,
+      tasteScore,
+      priceScore,
+      environmentScore,
+      serviceScore,
       avgPrice: resolveAvgPrice(),
-      images: images.filter((item) => item.status === 'uploaded').map((item) => item.url),
+      imageAssets: images
+        .filter(
+          (item): item is PublishReviewImageItem & { asset: PublishUploadedAsset } =>
+            item.status === 'uploaded' && item.asset !== undefined,
+        )
+        .map((item) => item.asset),
       tagIds,
       dishCategoryIds,
-      voucherUrl,
+      voucherAsset,
     });
 
     if (result.ok) {
+      if (typeof window !== 'undefined') {
+        clearPublishReviewDraft(window.sessionStorage);
+        clearPublishPendingStoreDraft(window.sessionStorage);
+      }
       // 后端发布成功统一返回 { reviewID }，响应无待审核标志；无论店铺是否待确认，一律进入「发布成功」。
       setPublishedReviewId(result.data);
       setSubmitStatus('success');
@@ -724,6 +1030,7 @@ export function PublishReviewClient({
   };
 
   const handleViewReview = () => {
+    clearPendingStoreDraft();
     if (publishedReviewId) {
       router.replace(`/review/${publishedReviewId}`);
       return;
@@ -732,11 +1039,14 @@ export function PublishReviewClient({
   };
 
   const handleBackToStore = () => {
-    if (!selectedStore || isPendingStore) {
-      router.replace('/');
-      return;
-    }
-    router.replace(`/store/${selectedStore.id}`);
+    clearPendingStoreDraft();
+    router.replace(
+      resolvePublishBackToStoreHref({
+        createdPendingStoreId: createdPendingStoreIdRef.current,
+        isPendingStore,
+        selectedStoreId: selectedStore?.id,
+      }),
+    );
   };
 
   const handleGuestLoginConfirm = () => {
@@ -754,8 +1064,19 @@ export function PublishReviewClient({
 
   // pendingAudit 仅由 URL（?step=pendingAudit / ?status=pending_audit）驱动，用于设计稿预览；
   // 真实发布成功统一进入「发布成功」，不再自动进入此态。
-  if (step === 'pendingAudit' || submitStatus === 'pending_audit') {
-    return <PublishPendingAuditScreen onBackToStore={handleBackToStore} />;
+  // 注意：如果是带凭证的发布 (voucherUploaded)，拦截成功态并统一进入新的高级“凭证审核中”页面。
+  if (
+    step === 'pendingAudit' ||
+    submitStatus === 'pending_audit' ||
+    (step === 'success' && voucherUploaded)
+  ) {
+    return (
+      <PublishPendingAuditScreen
+        onBackToHome={() => {
+          router.replace('/');
+        }}
+      />
+    );
   }
 
   if (step === 'success') {
@@ -763,7 +1084,7 @@ export function PublishReviewClient({
       <PublishSuccessScreen
         onBackToStore={handleBackToStore}
         onViewReview={handleViewReview}
-        voucherPending={voucherUploaded}
+        voucherPending={false} // 已在上方被拦截，因此此处传入 false 即可
       />
     );
   }
@@ -792,6 +1113,7 @@ export function PublishReviewClient({
 
       {step === 'storeSearch' ? (
         <PublishStoreSearchStep
+          isSchoolReady={isSchoolReady}
           keyword={keyword}
           onBack={handleBackOrDiscard}
           onCreatePending={handleCreatePending}
@@ -799,6 +1121,7 @@ export function PublishReviewClient({
           onScopeChange={setScope}
           onSelectStore={handleSelectStore}
           searchKeyword={debouncedKeyword}
+          schoolId={currentSchool?.schoolId ?? null}
           scope={scope}
         />
       ) : null}
@@ -813,12 +1136,13 @@ export function PublishReviewClient({
         />
       ) : null}
 
-      {step === 'reviewForm' && selectedStore ? (
+      {step === 'reviewForm' ? (
         <PublishMainFormStep
           content={content}
           dishCategoriesStatus={dishCategoriesStatus}
           dishCategoryOptions={dishCategoryOptions}
           images={images}
+          hasVoucherAsset={voucherAsset !== undefined}
           isPendingStore={isPendingStore}
           onAddImage={handleAddImage}
           onBack={handleBackOrDiscard}

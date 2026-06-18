@@ -5,7 +5,6 @@
  * 参照 `home.ts` adapter 模式：类型守卫 → 字段清洗 → 映射 → 统一返回 `AuthApiResult`。
  */
 
-import { readCurrentSchoolPreference } from '@/libs/school/current-school';
 import type { AuthApiResult, AuthError } from '@/types/auth';
 import type {
   BackendRankingPageInfo,
@@ -36,32 +35,32 @@ const MAX_PAGE_SIZE = 10;
 // 查询参数
 // ---------------------------------------------------------------------------
 
-export type ShopRankingQuery = {
+type ShopRankingQuery = {
   page?: number;
   periodType: ShopRankingPeriodType;
-  schoolId?: number;
+  schoolId: number;
   size?: number;
 };
 
-export type ReviewRankingQuery = {
+type ReviewRankingQuery = {
   page?: number;
   periodType: ReviewRankingPeriodType;
+  schoolId: number;
   size?: number;
-  schoolId?: number;
 };
 
 // ---------------------------------------------------------------------------
 // adapter 返回的聚合结果
 // ---------------------------------------------------------------------------
 
-export type ShopRankingResult = {
+type ShopRankingResult = {
   filterInfo: BackendShopFilterInfo;
   items: ShopRankingItem[];
   pagination: ShopRankingPagination;
   rankingInfo: BackendShopRankingInfo;
 };
 
-export type ReviewRankingResult = {
+type ReviewRankingResult = {
   filterInfo: BackendReviewFilterInfo;
   items: ReviewRankingItem[];
   pagination: ReviewRankingPagination;
@@ -97,14 +96,8 @@ function normalizePageSize(value: unknown): number {
     : DEFAULT_PAGE_SIZE;
 }
 
-function resolveRankingSchoolId(schoolId: number | undefined): number | undefined {
-  if (typeof schoolId === 'number' && Number.isInteger(schoolId) && schoolId > 0) {
-    return schoolId;
-  }
-  if (typeof localStorage === 'undefined') {
-    return undefined;
-  }
-  return readCurrentSchoolPreference(localStorage)?.schoolId;
+function isValidSchoolId(schoolId: number): boolean {
+  return Number.isInteger(schoolId) && schoolId > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -303,18 +296,18 @@ function buildShopRankingsEndpoint(query: ShopRankingQuery): string {
   const params = new URLSearchParams({
     page: String(normalizePage(query.page)),
     periodType: query.periodType,
+    schoolId: String(query.schoolId),
     size: String(normalizePageSize(query.size)),
   });
-  const schoolId = resolveRankingSchoolId(query.schoolId);
-  if (schoolId !== undefined) {
-    params.set('schoolId', String(schoolId));
-  }
   return `${SHOP_RANKINGS_ENDPOINT}?${params.toString()}`;
 }
 
 export async function getShopRankings(
   query: ShopRankingQuery,
 ): Promise<AuthApiResult<ShopRankingResult>> {
+  if (!isValidSchoolId(query.schoolId)) {
+    return makeUnknownError();
+  }
   const result = await getBackendJson<BackendShopRankingData>(buildShopRankingsEndpoint(query));
 
   if (!result.ok) {
@@ -350,18 +343,18 @@ function buildReviewRankingsEndpoint(query: ReviewRankingQuery): string {
   const params = new URLSearchParams({
     page: String(normalizePage(query.page)),
     periodType: query.periodType,
+    schoolId: String(query.schoolId),
     size: String(normalizePageSize(query.size)),
   });
-  const schoolId = resolveRankingSchoolId(query.schoolId);
-  if (schoolId !== undefined) {
-    params.set('schoolId', String(schoolId));
-  }
   return `${REVIEW_RANKINGS_ENDPOINT}?${params.toString()}`;
 }
 
 export async function getReviewRankings(
   query: ReviewRankingQuery,
 ): Promise<AuthApiResult<ReviewRankingResult>> {
+  if (!isValidSchoolId(query.schoolId)) {
+    return makeUnknownError();
+  }
   const result = await getBackendJson<BackendReviewRankingData>(buildReviewRankingsEndpoint(query));
 
   if (!result.ok) {

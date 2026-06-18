@@ -1,0 +1,8 @@
+⨯ Another next dev server is already running.
+
+- Local:        http://localhost:3000
+- PID:          15764
+- Dir:          D:\Frontend\SHIYOU\shiyou-web
+- Log:          .next\dev\logs\next-development.log
+
+Run taskkill /PID 15764 /F to stop it.

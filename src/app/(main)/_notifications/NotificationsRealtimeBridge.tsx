@@ -141,7 +141,17 @@ export function NotificationsRealtimeBridge() {
         return;
       }
 
-      const socket = new WebSocket(url);
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(url);
+      } catch {
+        if (!disposed && shouldReconnect) {
+          reconnectTimerRef.current = setTimeout(() => {
+            connect();
+          }, RECONNECT_DELAY_MS);
+        }
+        return;
+      }
       socketRef.current = socket;
 
       socket.addEventListener('message', (event) => {
@@ -156,6 +166,9 @@ export function NotificationsRealtimeBridge() {
 
         if (message.type === 'unread_count') {
           setUnreadCount(message.count);
+          if (window.location.pathname === '/notifications') {
+            window.dispatchEvent(new CustomEvent('shiyou-notifications-reload'));
+          }
           return;
         }
 
@@ -204,7 +217,10 @@ export function NotificationsRealtimeBridge() {
       if (reconnectTimerRef.current !== null) {
         clearTimeout(reconnectTimerRef.current);
       }
-      socketRef.current?.close();
+      const currentSocket = socketRef.current;
+      if (currentSocket) {
+        currentSocket.close();
+      }
     };
   }, [sessionToken, setHasAuthChecked, setIsAuthenticated, setItems, setUnreadCount]);
 

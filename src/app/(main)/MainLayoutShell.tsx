@@ -4,9 +4,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { createContext, use, useEffect, useState } from 'react';
 import { getCurrentUser } from '@/libs/auth/current-user';
+import { isExplicitLogoutPending } from '@/libs/auth/session';
 import { MainBottomNav } from './_components/MainBottomNav';
 import { NotificationsProvider, useNotifications } from './_notifications/NotificationsContext';
 import { NotificationsRealtimeBridge } from './_notifications/NotificationsRealtimeBridge';
+import { CurrentSchoolProvider } from './_school/CurrentSchoolContext';
 import { buildLoginRedirectHref, isAuthRequiredPath } from './auth-required-routes';
 
 const BottomNavVisibilityContext = createContext<((next: boolean) => void) | undefined>(undefined);
@@ -55,6 +57,9 @@ function ShellInner(props: { children: ReactNode }) {
 
   useEffect(() => {
     if (hasAuthChecked && !isAuthenticated && isProtectedPath) {
+      if (isExplicitLogoutPending()) {
+        return;
+      }
       const searchSuffix = window.location.search;
       router.replace(buildLoginRedirectHref(pathname, searchSuffix));
     }
@@ -86,9 +91,11 @@ function ShellInner(props: { children: ReactNode }) {
 
 export function MainLayoutShell(props: { children: ReactNode }) {
   return (
-    <NotificationsProvider>
-      <NotificationsRealtimeBridge />
-      <ShellInner>{props.children}</ShellInner>
-    </NotificationsProvider>
+    <CurrentSchoolProvider>
+      <NotificationsProvider>
+        <NotificationsRealtimeBridge />
+        <ShellInner>{props.children}</ShellInner>
+      </NotificationsProvider>
+    </CurrentSchoolProvider>
   );
 }

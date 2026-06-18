@@ -8,22 +8,23 @@ type VerifyEmailCode = (
 
 type ChangePhoneByEmail = (payload: ChangePhoneByEmailRequest) => Promise<AuthApiResult<true>>;
 
-export async function submitRecoverAccountChange(
-  payload: ChangePhoneByEmailRequest,
-  actions: {
-    changePhoneByEmail: ChangePhoneByEmail;
-    verifyEmailCode: VerifyEmailCode;
-  },
+export async function submitRecoverAccountStep1(
+  email: string,
+  code: string,
+  verifyEmailCode: VerifyEmailCode,
 ): Promise<AuthApiResult<true>> {
-  const email = payload.email.trim();
-  const verifyResult = await actions.verifyEmailCode(email, payload.code, 'find_phone');
-  if (!verifyResult.ok) {
-    return verifyResult;
-  }
+  const result = await verifyEmailCode(email.trim(), code, 'find_phone');
+  return result;
+}
 
-  return actions.changePhoneByEmail({
-    email,
+export async function submitRecoverAccountStep2(
+  payload: ChangePhoneByEmailRequest,
+  changePhoneByEmail: ChangePhoneByEmail,
+): Promise<AuthApiResult<true>> {
+  const result = await changePhoneByEmail({
+    email: payload.email.trim(),
     newPhone: payload.newPhone,
     code: payload.code,
   });
+  return result;
 }

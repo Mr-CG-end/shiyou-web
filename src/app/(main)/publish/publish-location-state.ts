@@ -1,6 +1,6 @@
 import type { PublishStoreKind } from './publish-review-state';
 
-export const PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY = 'publishPendingStoreDraft';
+const PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY = 'publishPendingStoreDraft';
 
 export type PublishPendingStoreDraft = {
   name: string;
@@ -24,7 +24,7 @@ export type PublishLocationSelection = {
   longitude: number;
 };
 
-export type PublishLocationSummary = {
+type PublishLocationSummary = {
   title: string;
   description: string;
 };
@@ -46,8 +46,9 @@ export function isValidPublishCoordinatePair(latitude: unknown, longitude: unkno
   );
 }
 
-export function isPendingStoreLocationNoteReady(locationNote: string): boolean {
-  return locationNote.trim().length > 0;
+// 位置说明是选填字段；保留 helper 供提交链路表达“此字段不阻塞创建”。
+export function isPendingStoreLocationNoteReady(_locationNote: string): boolean {
+  return true;
 }
 
 function isPublishPendingStoreDraft(value: unknown): value is PublishPendingStoreDraft {
@@ -110,6 +111,10 @@ export function savePublishPendingStoreDraft(
   draft: PublishPendingStoreDraft,
 ): void {
   storage.setItem(PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+}
+
+export function clearPublishPendingStoreDraft(storage: Pick<Storage, 'removeItem'>): void {
+  storage.removeItem(PUBLISH_PENDING_STORE_DRAFT_STORAGE_KEY);
 }
 
 export function readPublishPendingStoreDraft(

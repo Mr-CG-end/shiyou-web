@@ -14,8 +14,8 @@ const backendReview = {
   shop: {
     id: 3,
     name: '紫荆园川菜馆',
-    category: '川菜',
     address: '北京市海淀区中关村北大街12号',
+    cover_image: 'http://img/shop-cover.webp',
   },
   content: '川菜很正宗，麻辣适中，价格也划算！推荐水煮鱼。',
   overall_score: 4.7,
@@ -26,8 +26,8 @@ const backendReview = {
   avg_price: 65,
   cover_image: 'http://img/review-cover.webp',
   images: [
-    { id: 2, url: 'http://img/review-b.webp', sort_order: 2 },
-    { id: 1, url: 'http://img/review-a.webp', sort_order: 1 },
+    { id: 2, display_url: 'http://img/review-b.webp', sort_order: 2 },
+    { id: 1, display_url: 'http://img/review-a.webp', sort_order: 1 },
   ],
   tags: [
     { id: 4, name: '环境不错' },
@@ -90,6 +90,7 @@ describe('home API adapter', () => {
     fetchMock.mockResolvedValueOnce(backendReviewsResponse());
 
     const result = await getHomeSnapshot({
+      schoolId: 4,
       latitude: 35.303_241,
       longitude: 113.926_682,
       dishCategory: 'overall',
@@ -105,6 +106,7 @@ describe('home API adapter', () => {
       size: '20',
       lat: '35.303241',
       lng: '113.926682',
+      schoolId: '4',
     });
     expect(requestUrl.search).not.toContain('dish_category');
     expect(requestUrl.search).not.toContain('internal_shop_type');
@@ -121,8 +123,7 @@ describe('home API adapter', () => {
             id: '2',
             interactionState: 'none',
             storeName: '紫荆园川菜馆',
-            storeType: '川菜',
-            storeThumb: 'http://img/review-cover.webp',
+            storeThumb: 'http://img/shop-cover.webp',
             verified: true,
             rating: 4.7,
             pricePerPerson: '65',
@@ -130,14 +131,12 @@ describe('home API adapter', () => {
             images: [{ src: 'http://img/review-a.webp' }, { src: 'http://img/review-b.webp' }],
             author: {
               name: '用户小红',
-              avatar: '/assets/mock/mobile-home/avatars/avatar-author-girl.webp',
               avatar: '/assets/defaults/default-avatar.webp',
             },
             publishedAt: '05-25 08:18',
             likeCount: 890,
             commentCount: 120,
             keyTags: ['环境不错', '会再来', '价格实惠'],
-            categoryKey: 'off-campus-shop',
           },
         ],
         pagination: {
@@ -160,12 +159,13 @@ describe('home API adapter', () => {
     async (internalShopType, dishCategory) => {
       fetchMock.mockResolvedValueOnce(backendReviewsResponse());
 
-      await getHomeSnapshot({ dishCategory });
+      await getHomeSnapshot({ dishCategory, schoolId: 4 });
 
       const requestUrl = requestUrlAt();
       expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
         page: '1',
         size: '20',
+        schoolId: '4',
         internal_shop_type: internalShopType,
       });
     },
@@ -183,6 +183,7 @@ describe('home API adapter', () => {
     );
 
     const result = await getHomeSnapshot({
+      schoolId: 4,
       latitude: Number.NaN,
       longitude: Number.POSITIVE_INFINITY,
       page: 0,
@@ -193,6 +194,7 @@ describe('home API adapter', () => {
     expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
       page: '1',
       size: '20',
+      schoolId: '4',
     });
     expect(result).toEqual({
       ok: true,
@@ -229,6 +231,7 @@ describe('home API adapter', () => {
   it('accepts current backend reviews when tags or images are omitted', async () => {
     const reviewWithoutOptionalFields = {
       ...backendReview,
+      shop: { ...backendReview.shop, cover_image: '' },
       tags: undefined,
       cover_image: undefined,
       images: undefined,
@@ -243,7 +246,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -253,11 +256,11 @@ describe('home API adapter', () => {
     expect(result.data.feedItems[0]).toMatchObject({
       images: [],
       keyTags: [],
-      storeThumb: '',
+      storeThumb: '/assets/defaults/default-store-cover.webp',
     });
   });
 
-  it('accepts current backend reviews when user and shop category are omitted', async () => {
+  it('accepts current backend reviews when the user is null', async () => {
     const {
       dislike_count: _dislike_count,
       environment_score: _environment_score,
@@ -267,11 +270,9 @@ describe('home API adapter', () => {
       view_count: _view_count,
       ...reviewWithoutRemovedFields
     } = backendReview;
-    const { category: _category, ...shopWithoutRemovedFields } = backendReview.shop;
     const currentBackendReview = {
       ...reviewWithoutRemovedFields,
       user: null,
-      shop: shopWithoutRemovedFields,
     };
     fetchMock.mockResolvedValueOnce(
       backendReviewsResponse({
@@ -283,7 +284,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -294,8 +295,7 @@ describe('home API adapter', () => {
       author: {
         name: '匿名食友',
       },
-      categoryKey: 'off-campus-shop',
-      storeType: '校园美食',
+      storeThumb: 'http://img/shop-cover.webp',
     });
   });
 
@@ -311,7 +311,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -320,8 +320,7 @@ describe('home API adapter', () => {
     expect(result.data.feedItems).toHaveLength(1);
     expect(result.data.feedItems[0]).toMatchObject({
       storeName: '未知店铺',
-      storeType: '校园美食',
-      categoryKey: 'off-campus-shop',
+      storeThumb: '/assets/defaults/default-store-cover.webp',
     });
   });
 
@@ -345,7 +344,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -376,7 +375,7 @@ describe('home API adapter', () => {
       }),
     );
 
-    const result = await getHomeSnapshot({});
+    const result = await getHomeSnapshot({ schoolId: 4 });
 
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -395,7 +394,7 @@ describe('home API adapter', () => {
         }),
       );
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result).toEqual({
         ok: false,
@@ -412,7 +411,7 @@ describe('home API adapter', () => {
         }),
       );
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -437,7 +436,7 @@ describe('home API adapter', () => {
         }),
       );
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -448,7 +447,7 @@ describe('home API adapter', () => {
     it('returns a normalized error when fetch rejects, never throws', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
 
-      const result = await getHomeSnapshot({});
+      const result = await getHomeSnapshot({ schoolId: 4 });
 
       expect(result.ok).toBe(false);
       if (!result.ok) {

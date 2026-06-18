@@ -1,21 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBackendJson, postBackendJson } from './client';
+import { getBackendJson, postBackendJson, putBackendJson } from './client';
 import {
   getReviewComments,
   getReviewDetail,
   publishComment,
   publishReply,
+  toggleReviewLikeAccepted,
   voteReview,
+  updateReview,
 } from './review-detail';
 
 vi.mock('./client', () => ({
   deleteBackendJson: vi.fn(),
   getBackendJson: vi.fn(),
   postBackendJson: vi.fn(),
+  putBackendJson: vi.fn(),
 }));
 
 const getBackendJsonMock = vi.mocked(getBackendJson);
 const postBackendJsonMock = vi.mocked(postBackendJson);
+const putBackendJsonMock = vi.mocked(putBackendJson);
 
 function makeDetailPayload(overrides: Record<string, unknown> = {}) {
   return {
@@ -25,12 +29,27 @@ function makeDetailPayload(overrides: Record<string, unknown> = {}) {
       nickname: '小熊软糖',
       avatar: 'https://192.168.10.7:9000/users-avatar/avatars/9/a.png',
     },
-    shop: { id: 1, name: '学苑食堂一楼', category: '风味档口', address: '信息学部学苑食堂' },
+    shop: {
+      id: 1,
+      name: '学苑食堂一楼',
+      address: '信息学部学苑食堂',
+      cover_image: 'http://img/shop-cover.webp',
+    },
     content: '包子皮薄馅大',
     cover_image: 'http://img/cover.webp',
     images: [
-      { id: 2, url: 'http://img/b.webp', sort_order: 2 },
-      { id: 1, url: 'http://img/a.webp', sort_order: 1 },
+      {
+        id: 2,
+        original_url: 'http://img/original-b.webp',
+        display_url: 'http://img/b.webp',
+        sort_order: 2,
+      },
+      {
+        id: 1,
+        original_url: 'http://img/original-a.webp',
+        display_url: 'http://img/a.webp',
+        sort_order: 1,
+      },
     ],
     tags: [
       { id: 1, name: '香辣过瘾' },
@@ -54,6 +73,7 @@ function makeDetailPayload(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   getBackendJsonMock.mockReset();
   postBackendJsonMock.mockReset();
+  putBackendJsonMock.mockReset();
 });
 
 describe('getReviewDetail', () => {
@@ -68,11 +88,11 @@ describe('getReviewDetail', () => {
       data: {
         id: '1',
         interactionState: 'none',
+        verifiedStatus: 2,
         store: {
           id: '1',
           name: '学苑食堂一楼',
-          coverUrl: 'http://img/cover.webp',
-          category: '风味档口',
+          coverUrl: 'http://img/shop-cover.webp',
           verifiedInfo: '',
           rating: 4.5,
           pricePerPerson: 12,
@@ -87,7 +107,16 @@ describe('getReviewDetail', () => {
         timeAgo: '1天前',
         isPublished: true,
         content: '包子皮薄馅大',
-        images: ['http://img/a.webp', 'http://img/b.webp'],
+        images: [
+          {
+            displayUrl: 'http://img/a.webp',
+            originalUrl: 'http://img/original-a.webp',
+          },
+          {
+            displayUrl: 'http://img/b.webp',
+            originalUrl: 'http://img/original-b.webp',
+          },
+        ],
         tags: ['香辣过瘾', '清淡健康'],
         subRatings: { taste: 4.8, value: 4.5, environment: 4.2, service: 4 },
         metrics: { likes: 46, commentsCount: 9 },
@@ -96,7 +125,7 @@ describe('getReviewDetail', () => {
     });
   });
 
-  it('anonymizes a null user and degrades a missing category', async () => {
+  it('anonymizes a null user and uses the default store cover when needed', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -110,7 +139,10 @@ describe('getReviewDetail', () => {
 
     expect(result).toMatchObject({
       ok: true,
-      data: { author: { id: '', name: '已注销用户' }, store: { category: '' } },
+      data: {
+        author: { id: '', name: '已注销用户' },
+        store: { coverUrl: '/assets/defaults/default-store-cover.webp' },
+      },
     });
     if (result.ok && result.data) {
       expect(result.data.author).not.toHaveProperty('avatarUrl');
@@ -130,13 +162,13 @@ describe('getReviewDetail', () => {
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
       data: {
-        images: ['http://img/only.webp'],
-        store: { coverUrl: 'http://img/only.webp' },
+        images: [{ displayUrl: 'http://img/only.webp', originalUrl: 'http://img/only.webp' }],
+        store: { coverUrl: 'http://img/shop-cover.webp' },
       },
     });
   });
 
-  it('uses the first review image for the store card cover when cover_image is missing', async () => {
+  it('uses the shop cover for the store card when the review cover is missing', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -148,7 +180,7 @@ describe('getReviewDetail', () => {
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({
       ok: true,
-      data: { store: { coverUrl: 'http://img/a.webp' } },
+      data: { store: { coverUrl: 'http://img/shop-cover.webp' } },
     });
   });
 
@@ -158,7 +190,11 @@ describe('getReviewDetail', () => {
       data: {
         code: 200,
         message: '成功',
-        data: makeDetailPayload({ cover_image: undefined, images: [] }),
+        data: makeDetailPayload({
+          cover_image: undefined,
+          images: [],
+          shop: { id: 1, name: '学苑食堂一楼', address: '信息学部学苑食堂' },
+        }),
       },
     });
 
@@ -211,6 +247,45 @@ describe('getReviewDetail', () => {
     });
 
     await expect(getReviewDetail('1')).resolves.toMatchObject({ ok: false });
+  });
+
+  it('returns a format error when user_reaction is missing', async () => {
+    const { user_reaction: _userReaction, ...payload } = makeDetailPayload();
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: payload },
+    });
+
+    await expect(getReviewDetail('1')).resolves.toEqual({
+      ok: false,
+      error: { code: 'network_error', message: '服务返回格式异常，请稍后重试' },
+    });
+  });
+
+  it('accepts null, like, and dislike user_reaction values', async () => {
+    for (const userReaction of [null, 1, 2] as const) {
+      getBackendJsonMock.mockResolvedValueOnce({
+        ok: true,
+        data: {
+          code: 200,
+          message: '成功',
+          data: makeDetailPayload({ user_reaction: userReaction }),
+        },
+      });
+    }
+
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { interactionState: 'none' },
+    });
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { interactionState: 'liked' },
+    });
+    await expect(getReviewDetail('1')).resolves.toMatchObject({
+      ok: true,
+      data: { interactionState: 'none' },
+    });
   });
 });
 
@@ -437,6 +512,39 @@ describe('voteReview', () => {
     });
     expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/5/like', {});
   });
+
+  it('returns a format error when the vote response omits user_reaction', async () => {
+    postBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          like_count: 2,
+        },
+      },
+    });
+
+    await expect(voteReview('5', 'like')).resolves.toEqual({
+      ok: false,
+      error: { code: 'network_error', message: '服务返回格式异常，请稍后重试' },
+    });
+  });
+});
+
+describe('toggleReviewLikeAccepted', () => {
+  it('treats a backend code 200 response as accepted even when vote counters are absent', async () => {
+    postBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: null },
+    });
+
+    await expect(toggleReviewLikeAccepted('9050')).resolves.toEqual({
+      ok: true,
+      data: true,
+    });
+    expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/9050/like', {});
+  });
 });
 
 describe('publishComment / publishReply', () => {
@@ -525,6 +633,40 @@ describe('publishComment / publishReply', () => {
     });
     expect(postBackendJsonMock).toHaveBeenCalledWith('/api/v1/review/review-comment/1/reply', {
       content: '接口联调验证回复发布',
+    });
+  });
+});
+
+describe('updateReview', () => {
+  it('sends PUT request to update content and returns void result on success', async () => {
+    putBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: null },
+    });
+
+    await expect(updateReview('1', { content: '新修改的评价内容' })).resolves.toEqual({
+      ok: true,
+      data: undefined,
+    });
+
+    expect(putBackendJsonMock).toHaveBeenCalledWith('/api/v1/reviews/1', {
+      content: '新修改的评价内容',
+    });
+  });
+
+  it('sends PUT request to update voucherUrl and returns void result on success', async () => {
+    putBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: { code: 200, message: '成功', data: null },
+    });
+
+    await expect(updateReview('1', { voucherUrl: 'http://voucher/url.png' })).resolves.toEqual({
+      ok: true,
+      data: undefined,
+    });
+
+    expect(putBackendJsonMock).toHaveBeenCalledWith('/api/v1/reviews/1', {
+      voucher_url: 'http://voucher/url.png',
     });
   });
 });

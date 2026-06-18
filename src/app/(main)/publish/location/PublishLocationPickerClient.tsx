@@ -263,7 +263,7 @@ export function PublishLocationPickerClient() {
   const [locationHint, setLocationHint] = useState<string | null>(null);
 
   const goBack = () => {
-    router.back();
+    router.replace('/publish?step=pendingStore');
   };
 
   const selectPosition = (position: AmapLngLat, fallbackName = copy.defaultPoiName) => {

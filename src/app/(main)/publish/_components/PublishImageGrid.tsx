@@ -4,6 +4,7 @@ import { ImageViewer } from 'antd-mobile';
 import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { appCopy } from '@/content/copy';
+import type { PublishUploadedAsset } from '@/libs/api/publish-review';
 import { PUBLISH_REVIEW_IMAGE_MAX } from '../publish-review-state';
 
 const formCopy = appCopy.publishReviewPage.mainForm;
@@ -11,6 +12,7 @@ const formCopy = appCopy.publishReviewPage.mainForm;
 export type PublishReviewImageItem = {
   id: string;
   url: string;
+  asset?: PublishUploadedAsset;
   status: 'uploading' | 'uploaded' | 'failed';
 };
 

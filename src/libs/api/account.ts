@@ -5,7 +5,7 @@ import type { AuthApiResult, AuthError } from '@/types/auth';
 import { getBackendJson, postBackendJson } from './client';
 import type { BackendApiEnvelope } from './client';
 
-type SmsScene = 'reset_pwd' | 'change_phone';
+type SmsScene = 'reset_pwd' | 'change_phone' | 'bind_email';
 type EmailScene = 'reset_pwd' | 'bind_email' | 'find_phone';
 
 const ACCOUNT_INFO_ENDPOINT = '/api/v1/users/account_info';
@@ -88,7 +88,7 @@ export async function getAccountInfo(): Promise<AuthApiResult<AccountInfo>> {
 export async function logout(): Promise<AuthApiResult<true>> {
   const result = await postBackendJson<unknown>(LOGOUT_ENDPOINT, {});
   // 无论后端成功与否都清本地态，避免残留登录状态。
-  clearSession();
+  clearSession({ preventRestore: true });
   if (!result.ok) {
     return { ok: false, error: result.error };
   }
@@ -170,11 +170,15 @@ export async function changePhone(input: {
 }
 
 export async function bindEmail(input: {
+  phone?: string;
   email: string;
   code: string;
   oldEmail?: string;
 }): Promise<AuthApiResult<true>> {
   const body: Record<string, unknown> = { email: input.email, code: input.code };
+  if (input.phone) {
+    body.phone = input.phone;
+  }
   if (input.oldEmail) {
     body.old_email = input.oldEmail;
   }

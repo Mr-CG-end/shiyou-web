@@ -1,53 +1,39 @@
 import { describe, expect, it, vi } from 'vitest';
-import { submitRecoverAccountChange } from './recover-account-submit';
+import { submitRecoverAccountStep1, submitRecoverAccountStep2 } from './recover-account-submit';
 
-describe('submitRecoverAccountChange', () => {
-  it('verifies the find-phone email code before changing the account phone', async () => {
-    const calls: string[] = [];
-    const verifyEmailCode = vi.fn(async () => {
-      calls.push('verify');
-      return { ok: true as const, data: true as const };
-    });
-    const changePhoneByEmail = vi.fn(async () => {
-      calls.push('change');
-      return { ok: true as const, data: true as const };
-    });
+describe('recover-account-submit', () => {
+  describe('submitRecoverAccountStep1', () => {
+    it('verifies the find-phone email code', async () => {
+      const verifyEmailCode = vi.fn().mockResolvedValue({ ok: true as const, data: true as const });
 
-    const result = await submitRecoverAccountChange(
-      {
-        email: ' student@qq.com ',
-        code: '075599',
-        newPhone: '17656192728',
-      },
-      { changePhoneByEmail, verifyEmailCode },
-    );
+      const result = await submitRecoverAccountStep1(' student@qq.com ', '075599', verifyEmailCode);
 
-    expect(verifyEmailCode).toHaveBeenCalledWith('student@qq.com', '075599', 'find_phone');
-    expect(changePhoneByEmail).toHaveBeenCalledWith({
-      email: 'student@qq.com',
-      newPhone: '17656192728',
-      code: '075599',
+      expect(verifyEmailCode).toHaveBeenCalledWith('student@qq.com', '075599', 'find_phone');
+      expect(result).toEqual({ ok: true, data: true });
     });
-    expect(calls).toEqual(['verify', 'change']);
-    expect(result).toEqual({ ok: true, data: true });
   });
 
-  it('does not change the phone when email-code verification fails', async () => {
-    const verifyError = { code: 'unknown' as const, message: '邮箱验证码错误或已过期' };
-    const verifyEmailCode = vi.fn(async () => ({ ok: false as const, error: verifyError }));
-    const changePhoneByEmail = vi.fn();
+  describe('submitRecoverAccountStep2', () => {
+    it('submits the phone change with sms code', async () => {
+      const changePhoneByEmail = vi
+        .fn()
+        .mockResolvedValue({ ok: true as const, data: true as const });
 
-    const result = await submitRecoverAccountChange(
-      {
+      const result = await submitRecoverAccountStep2(
+        {
+          email: ' student@qq.com ',
+          code: '123456',
+          newPhone: '17656192728',
+        },
+        changePhoneByEmail,
+      );
+
+      expect(changePhoneByEmail).toHaveBeenCalledWith({
         email: 'student@qq.com',
-        code: '000000',
         newPhone: '17656192728',
-      },
-      { changePhoneByEmail, verifyEmailCode },
-    );
-
-    expect(verifyEmailCode).toHaveBeenCalledWith('student@qq.com', '000000', 'find_phone');
-    expect(changePhoneByEmail).not.toHaveBeenCalled();
-    expect(result).toEqual({ ok: false, error: verifyError });
+        code: '123456',
+      });
+      expect(result).toEqual({ ok: true, data: true });
+    });
   });
 });

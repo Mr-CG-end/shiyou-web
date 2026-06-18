@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { refreshAuthToken } from '@/libs/api/auth';
 import type { AuthSession } from '@/types/auth';
 import {
+  clearExplicitLogoutFlag,
   clearSession,
   getSession,
+  isExplicitLogoutPending,
   refreshSession,
   restoreSession,
+  setExplicitLogoutFlag,
   setSession,
   subscribeSessionClear,
 } from './session';
@@ -24,6 +27,7 @@ const sample: AuthSession = {
 
 describe('session helpers', () => {
   beforeEach(() => {
+    clearExplicitLogoutFlag();
     clearSession();
     refreshAuthTokenMock.mockReset();
   });
@@ -40,6 +44,34 @@ describe('session helpers', () => {
   it('removes the session via clearSession', () => {
     setSession(sample);
     clearSession();
+    expect(getSession()).toBeNull();
+  });
+
+  it('keeps an explicit logout pending until the login route takes ownership', () => {
+    setExplicitLogoutFlag();
+
+    expect(isExplicitLogoutPending()).toBe(true);
+    expect(isExplicitLogoutPending()).toBe(true);
+
+    clearExplicitLogoutFlag();
+
+    expect(isExplicitLogoutPending()).toBe(false);
+  });
+
+  it('does not restore from refresh cookie after an explicit session clear', async () => {
+    setSession(sample);
+    clearSession({ preventRestore: true });
+    refreshAuthTokenMock.mockResolvedValue({
+      ok: true,
+      data: {
+        token: 'mock.access.refreshed',
+        accessTokenExpire: 900,
+      },
+    });
+
+    await expect(restoreSession()).resolves.toBeNull();
+
+    expect(refreshAuthTokenMock).not.toHaveBeenCalled();
     expect(getSession()).toBeNull();
   });
 

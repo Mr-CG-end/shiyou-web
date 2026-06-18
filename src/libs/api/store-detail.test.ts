@@ -103,6 +103,55 @@ describe('getStoreReviews', () => {
     });
   });
 
+  it('maps display_url review images from the real shop review response', async () => {
+    getBackendJsonMock.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        code: 200,
+        message: '成功',
+        data: {
+          list: [
+            {
+              id: 3,
+              user: { id: 7, nickname: 'tttty', avatar: '' },
+              shop: null,
+              content: '奶茶很好喝',
+              overall_score: 4.8,
+              avg_price: 20,
+              images: [
+                { id: 2, display_url: 'http://img/b.webp', sort_order: 2 },
+                { id: 1, display_url: 'http://img/a.webp', sort_order: 1 },
+              ],
+              cover_image: 'http://img/a.webp',
+              tags: [],
+              verified_status: 2,
+              like_count: 190,
+              comment_count: 34,
+              created_at: '4天前',
+              user_reaction: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          size: 10,
+          total_page: 1,
+        },
+      },
+    });
+
+    await expect(getStoreReviews('1', { page: 1, size: 10 })).resolves.toMatchObject({
+      ok: true,
+      data: {
+        list: [
+          {
+            images: ['http://img/a.webp', 'http://img/b.webp'],
+            imagesTotalCount: 2,
+          },
+        ],
+      },
+    });
+  });
+
   it('keeps the existing fallback when the backend user or avatar is empty', async () => {
     getBackendJsonMock.mockResolvedValueOnce({
       ok: true,

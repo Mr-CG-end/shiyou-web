@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyPublishLocationSelection,
+  clearPublishPendingStoreDraft,
   formatPublishLocationSummary,
   isPendingStoreLocationNoteReady,
   isWechatUserAgent,
@@ -85,6 +86,15 @@ describe('pending store draft storage', () => {
     expect(readPublishPendingStoreDraft(storage)).toEqual(draft);
   });
 
+  it('clears the pending store draft when the publish flow is exited', () => {
+    const storage = createStorage();
+    savePublishPendingStoreDraft(storage, baseDraft);
+
+    clearPublishPendingStoreDraft(storage);
+
+    expect(readPublishPendingStoreDraft(storage)).toBeNull();
+  });
+
   it('returns null for malformed or coordinate-invalid stored draft', () => {
     expect(
       readPublishPendingStoreDraft(createStorage({ publishPendingStoreDraft: '{' })),
@@ -122,9 +132,9 @@ describe('applyPublishLocationSelection', () => {
 });
 
 describe('isPendingStoreLocationNoteReady', () => {
-  it('rejects empty or whitespace-only location notes before creating a pending shop', () => {
-    expect(isPendingStoreLocationNoteReady('')).toBe(false);
-    expect(isPendingStoreLocationNoteReady('   ')).toBe(false);
+  it('accepts empty or whitespace-only location notes because they are optional', () => {
+    expect(isPendingStoreLocationNoteReady('')).toBe(true);
+    expect(isPendingStoreLocationNoteReady('   ')).toBe(true);
   });
 
   it('accepts a non-empty location note after trimming', () => {

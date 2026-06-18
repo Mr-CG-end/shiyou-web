@@ -32,6 +32,7 @@ const copy = appCopy.publishReviewPage.storeSearch;
 
 function renderSearchStep(overrides: Partial<SearchStepProps> = {}) {
   const props: SearchStepProps = {
+    isSchoolReady: true,
     keyword: '',
     onBack: vi.fn(),
     onCreatePending: vi.fn(),
@@ -40,6 +41,7 @@ function renderSearchStep(overrides: Partial<SearchStepProps> = {}) {
     onSelectStore: vi.fn(),
     scope: 'all',
     searchKeyword: '',
+    schoolId: 4,
     ...overrides,
   };
 
@@ -50,6 +52,7 @@ describe('PublishStoreSearchStep', () => {
   it('shows the create-pending prompt and no result section before a keyword is entered', () => {
     const html = renderSearchStep({ keyword: '', searchKeyword: '' });
 
+    expect(html).toContain(copy.nearbySectionTitle);
     expect(html).toContain(copy.notFoundCardTitle);
     expect(html).not.toContain(copy.resultSectionTitle);
   });
@@ -58,6 +61,7 @@ describe('PublishStoreSearchStep', () => {
     const html = renderSearchStep({ keyword: '热涛食堂', searchKeyword: '' });
 
     expect(html).toContain('value="热涛食堂"');
+    expect(html).toContain(copy.nearbySectionTitle);
     expect(html).not.toContain(copy.resultSectionTitle);
   });
 
@@ -65,6 +69,7 @@ describe('PublishStoreSearchStep', () => {
     const html = renderSearchStep({ keyword: '热涛食堂', searchKeyword: '热涛食堂' });
 
     expect(html).toContain(copy.resultSectionTitle);
+    expect(html).not.toContain(copy.nearbySectionTitle);
     // 不再展示「最近发布过」入口。
     expect(html).not.toContain('最近发布过');
   });

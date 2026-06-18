@@ -52,6 +52,28 @@ export function RankingsErrorState({ onRetry }: RankingsErrorStateProps) {
   );
 }
 
+export function RankingsSchoolRequiredState() {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 pt-16 pb-8 text-center">
+      <Image
+        alt={copy.schoolRequired.illustrationAlt}
+        className="mb-6 h-auto w-40 select-none"
+        height={240}
+        src="/assets/illustrations/ranking/empty-illustration.webp"
+        width={240}
+      />
+      <h2 className="mb-1 text-base font-bold text-sy-text">{copy.schoolRequired.title}</h2>
+      <p className="mb-6 text-sm text-sy-text-secondary">{copy.schoolRequired.description}</p>
+      <Link
+        className="rounded-sy-full bg-sy-primary px-6 py-2 text-sm font-medium text-sy-primary-foreground shadow-sy-sm transition-colors hover:bg-sy-primary-hover"
+        href="/"
+      >
+        {copy.schoolRequired.action}
+      </Link>
+    </div>
+  );
+}
+
 export function RankingsLoadingSkeleton() {
   return (
     <output aria-label={copy.loadingAriaLabel} className="flex flex-col gap-3">

@@ -1,7 +1,7 @@
 'use client';
 
-import { Dialog, Toast } from 'antd-mobile';
-import { Trash2 } from 'lucide-react';
+import { ActionSheet, Dialog, Toast } from 'antd-mobile';
+import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { deleteMyReview } from '@/libs/api/profile';
@@ -41,22 +41,40 @@ export function MyReviewItem({ item, onRemove }: MyReviewItemProps) {
         Toast.show({ icon: 'fail', content: result.error.message });
       }
     } catch {
+      Toast.show({ icon: 'fail', content: copy.deleteErrorToast });
+    } finally {
       setDeleting(false);
     }
   };
 
+  const showMoreAction = () => {
+    ActionSheet.show({
+      actions: [
+        {
+          text: copy.deleteAction,
+          key: 'delete',
+          danger: true,
+          onClick: handleDelete,
+        },
+      ],
+      cancelText: '取消',
+      closeOnAction: true,
+    });
+  };
+
   return (
-    <div className="group relative">
-      <HomeReviewCard item={item} />
-      <button
-        className="absolute top-4 right-4 inline-flex items-center gap-1 rounded-sy-full border border-sy-border/30 bg-white/90 px-2.5 py-1 text-xs text-sy-error shadow-sy-sm transition-all hover:opacity-80 active:scale-95"
-        disabled={deleting}
-        onClick={handleDelete}
-        type="button"
-      >
-        <Trash2 className="size-3.5" strokeWidth={2} />
-        {copy.deleteAction}
-      </button>
-    </div>
+    <HomeReviewCard
+      footerExtraAction={
+        <button
+          className="inline-flex items-center justify-center p-1 text-sy-text-secondary transition-colors hover:text-sy-primary active:scale-95 disabled:opacity-50"
+          disabled={deleting}
+          onClick={showMoreAction}
+          type="button"
+        >
+          <MoreHorizontal className="size-4" strokeWidth={2} />
+        </button>
+      }
+      item={item}
+    />
   );
 }
