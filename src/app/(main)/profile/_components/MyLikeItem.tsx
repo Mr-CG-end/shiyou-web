@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { toggleReviewLikeAccepted } from '@/libs/api/review-detail';
-import { removeReviewFromProfileLikesCache } from '@/libs/query/review-cache';
+import { syncReviewCachesAfterAcceptedUnlike } from '@/libs/query/review-cache';
 import type { ReviewFeedItem } from '@/types/home';
 
 type MyLikeItemProps = {
@@ -33,8 +33,7 @@ export function MyLikeItem({ item, onRemove }: MyLikeItemProps) {
       setUnliking(true);
       const result = await toggleReviewLikeAccepted(item.id);
       if (result.ok) {
-        removeReviewFromProfileLikesCache(queryClient, item.id);
-        void queryClient.invalidateQueries({ queryKey: ['profile-likes'] });
+        await syncReviewCachesAfterAcceptedUnlike(queryClient, item.id);
         onRemove?.(item.id);
         Toast.show({ icon: 'success', content: copy.unlikedToast });
       } else {

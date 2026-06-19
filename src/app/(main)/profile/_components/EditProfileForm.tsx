@@ -1,6 +1,7 @@
 'use client';
 
 import { Dialog, Popup, Slider, Toast } from 'antd-mobile';
+import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -9,7 +10,7 @@ import { appCopy } from '@/content/copy';
 import { getProfile } from '@/libs/api/profile';
 import type { ProfileUser } from '@/types/profile';
 import { exportAvatarFile } from './avatar-crop-export';
-import { saveProfileChanges } from './profile-edit-save';
+import { saveProfileChanges, syncProfileCachesAfterSave } from './profile-edit-save';
 import { ProfileSubpageHeader } from './ProfileSubpageHeader';
 
 const NICKNAME_MIN = 2;
@@ -45,6 +46,7 @@ function getNicknameError(value: string, validation: ValidationCopy): string | u
 
 export function EditProfileForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const editCopy = appCopy.profilePage.editPage;
   const subpagesCopy = appCopy.profilePage.subpages;
 
@@ -377,6 +379,14 @@ export function EditProfileForm() {
       pendingAvatarFile,
       profileInput: nextProfileInput,
     });
+    const nextUser = result.ok
+      ? await syncProfileCachesAfterSave({
+          avatar: result.data.avatar,
+          initialUser,
+          profileInput: nextProfileInput,
+          queryClient,
+        })
+      : null;
     saveToast.close();
 
     if (!mountedRef.current) {
@@ -390,15 +400,7 @@ export function EditProfileForm() {
         setPendingAvatarFile(null);
         setAvatar(result.data.avatar);
       }
-      setInitialUser((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...nextProfileInput,
-              avatar: result.data.avatar ?? avatar,
-            }
-          : prev,
-      );
+      setInitialUser(nextUser);
       Toast.show({ icon: 'success', content: editCopy.savedToast });
       const navTimer = window.setTimeout(() => {
         if (!mountedRef.current) {

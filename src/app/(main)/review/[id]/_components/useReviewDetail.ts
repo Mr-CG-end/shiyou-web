@@ -22,6 +22,11 @@ import { getSession, restoreSession } from '@/libs/auth/session';
 import { queryKeys } from '@/libs/query/keys';
 import type { ReviewViewerScope } from '@/libs/query/keys';
 import { QUERY_STALE_TIME } from '@/libs/query/options';
+import {
+  syncReviewCachesAfterAuthoritativeVote,
+  syncReviewCachesAfterDelete,
+  syncReviewCachesAfterEdit,
+} from '@/libs/query/review-cache';
 import type { AuthApiResult, AuthSession } from '@/types/auth';
 import type {
   ReviewComment,
@@ -497,12 +502,7 @@ export function useReviewDetail({
         return;
       }
 
-      if (viewerState.resolved) {
-        invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope, {
-          comments: false,
-          detail: false,
-        });
-      }
+      await syncReviewCachesAfterAuthoritativeVote(queryClient, reviewId, result.data);
       Toast.show({ content: willCancel ? copy.reviewUnlikedToast : copy.reviewLikedToast });
     } finally {
       isSubmittingReviewVoteRef.current = false;
@@ -730,9 +730,7 @@ export function useReviewDetail({
       Toast.show({ content: result.error?.message || copy.actionPendingToast });
       return;
     }
-    if (viewerState.resolved) {
-      invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope);
-    }
+    await syncReviewCachesAfterDelete(queryClient, reviewId);
     Toast.show({ icon: 'success', content: copy.deletedToast });
     router.back();
   };
@@ -799,12 +797,7 @@ export function useReviewDetail({
           }
         : current,
     );
-    if (viewerState.resolved) {
-      invalidateReviewRelatedCaches(queryClient, reviewId, viewerState.scope, {
-        comments: false,
-        detail: false,
-      });
-    }
+    void syncReviewCachesAfterEdit(queryClient, reviewId, newContent);
   };
 
   const handleLoginConfirm = () => {

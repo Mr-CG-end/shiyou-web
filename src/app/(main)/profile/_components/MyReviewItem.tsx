@@ -1,10 +1,12 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { ActionSheet, Dialog, Toast } from 'antd-mobile';
 import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { appCopy } from '@/content/copy';
 import { deleteMyReview } from '@/libs/api/profile';
+import { syncReviewCachesAfterDelete } from '@/libs/query/review-cache';
 import type { ReviewFeedItem } from '@/types/home';
 import { HomeReviewCard } from '../../_home/HomeReviewCard';
 
@@ -15,6 +17,7 @@ type MyReviewItemProps = {
 
 export function MyReviewItem({ item, onRemove }: MyReviewItemProps) {
   const copy = appCopy.profilePage.reviewsPage;
+  const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(false);
 
   const handleDelete = async () => {
@@ -35,6 +38,7 @@ export function MyReviewItem({ item, onRemove }: MyReviewItemProps) {
       setDeleting(false);
 
       if (result.ok) {
+        await syncReviewCachesAfterDelete(queryClient, item.id);
         Toast.show({ icon: 'success', content: copy.deletedToast });
         onRemove?.(item.id);
       } else {

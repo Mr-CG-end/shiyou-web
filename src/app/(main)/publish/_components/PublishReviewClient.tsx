@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Toast } from 'antd-mobile';
 import { useRouter } from 'next/navigation';
 import type { ChangeEvent, SetStateAction } from 'react';
@@ -20,6 +21,7 @@ import type {
   PublishUploadedAsset,
 } from '@/libs/api/publish-review';
 import { getStoreDetail } from '@/libs/api/store-detail';
+import { syncReviewCachesAfterPublish } from '@/libs/query/review-cache';
 import { autoCompressImage } from '@/libs/utils/image-compression';
 import type { SearchShopResult } from '@/types/search';
 import { GuestLoginSheet } from '../../_components/GuestLoginSheet';
@@ -142,6 +144,7 @@ export function PublishReviewClient({
   viewerRole,
 }: PublishReviewClientProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { currentSchool, isSchoolReady } = useCurrentSchool();
 
   // 步骤与表单状态都集中在这里，便于在「更换店铺」「返回修改」等动作上正确回退到之前的草稿。
@@ -998,6 +1001,7 @@ export function PublishReviewClient({
     });
 
     if (result.ok) {
+      await syncReviewCachesAfterPublish(queryClient, String(shopId));
       if (typeof window !== 'undefined') {
         clearPublishReviewDraft(window.sessionStorage);
         clearPublishPendingStoreDraft(window.sessionStorage);

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -69,9 +70,19 @@ vi.mock('antd-mobile', () => ({
   },
 }));
 
+function renderSection(): string {
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(HomeFeedSection),
+    ),
+  );
+}
+
 describe('HomeFeedSection', () => {
   it('renders the homepage empty-feed illustration when there are no reviews', () => {
-    const html = renderToStaticMarkup(createElement(HomeFeedSection));
+    const html = renderSection();
 
     expect(html).toContain('feed-empty.webp');
     expect(html).toContain('首页评价空态插画');
@@ -81,7 +92,7 @@ describe('HomeFeedSection', () => {
   it('reuses the homepage empty-feed illustration when the feed fails to load', () => {
     homeData.errorMessage = '加载失败';
 
-    const html = renderToStaticMarkup(createElement(HomeFeedSection));
+    const html = renderSection();
 
     expect(html).toContain('feed-empty.webp');
     expect(html).toContain('首页评价空态插画');
@@ -93,7 +104,7 @@ describe('HomeFeedSection', () => {
   it('does not render dislike controls for homepage feed items', () => {
     homeData.feedItems = [reviewItem];
 
-    const html = renderToStaticMarkup(createElement(HomeFeedSection));
+    const html = renderSection();
 
     expect(html).not.toContain('7 次踩');
     expect(html).toContain('34 条评论');

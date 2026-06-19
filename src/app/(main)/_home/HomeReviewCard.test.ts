@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,39 +41,45 @@ const reviewItem: ReviewFeedItem = {
   keyTags: ['包装精美', '分量足'],
 };
 
+function renderCard(item: ReviewFeedItem): string {
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(HomeReviewCard, { item }),
+    ),
+  );
+}
+
 describe('HomeReviewCard', () => {
   it('does not render save controls when the home feed has no save feature', () => {
-    const html = renderToStaticMarkup(createElement(HomeReviewCard, { item: reviewItem }));
+    const html = renderCard(reviewItem);
 
     expect(html).not.toContain('收藏');
   });
 
   it('keeps metadata compact', () => {
-    const html = renderToStaticMarkup(createElement(HomeReviewCard, { item: reviewItem }));
+    const html = renderCard(reviewItem);
 
     expect(html).toContain('已验证');
     expect(html).toContain('¥65/人');
   });
 
   it('does not render student grade tags next to the author', () => {
-    const html = renderToStaticMarkup(createElement(HomeReviewCard, { item: reviewItem }));
+    const html = renderCard(reviewItem);
 
     expect(html).not.toContain('大三');
   });
 
   it('links feed images to the detail page without rendering an image viewer button', () => {
-    const html = renderToStaticMarkup(createElement(HomeReviewCard, { item: reviewItem }));
+    const html = renderCard(reviewItem);
 
     expect(html).toContain('href="/review/review-1"');
     expect(html).not.toContain('<button aria-label="紫荆园川菜馆 评价配图 1"');
   });
 
   it('uses the backend interaction state as the initial like state', () => {
-    const html = renderToStaticMarkup(
-      createElement(HomeReviewCard, {
-        item: { ...reviewItem, interactionState: 'liked' },
-      }),
-    );
+    const html = renderCard({ ...reviewItem, interactionState: 'liked' });
 
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('fill-sy-primary');

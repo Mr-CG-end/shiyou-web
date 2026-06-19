@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Toast } from 'antd-mobile';
 import { BadgeCheck, ImageOff, MessageCircle, Star, ThumbsUp } from 'lucide-react';
 import Image from 'next/image';
@@ -8,6 +9,7 @@ import { useRef, useState } from 'react';
 import { appCopy } from '@/content/copy';
 import type { ReviewFeedItem } from '@/content/mock/mobile-home';
 import { voteReview } from '@/libs/api/review-detail';
+import { syncReviewCachesAfterAuthoritativeVote } from '@/libs/query/review-cache';
 import {
   canStartHomeReviewLikeRequest,
   resolveHomeReviewLikeStateFromVoteResult,
@@ -20,6 +22,7 @@ export function HomeReviewCard(props: {
 }) {
   const copy = appCopy.homePage.feed;
   const { item, footerExtraAction } = props;
+  const queryClient = useQueryClient();
   const { notifyLoginRequired, dialogElement, router } = useReviewInteractionGuard();
   const [isLiked, setIsLiked] = useState(item.interactionState === 'liked');
   const [localLikeCount, setLocalLikeCount] = useState(item.likeCount);
@@ -53,6 +56,7 @@ export function HomeReviewCard(props: {
         const nextState = resolveHomeReviewLikeStateFromVoteResult(result.data);
         setIsLiked(nextState.isLiked);
         setLocalLikeCount(nextState.likeCount);
+        await syncReviewCachesAfterAuthoritativeVote(queryClient, item.id, result.data);
       } catch {
         setIsLiked(prevLiked);
         setLocalLikeCount((prev) => (prevLiked ? prev + 1 : prev - 1));
